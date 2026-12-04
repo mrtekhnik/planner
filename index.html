@@ -9,7 +9,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-:root{--bg:#f2f4f7;--card:#fff;--ink:#1b2430;--muted:#6b7686;--line:#d9dee5;--accent:#1f6feb;--ok:#2e8b57;--danger:#d93a3a;--bar:#1d2733;--barInk:#e9eef5;--addH:64px}
+:root{--bg:#f2f4f7;--card:#fff;--ink:#1b2430;--muted:#6b7686;--line:#d9dee5;--accent:#1f6feb;--ok:#2e8b57;--danger:#d93a3a;--bar:#1d2733;--barInk:#e9eef5;--addH:114px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
 body{overflow-x:hidden}
@@ -54,6 +54,9 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 #bkLine button{color:var(--accent);font-weight:600;height:40px;padding:0 8px}
 #addBar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--card);border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
 #addBar .in{max-width:760px;margin:0 auto;display:flex;gap:8px}
+#addWhen{max-width:760px;margin:0 auto 6px;display:flex;gap:6px}
+#addWhen button{flex:1;height:44px;border-radius:10px;background:#e8ecf1;font-size:14px;font-weight:600}
+#addWhen button.on{background:var(--accent);color:#fff}
 #addInp{flex:1;min-width:0;height:48px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:#f7f9fb}
 #addBtn{width:52px;height:48px;border-radius:12px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
 #stack{position:fixed;left:0;right:0;bottom:calc(var(--addH) + 10px + env(safe-area-inset-bottom));z-index:30;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;padding:0 10px}
@@ -108,14 +111,14 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
   <section id="vArchive" class="hidden"></section>
   <section id="vSettings" class="hidden"></section>
 </main>
-<div id="addBar"><div class="in"><input id="addInp" placeholder="Новое дело" enterkeyhint="done" autocomplete="off" maxlength="500"><button id="addBtn" aria-label="Добавить"></button></div></div>
+<div id="addBar"><div id="addWhen" role="group" aria-label="Срок нового дела"><button data-w="today">Сегодня</button><button data-w="tomorrow">Завтра</button><button data-w="none">Без даты</button></div><div class="in"><input id="addInp" placeholder="Новое дело" enterkeyhint="done" autocomplete="off" maxlength="500"><button id="addBtn" aria-label="Добавить"></button></div></div>
 <div id="stack"><div id="updBar" class="hidden"><span>Доступна новая версия</span><button id="updBtn">Обновить</button></div><div id="undoBar" class="hidden"><span></span><button>Отменить</button></div><div id="toast" class="hidden"></div></div>
 <div id="ov" class="hidden"><div id="mbox" role="dialog"></div></div>
 <input type="file" id="fBackup" accept=".json,.txt,application/json,text/plain" hidden>
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='1.0',APP_DATE='05.12.2026';
+const APP_VERSION='1.1',APP_DATE='05.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -289,7 +292,9 @@ function setScreen(){const main=$('#main'),root=!screen;
   $('#tabs').classList.toggle('hidden',!root);$('#addBar').classList.toggle('hidden',!root);main.classList.toggle('noadd',!root);$('#stack').classList.toggle('noadd',!root);
   $('#backBtn').classList.toggle('hidden',root);$('#menuBtn').classList.toggle('hidden',!root);
   $('#title').textContent=screen==='archive'?'Архив':screen==='settings'?'Настройки':'Задачи';
-  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));render();}
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+  if(lastTab!==tab){lastTab=tab;addWhen=null;}renderAddWhen();render();}
+let lastTab='today';
 function goTab(t){if(t===tab)return;if(t==='all'){tab='all';pushEntry({tab:'all'});}else history.back();setScreen();}
 function openScreen(s){screen=s;pushEntry({scr:s});window.scrollTo(0,0);setScreen();}
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>goTab(b.dataset.t));
@@ -351,11 +356,17 @@ function renderBkLine(){const el=$('#bkLine'),t=bkInfo.lastExport;
 $('#bkNow').onclick=()=>exportBackup();
 
 /* ---------- добавление ---------- */
+// срок нового дела: на «Сегодня» по умолчанию — сегодня, на «Все» — без даты; выбор держится, пока не сменится вкладка
+let addWhen=null;
+const addWhenNow=()=>addWhen||(tab==='today'?'today':'none');
+function renderAddWhen(){const w=addWhenNow();document.querySelectorAll('#addWhen button').forEach(b=>b.classList.toggle('on',b.dataset.w===w));}
+document.querySelectorAll('#addWhen button').forEach(b=>{b.addEventListener('pointerdown',e=>e.preventDefault());b.onclick=()=>{addWhen=b.dataset.w;renderAddWhen();};});
 async function quickAdd(){const inp=$('#addInp'),text=inp.value.trim();if(!text){inp.focus();return;}
-  const now=Date.now(),it={id:uid(),kind:'task',text,note:'',category:null,schedule:{type:'none'},remindBefore:0,remindTime:null,done:{},archived:false,created:now,updated:now};
+  const w=addWhenNow(),today=todayStr(),sc=w==='none'?{type:'none'}:{type:'once',date:w==='today'?today:addDays(today,1)};
+  const now=Date.now(),it={id:uid(),kind:'task',text,note:'',category:null,schedule:sc,remindBefore:0,remindTime:null,done:{},archived:false,created:now,updated:now};
   await saveItem(it);inp.value='';render();
-  const row=document.querySelector(`#allList .it[data-id="${it.id}"]`);if(row&&tab==='all')row.scrollIntoView({block:'center'});
-  showUndo(tab==='today'?'Добавлено в «Все» → «Без даты»':'Добавлено',async()=>{await removeItem(it.id);});}
+  const row=document.querySelector(`#todayList .it[data-id="${it.id}"],#allList .it[data-id="${it.id}"]`);if(row)row.scrollIntoView({block:'center'});
+  showUndo(w==='none'?(tab==='today'?'Добавлено без даты — во вкладке «Все»':'Добавлено без даты'):w==='today'?'Добавлено на сегодня':'Добавлено на завтра',async()=>{await removeItem(it.id);});}
 $('#addBtn').addEventListener('pointerdown',e=>e.preventDefault());
 $('#addBtn').onclick=quickAdd;
 $('#addInp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();quickAdd();}});
@@ -592,7 +603,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 window.PL={nextOcc,term,calc,closeTerm,isClosed,addDays};// для автотестов
 (async()=>{
   try{db=await openDB();await loadAll();}catch(e){alertBox('Хранилище недоступно','Браузер не дал доступ к IndexedDB. Дела не смогут сохраняться.');return;}
-  render();document.body.dataset.ready='1';
+  renderAddWhen();render();document.body.dataset.ready='1';
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
 })();
 /* ---------- обновление приложения ---------- */
