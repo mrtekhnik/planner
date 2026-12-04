@@ -65,6 +65,9 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 #stack>div span{overflow-wrap:anywhere;line-height:1.25}
 #stack>div button{background:var(--accent);color:#fff;border-radius:18px;height:36px;padding:0 14px;font-weight:600;flex:none}
 #toast{padding:10px 16px!important;pointer-events:none!important}
+#busy{position:fixed;inset:0;z-index:70;background:rgba(10,15,20,.45);display:flex;align-items:center;justify-content:center}
+#busy>div{background:var(--card);border-radius:14px;padding:18px 24px;font-weight:600;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.sect .inp2{width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:#f7f9fb}
 #ov{position:fixed;inset:0;z-index:50;background:rgba(10,15,20,.5);display:flex;align-items:center;justify-content:center;padding:12px}
 #mbox{background:var(--card);border-radius:16px;width:min(460px,100%);max-height:calc(100% - 8px);overflow:auto;padding:18px}
 #mbox h3{margin:0 0 10px;font-size:18px;overflow-wrap:anywhere}
@@ -103,7 +106,7 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 </style>
 </head>
 <body>
-<header class="top"><button class="ibtn hidden" id="backBtn" aria-label="Назад"></button><h1 id="title">Задачи</h1><button class="ibtn" id="menuBtn" aria-label="Меню"></button></header>
+<header class="top"><button class="ibtn hidden" id="backBtn" aria-label="Назад"></button><h1 id="title">Задачи</h1><button class="ibtn" id="syncBtn" aria-label="Синхронизировать"></button><button class="ibtn" id="menuBtn" aria-label="Меню"></button></header>
 <nav class="tabs" id="tabs"><button data-t="today" class="on">Сегодня</button><button data-t="all">Все</button></nav>
 <main id="main">
   <section id="vToday"><div id="bkLine" class="hidden"><span></span><button id="bkNow">Создать</button></div><div id="todayList"></div></section>
@@ -113,12 +116,13 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 </main>
 <div id="addBar"><div id="addWhen" role="group" aria-label="Срок нового дела"><button data-w="today">Сегодня</button><button data-w="tomorrow">Завтра</button><button data-w="none">Без даты</button></div><div class="in"><input id="addInp" placeholder="Новое дело" enterkeyhint="done" autocomplete="off" maxlength="500"><button id="addBtn" aria-label="Добавить"></button></div></div>
 <div id="stack"><div id="updBar" class="hidden"><span>Доступна новая версия</span><button id="updBtn">Обновить</button></div><div id="undoBar" class="hidden"><span></span><button>Отменить</button></div><div id="toast" class="hidden"></div></div>
+<div id="busy" class="hidden"><div><span></span></div></div>
 <div id="ov" class="hidden"><div id="mbox" role="dialog"></div></div>
 <input type="file" id="fBackup" accept=".json,.txt,application/json,text/plain" hidden>
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='1.1',APP_DATE='05.12.2026';
+const APP_VERSION='1.2',APP_DATE='05.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -126,9 +130,10 @@ const IC={
   dots:'<circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/>',
   back:'<path d="M15 5l-7 7 7 7"/>',plus:'<path d="M12 5v14M5 12h14"/>',check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',up:'<path d="M6 15l6-6 6 6"/>',down:'<path d="M6 9l6 6 6-6"/>',
-  edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',restore:'<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/>'};
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',restore:'<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/>',
+  sync:'<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/>'};
 const ic=k=>`<svg class="i" viewBox="0 0 24 24">${IC[k]}</svg>`;
-$('#backBtn').innerHTML=ic('back');$('#menuBtn').innerHTML=ic('dots');$('#addBtn').innerHTML=ic('plus');
+$('#backBtn').innerHTML=ic('back');$('#syncBtn').innerHTML=ic('sync');$('#menuBtn').innerHTML=ic('dots');$('#addBtn').innerHTML=ic('plus');
 
 /* ---------- даты (строки ГГГГ-ММ-ДД, местное время) ---------- */
 const pad=n=>String(n).padStart(2,'0');
@@ -226,14 +231,16 @@ let bkInfo={lastExport:0,lastImport:0};
 async function loadAll(){items=await dbAll('items');
   const s=await dbGet('meta','settings');if(s&&s.value)settings={...settings,...s.value};
   const b=await dbGet('meta','backup');if(b&&b.value)bkInfo={...bkInfo,...b.value};
-  const f=await dbGet('meta','format');if(!f)await dbPut('meta',{key:'format',version:FORMAT});}
+  const f=await dbGet('meta','format');if(!f)await dbPut('meta',{key:'format',version:FORMAT});
+  await loadSync();}
 const saveSettings=()=>dbPut('meta',{key:'settings',value:settings}).catch(()=>toast('Ошибка сохранения'));
 const saveBk=()=>dbPut('meta',{key:'backup',value:bkInfo}).catch(()=>{});
 const weekOrder=()=>settings.weekStart===7?[7,1,2,3,4,5,6]:[1,2,3,4,5,6,7];
 async function saveItem(it){stamp(it);const i=items.findIndex(x=>x.id===it.id);if(i<0)items.push(it);else items[i]=it;
   try{await dbPut('items',it);}catch(e){toast('Ошибка сохранения');}}
-async function putRaw(it){const i=items.findIndex(x=>x.id===it.id);if(i<0)items.push(it);else items[i]=it;try{await dbPut('items',it);}catch(e){toast('Ошибка сохранения');}}
-async function removeItem(id){items=items.filter(x=>x.id!==id);try{await dbDel('items',id);}catch(e){}}
+// «Отменить» — тоже изменение: новое время, чтобы синхронизация его увидела
+const putRaw=it=>saveItem(it);
+async function removeItem(id){items=items.filter(x=>x.id!==id);try{await dbDel('items',id);}catch(e){}await recordPurge([id]);}
 const byId=id=>items.find(x=>x.id===id);
 const clone=o=>JSON.parse(JSON.stringify(o));
 
@@ -290,7 +297,7 @@ function setScreen(){const main=$('#main'),root=!screen;
   $('#vToday').classList.toggle('hidden',!(root&&tab==='today'));$('#vAll').classList.toggle('hidden',!(root&&tab==='all'));
   $('#vArchive').classList.toggle('hidden',screen!=='archive');$('#vSettings').classList.toggle('hidden',screen!=='settings');
   $('#tabs').classList.toggle('hidden',!root);$('#addBar').classList.toggle('hidden',!root);main.classList.toggle('noadd',!root);$('#stack').classList.toggle('noadd',!root);
-  $('#backBtn').classList.toggle('hidden',root);$('#menuBtn').classList.toggle('hidden',!root);
+  $('#backBtn').classList.toggle('hidden',root);$('#menuBtn').classList.toggle('hidden',!root);$('#syncBtn').classList.toggle('hidden',!root);
   $('#title').textContent=screen==='archive'?'Архив':screen==='settings'?'Настройки':'Задачи';
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
   if(lastTab!==tab){lastTab=tab;addWhen=null;}renderAddWhen();render();}
@@ -491,7 +498,7 @@ function renderArchive(){const today=todayStr(),list=items.filter(it=>it.archive
     if(b.dataset.a==='r'){const before=clone(it);it.archived=false;await saveItem(it);render();showUndo('Восстановлено',()=>putRaw(before));}
     else if(await confirmBox('Удалить навсегда?',it.text,'Удалить',true)){await removeItem(it.id);render();toast('Удалено');}});
   const cb=$('#arcClear');if(cb)cb.onclick=async()=>{if(!await confirmBox('Очистить архив?',`Будет удалено навсегда дел: ${list.length}.`,'Очистить',true))return;
-    try{await tx(['items'],'readwrite',t=>{for(const it of list)t.objectStore('items').delete(it.id);});items=items.filter(it=>!it.archived);}catch(e){toast('Ошибка');}render();toast('Архив очищен');};}
+    try{await tx(['items'],'readwrite',t=>{for(const it of list)t.objectStore('items').delete(it.id);});items=items.filter(it=>!it.archived);await recordPurge(list.map(it=>it.id));}catch(e){toast('Ошибка');}render();toast('Архив очищен');};}
 
 /* ---------- настройки ---------- */
 function renderSettings(){const v=$('#vSettings'),cs=settings.categories;
@@ -501,18 +508,25 @@ function renderSettings(){const v=$('#vSettings'),cs=settings.categories;
     <button class="btn block" id="catAdd">+ Добавить категорию</button>
     <div class="grp">Список «Сегодня»</div>
     <div class="sect"><label class="fld"><span>Начало недели</span><select id="sWeek"><option value="1">Понедельник</option><option value="7">Воскресенье</option></select></label>
-    <label class="fld"><span>«Ближайшие N дней», N (1–60)</span><input type="number" id="sDays" min="1" max="60" inputmode="numeric"></label></div>`;
+    <label class="fld"><span>«Ближайшие N дней», N (1–60)</span><input type="number" id="sDays" min="1" max="60" inputmode="numeric"></label></div>
+    <div class="grp" id="syncSect">Синхронизация через GitHub</div>
+    <div class="sect"><p class="note">Телефон и компьютер обмениваются делами через ваш <b>приватный</b> репозиторий — по кнопке ⟳ в шапке. Подключение общее для всех ваших приложений на mrtekhnik.github.io.</p>
+    <label class="fld"><span>Репозиторий (имя/репозиторий)</span><input class="inp2" id="syRepo" placeholder="mrtekhnik/sync" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label class="fld"><span>Токен доступа</span><input class="inp2" id="syTok" placeholder="github_pat_…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore></label>
+    <div class="mbtns" style="margin-top:4px"><button class="btn pri" id="sy1">Сохранить и проверить</button><button class="btn" id="sy0">Отключить</button></div>
+    <p class="note" id="syState"></p></div>`;
+  syncSettingsUI();
   $('#sWeek').value=String(settings.weekStart);$('#sDays').value=settings.upcomingDays;
   $('#sWeek').onchange=e=>{settings.weekStart=+e.target.value;saveSettings();};
   $('#sDays').onchange=e=>{const n=Math.round(+e.target.value);if(n>=1&&n<=60){settings.upcomingDays=n;saveSettings();toast('Сохранено');}else{e.target.value=settings.upcomingDays;toast('Введите число от 1 до 60');}};
-  $('#catAdd').onclick=async()=>{const n=await askText('Новая категория','','Например, Дача');if(!n)return;if(cs.includes(n)){toast('Такая категория уже есть');return;}cs.push(n);await saveSettings();renderSettings();};
+  $('#catAdd').onclick=async()=>{const n=await askText('Новая категория','','Например, Дача');if(!n)return;if(cs.includes(n)){toast('Такая категория уже есть');return;}cs.push(n);catTouch(n);await saveSettings();renderSettings();};
   v.querySelectorAll('.cl button').forEach(b=>b.onclick=async()=>{const i=+b.closest('.cl').dataset.i,a=b.dataset.a,old=cs[i];
-    if(a==='u'||a==='d'){const j=a==='u'?i-1:i+1;[cs[i],cs[j]]=[cs[j],cs[i]];await saveSettings();renderSettings();return;}
+    if(a==='u'||a==='d'){const j=a==='u'?i-1:i+1;[cs[i],cs[j]]=[cs[j],cs[i]];catTouch();await saveSettings();renderSettings();return;}
     if(a==='e'){const n=await askText('Переименовать категорию',old);if(!n||n===old)return;if(cs.includes(n)){toast('Такая категория уже есть');return;}
-      cs[i]=n;await saveSettings();for(const it of items.filter(x=>x.category===old)){it.category=n;await saveItem(it);}renderSettings();toast('Переименовано');return;}
+      cs[i]=n;catTouch(n,old);await saveSettings();for(const it of items.filter(x=>x.category===old)){it.category=n;await saveItem(it);}renderSettings();toast('Переименовано');return;}
     if(a==='x'){const used=items.filter(x=>x.category===old).length;
       if(!await confirmBox('Удалить категорию?',`«${old}»`+(used?`\nУ дел (${used}) метка будет снята, сами дела останутся.`:''),'Удалить',true))return;
-      cs.splice(i,1);await saveSettings();for(const it of items.filter(x=>x.category===old)){it.category=null;await saveItem(it);}renderSettings();}});}
+      cs.splice(i,1);catTouch(null,old);await saveSettings();for(const it of items.filter(x=>x.category===old)){it.category=null;await saveItem(it);}renderSettings();}});}
 
 /* ---------- резервная копия ---------- */
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);}
@@ -567,10 +581,10 @@ function cleanItem(it){const now=Date.now();
   const c=calc(r);r.nextDue=c.E;r.nextRemind=c.A;r.nextRemindAt=c.A?remindAtOf(r):null;return r;}
 $('#fBackup').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importBackup(f);};
 async function importBackup(file){let data;
-  try{data=JSON.parse(await file.text());validateBackup(data);}
+  try{data=JSON.parse(await file.text());if(isSyncFile(data))data=fromSyncFile(data);validateBackup(data);}
   catch(e){await alertBox('Восстановление невозможно',typeof e==='string'?e:'Файл повреждён или имеет неверный формат. Данные не изменены.');return;}
   const exIds=new Set(items.map(x=>x.id)),n=data.items.length,conf=data.items.filter(x=>exIds.has(x.id)).length;
-  const when=isNum(data.exported)?'Копия от '+fmtDate(data.exported)+'.\n':'';let policy='new';
+  const when=(data._sync?'Файл синхронизации. ':'')+(isNum(data.exported)?(data._sync?'Последнее изменение: ':'Копия от ')+fmtDate(data.exported)+'.\n':'');let policy='new';
   if(conf){policy=await choose('Восстановление',`${when}В копии дел: ${n}.\nУже есть на устройстве: ${conf}.\nКак поступить с совпадающими?`,
       [{k:'skip',l:'Пропустить совпадающие'},{k:'copy',l:'Добавить копией'},{k:'replace',l:'Заменить существующие',cls:'dng'}]);
     if(!policy)return;
@@ -581,7 +595,8 @@ async function importBackup(file){let data;
     if(exIds.has(r.id)){if(policy==='skip'){skipped++;continue;}if(policy==='copy'){r.id=uid();r.text+=' (копия)';added++;}else replaced++;}else added++;
     recs.push(r);}
   const ns={...settings,categories:[...settings.categories]};
-  for(const c of ((data.settings&&data.settings.categories)||[]))if(c&&!ns.categories.includes(c))ns.categories.push(c);
+  ns.catMeta={...(settings.catMeta||{})};
+  for(const c of ((data.settings&&data.settings.categories)||[]))if(c&&!ns.categories.includes(c)){ns.categories.push(c);ns.catMeta[c]=Date.now();ns.catOrderMod=Date.now();}
   const nb={...bkInfo,lastImport:Date.now()};
   try{await tx(['items','meta'],'readwrite',t=>{const s=t.objectStore('items');for(const r of recs)s.put(r);
       t.objectStore('meta').put({key:'settings',value:ns});t.objectStore('meta').put({key:'backup',value:nb});});}
@@ -589,11 +604,131 @@ async function importBackup(file){let data;
   settings=ns;bkInfo=nb;items=await dbAll('items');render();
   alertBox('Готово',`Добавлено: ${added}\nЗаменено: ${replaced}\nПропущено: ${skipped}`);}
 
+
+/* ---------- синхронизация через GitHub ---------- */
+// Все дела хранятся целиком в planner/index.json — одного файла из истории GitHub хватает для восстановления.
+const SYNC_KEY='mrtekhnik.sync',SYNC_DIR='planner';
+function syncCfg(){try{const v=JSON.parse(localStorage.getItem(SYNC_KEY)||'null');return v&&v.repo&&v.token?v:null;}catch(e){return null;}}
+function setSyncCfg(v){try{if(v)localStorage.setItem(SYNC_KEY,JSON.stringify(v));else localStorage.removeItem(SYNC_KEY);}catch(e){}}
+function apiBase(){try{return localStorage.getItem('mrtekhnik.sync.api')||'https://api.github.com';}catch(e){return 'https://api.github.com';}}
+async function gh(cfg,path,opt={}){
+  const h={Authorization:'Bearer '+cfg.token,Accept:opt.raw?'application/vnd.github.raw':'application/vnd.github+json'};if(opt.body)h['Content-Type']='application/json';
+  const r=await fetch(apiBase()+'/repos/'+cfg.repo+path,{method:opt.method||'GET',cache:'no-store',headers:h,body:opt.body?JSON.stringify(opt.body):undefined});
+  if(opt.allow404&&(r.status===404||r.status===409))return null;
+  if(!r.ok){const e=new Error('HTTP '+r.status);e.status=r.status;try{e.msg=(await r.json()).message;}catch(_){}throw e;}
+  return opt.raw?r.text():r.json();}
+function syncErrText(e){
+  if(e&&e.code==='empty')return 'Репозиторий пустой. Создайте его с галочкой «Add a README file».';
+  if(e&&e.code==='bad')return 'Данные в репозитории повреждены: '+e.message;
+  if(e&&e.status===401)return 'GitHub не принял токен: проверьте его или выпустите новый (возможно, истёк срок действия).';
+  if(e&&e.status===403)return 'У токена нет прав на запись. При создании токена нужно право Contents: Read and write.';
+  if(e&&e.status===404)return 'Репозиторий не найден. Проверьте имя (вид: имя/репозиторий) и что токен выдан именно для этого репозитория.';
+  if(e instanceof TypeError)return 'Нет связи с GitHub. Проверьте интернет.';
+  return 'Ошибка: '+((e&&(e.msg||e.message))||e);}
+const devName=()=>/Android/i.test(navigator.userAgent)?'Android':/Windows/i.test(navigator.userAgent)?'Windows':'устройство';
+let syncState={known:{},lastSync:0},purged={},syncing=false;
+async function loadSync(){
+  try{const r=await dbGet('meta','sync');if(r&&r.value)syncState={known:{},lastSync:0,...r.value};}catch(e){}
+  try{const r=await dbGet('meta','purged');purged=(r&&r.value)||{};}catch(e){}}
+// журнал окончательных удалений — только для дел, которые уже были синхронизированы
+function recordPurge(ids){const t=Date.now();let n=0;ids.forEach(id=>{if(syncState.known[id]!==undefined){purged[id]=t;n++;}});
+  return n?dbPut('meta',{key:'purged',value:purged}).catch(()=>{}):Promise.resolve();}
+// категории: у каждой время изменения; удалённые — «надгробия»; порядок — от более позднего изменения порядка
+function catTouch(add,del){const t=Date.now();settings.catMeta={...(settings.catMeta||{})};settings.catTomb={...(settings.catTomb||{})};
+  if(add){settings.catMeta[add]=t;delete settings.catTomb[add];}if(del){delete settings.catMeta[del];settings.catTomb[del]=t;}settings.catOrderMod=t;}
+function busy(on,text){const b=$('#busy');b.classList.toggle('hidden',!on);if(on)b.querySelector('span').textContent=text||'';}
+async function syncNow(){
+  const cfg=syncCfg();if(!cfg){toast('Сначала подключите GitHub: Настройки → Синхронизация');if(screen!=='settings')openScreen('settings');setTimeout(()=>{const e=$('#syncSect');if(e)e.scrollIntoView();},50);return;}
+  if(syncing)return;syncing=true;busy(true,'Синхронизация…');
+  try{let res;for(let a=0;a<3;a++){try{res=await syncOnce(cfg);break;}catch(e){if((e.status===422||e.status===409)&&a<2)continue;throw e;}}
+    busy(false);render();
+    const parts=[];if(res.up)parts.push(`отправлено ${res.up}`);if(res.down)parts.push(`получено ${res.down}`);if(res.del)parts.push(`удалено ${res.del}`);if(res.cChanged)parts.push('обновлены категории');
+    if(res.conf)alertBox('Синхронизация завершена',(parts.length?'Синхронизировано: '+parts.join(', ')+'.\n\n':'')+`Конфликтов: ${res.conf}. Дело меняли на обоих устройствах: основной осталась более новая версия, другая сохранена копией с пометкой «(другая версия)». Ничего не потеряно — лишнюю копию можно убрать в архив.`);
+    else toast(parts.length?'Синхронизировано: '+parts.join(', '):'Всё уже синхронизировано');}
+  catch(e){busy(false);alertBox('Синхронизация не удалась',syncErrText(e)+'\n\nДанные на устройстве не изменены.');}
+  finally{syncing=false;}}
+function badData(m){const e=new Error(m);e.code='bad';return e;}
+// запись из репозитория: та же проверка, что для резервной копии
+function checkRemote(id,e){if(!e||!isNum(e.m)||!e.r||e.r.id!==id)throw badData('дело '+id);
+  try{validateBackup({app:APP_ID,version:1,items:[e.r]});}catch(m){throw badData(typeof m==='string'?m:'дело '+id);}return cleanItem(e.r);}
+async function syncOnce(cfg){
+  const ref=await gh(cfg,'/git/ref/heads/main',{allow404:true});if(!ref){const e=new Error('empty');e.code='empty';throw e;}
+  const head=ref.object.sha,commit=await gh(cfg,'/git/commits/'+head);
+  const idxTxt=await gh(cfg,`/contents/${SYNC_DIR}/index.json?ref=${head}`,{raw:true,allow404:true});
+  let R0;try{R0=idxTxt?JSON.parse(idxTxt):{};}catch(e){throw badData('index.json не читается');}
+  const before=idxTxt?JSON.stringify(R0):'';
+  const R={v:1,items:{},purged:{},cats:[],catTomb:{},catOrder:{list:[],mod:0},...R0};
+  if(!R.items||typeof R.items!=='object'||Array.isArray(R.items))throw badData('нет списка дел');
+  const all=await dbAll('items'),L=Object.fromEntries(all.map(x=>[x.id,x])),known={...syncState.known},now=Date.now();
+  const put=new Map(),localDel=[];let up=0,down=0,del=0,conf=0;
+  const push=x=>{R.items[x.id]={m:x.updated,r:x};delete R.purged[x.id];known[x.id]=x.updated;up++;};
+  // категории
+  const meta={},lm=settings.catMeta||{};
+  for(const n of settings.categories)meta[n]=Math.max(meta[n]||0,lm[n]||0);
+  for(const c of (Array.isArray(R.cats)?R.cats:[]))if(c&&typeof c.name==='string'&&c.name)meta[c.name]=Math.max(meta[c.name]??0,isNum(c.mod)?c.mod:0);
+  const tomb={...(R.catTomb||{})};for(const [k,v] of Object.entries(settings.catTomb||{}))tomb[k]=Math.max(tomb[k]||0,v);
+  const alive=Object.keys(meta).filter(n=>!(tomb[n]&&tomb[n]>=meta[n]));
+  const lom=settings.catOrderMod||0,rom=(R.catOrder&&R.catOrder.mod)||0,base=lom>=rom?settings.categories:((R.catOrder&&R.catOrder.list)||[]);
+  const order=[...base.filter(n=>alive.includes(n)),...alive.filter(n=>!base.includes(n)).sort((a,b)=>a.localeCompare(b,'ru'))];
+  const cChanged=JSON.stringify(order)!==JSON.stringify(settings.categories);
+  R.cats=order.map(n=>({name:n,mod:meta[n]}));R.catTomb=tomb;R.catOrder={list:order,mod:Math.max(lom,rom)};
+  // дела
+  const ids=new Set([...Object.keys(L),...Object.keys(R.items),...Object.keys(purged),...Object.keys(R.purged)]);
+  for(const id of ids){const l=L[id],r=R.items[id],b=known[id];
+    if(purged[id]){if(r){delete R.items[id];del++;}R.purged[id]=Math.max(R.purged[id]||0,purged[id]);delete known[id];continue;}
+    if(!r){if(!l)continue;
+      if(R.purged[id]&&b!==undefined&&l.updated===b){localDel.push(id);del++;delete known[id];}else push(l);continue;}
+    if(!l){if(R.purged[id])delete R.purged[id];put.set(id,checkRemote(id,r));known[id]=r.m;down++;continue;}
+    if(l.updated===r.m){known[id]=r.m;continue;}
+    const lc=l.updated!==b,rc=r.m!==b;
+    if(lc&&!rc){push(l);continue;}
+    const rec=checkRemote(id,r);
+    if(rc&&!lc){put.set(id,rec);known[id]=r.m;down++;continue;}
+    // изменено в обоих местах: основная — более новая, другая — копией
+    conf++;const [main,other]=l.updated>=r.m?[l,rec]:[rec,l];
+    const cp=stamp({...clone(other),id:uid(),text:other.text+' (другая версия)',created:now});cp.updated=now;
+    if(main===l)push(l);else{put.set(id,rec);known[id]=r.m;down++;}
+    put.set(cp.id,cp);push(cp);}
+  // дела с удалённой категорией — без категории
+  for(const id of Object.keys(R.items)){const rec=put.get(id)||L[id]||R.items[id].r;
+    if(rec&&rec.category&&!alive.includes(rec.category)&&tomb[rec.category]){const x={...clone(rec),category:null};stamp(x);x.updated=now;put.set(id,x);push(x);up--;}}
+  const after=JSON.stringify(R);
+  if(after!==before){busy(true,'Синхронизация… запись');
+    const t=await gh(cfg,'/git/trees',{method:'POST',body:{base_tree:commit.tree.sha,tree:[{path:`${SYNC_DIR}/index.json`,mode:'100644',type:'blob',content:after}]}});
+    const c=await gh(cfg,'/git/commits',{method:'POST',body:{message:`Задачи: синхронизация (${devName()})`,tree:t.sha,parents:[head]}});
+    await gh(cfg,'/git/refs/heads/main',{method:'PATCH',body:{sha:c.sha,force:false}});}
+  // только после успешной записи в GitHub — применяем на устройстве, одной транзакцией
+  const ns={...settings,categories:order,catMeta:Object.fromEntries(order.map(n=>[n,meta[n]])),catTomb:tomb,catOrderMod:R.catOrder.mod};
+  const st={known,lastSync:Date.now()};
+  await tx(['items','meta'],'readwrite',t=>{const s=t.objectStore('items');for(const x of put.values())s.put(x);for(const id of localDel)s.delete(id);
+    const m=t.objectStore('meta');m.put({key:'settings',value:ns});m.put({key:'purged',value:{}});m.put({key:'sync',value:st});});
+  settings=ns;purged={};syncState=st;items=await dbAll('items');
+  return {up,down,del,conf,cChanged};}
+// файл синхронизации (planner/index.json из истории GitHub) → формат резервной копии
+function isSyncFile(o){return !!(o&&o.items&&typeof o.items==='object'&&!Array.isArray(o.items)&&('v' in o));}
+function fromSyncFile(o){const list=Object.values(o.items).map(e=>e&&e.r).filter(Boolean);
+  let m=0;for(const e of Object.values(o.items))if(e&&isNum(e.m)&&e.m>m)m=e.m;
+  return {app:APP_ID,version:1,exported:m||undefined,_sync:true,items:list,settings:{categories:(o.catOrder&&Array.isArray(o.catOrder.list))?o.catOrder.list:[]}};}
+function syncSettingsUI(){const c=syncCfg(),st=$('#syState');
+  $('#syRepo').value=c?c.repo:'mrtekhnik/sync';$('#syTok').value=c?c.token:'';
+  st.textContent=c?`Подключено: ${c.repo}. Последняя синхронизация: ${syncState.lastSync?fmtDate(syncState.lastSync):'ещё не было'}`:'Не подключено';
+  $('#sy0').onclick=()=>{setSyncCfg(null);$('#syTok').value='';st.textContent='Отключено. Дела на устройстве не затронуты.';};
+  $('#sy1').onclick=async()=>{const repo=$('#syRepo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/+$/,''),token=$('#syTok').value.trim();
+    if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!token){st.textContent='Укажите репозиторий в виде имя/репозиторий и токен.';return;}
+    st.textContent='Проверка…';
+    try{const info=await gh({repo,token},'');
+      if(!info.private){st.textContent='Репозиторий публичный — дела были бы видны всем. Нужен приватный репозиторий. Настройка не сохранена.';return;}
+      const ref=await gh({repo,token},'/git/ref/heads/main',{allow404:true});
+      if(!ref){st.textContent='Репозиторий пустой. Создайте его с галочкой «Add a README file».';return;}
+      setSyncCfg({repo,token});st.textContent=`Подключено: ${repo} (приватный) ✓`;}
+    catch(e){st.textContent=syncErrText(e);}};}
+$('#syncBtn').onclick=()=>syncNow();
+
 /* ---------- меню ---------- */
 $('#menuBtn').onclick=async()=>{const na=items.filter(it=>it.archived).length;
-  const k=await choose('Меню','',[{k:'bk',l:'Создать резервную копию'},{k:'rs',l:'Восстановить из копии'},{k:'ar',l:na?`Архив (${na})`:'Архив'},{k:'st',l:'Настройки'},{k:'up',l:'Проверить обновления'}],
-    `Версия ${APP_VERSION} от ${APP_DATE}<br>Последняя копия: ${bkInfo.lastExport?fmtDate(bkInfo.lastExport):'—'}<br>Последнее восстановление: ${bkInfo.lastImport?fmtDate(bkInfo.lastImport):'—'}`);
-  if(k==='bk')exportBackup();else if(k==='rs')$('#fBackup').click();else if(k==='ar')openScreen('archive');else if(k==='st')openScreen('settings');else if(k==='up')checkUpdate();};
+  const k=await choose('Меню','',[{k:'sy',l:'Синхронизировать'},{k:'bk',l:'Создать резервную копию'},{k:'rs',l:'Восстановить из копии'},{k:'ar',l:na?`Архив (${na})`:'Архив'},{k:'st',l:'Настройки'},{k:'up',l:'Проверить обновления'}],
+    `Версия ${APP_VERSION} от ${APP_DATE}<br>Последняя копия: ${bkInfo.lastExport?fmtDate(bkInfo.lastExport):'—'}<br>Последнее восстановление: ${bkInfo.lastImport?fmtDate(bkInfo.lastImport):'—'}<br>Синхронизация: ${syncCfg()?(syncState.lastSync?fmtDate(syncState.lastSync):'ещё не было'):'не настроена'}`);
+  if(k==='sy')syncNow();else if(k==='bk')exportBackup();else if(k==='rs')$('#fBackup').click();else if(k==='ar')openScreen('archive');else if(k==='st')openScreen('settings');else if(k==='up')checkUpdate();};
 
 /* ---------- смена дня ---------- */
 setInterval(()=>{if(todayStr()!==lastToday)render();},30000);
