@@ -122,7 +122,7 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='1.2',APP_DATE='05.12.2026';
+const APP_VERSION='1.3',APP_DATE='05.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -156,7 +156,7 @@ function fmtDate(t){const d=new Date(t);return `${pad(d.getDate())}.${pad(d.getM
 function plural(n,a,b,c){const m10=n%10,m100=n%100;return m10===1&&m100!==11?a:(m10>=2&&m10<=4&&(m100<12||m100>14))?b:c;}
 
 /* ---------- расписание ---------- */
-const REPEAT=['daily','weekly','monthly','yearly','interval'];
+const REPEAT=['daily','weekly','monthly','yearly','interval','times'];
 // первая дата повтора, не раньше from (и не раньше start)
 function nextOcc(sc,from){
   if(!sc||!isDate(sc.start))return null;
@@ -172,29 +172,44 @@ function nextOcc(sc,from){
       for(let i=0;i<3;i++,y++){const c=`${y}-${pad(sc.month)}-${pad(Math.min(sc.day,dim(y,sc.month)))}`;if(c>=f)return c;}return null;}
   }
   return null;}
+// «N раз в неделю / в месяц / за M дней»: период, в который попадает день d
+function periodOf(sc,d){if(sc.per==='week'){const off=(wdOf(d)-(settings.weekStart===7?7:1)+7)%7,a=addDays(d,-off);return [a,addDays(a,6)];}
+  if(sc.per==='month'){const y=+d.slice(0,4),m=+d.slice(5,7);return [d.slice(0,8)+'01',`${d.slice(0,8)}${pad(dim(y,m))}`];}
+  return [addDays(d,-(Math.max(1,sc.days|0)-1)),d];}
+function doneIn(it,a,b){let n=0;for(const [k,v] of Object.entries(it.done||{}))if(v==='done'&&k>=a&&k<=b)n++;return n;}
+// первый день не раньше from, в периоде которого ещё не набрано N отметок
+function nextQuota(it,from){const sc=it.schedule,N=Math.max(1,sc.times|0);let d=from;
+  for(let g=0;g<1000;g++){const [a,b]=periodOf(sc,d);if(doneIn(it,a,b)<N)return d;d=sc.per==='days'?addDays(d,1):addDays(b,1);}return null;}
 function lastMark(it){let m=null;for(const k in (it.done||{}))if(!m||k>m)m=k;return m;}
 // текущий срок дела (дата) или null
 function term(it){const sc=it.schedule;
   if(!sc||sc.type==='none')return null;
   if(sc.type==='once')return it.done&&it.done[sc.date]?null:sc.date;
   const lm=lastMark(it);let from=sc.since||sc.start;if(lm&&addDays(lm,1)>from)from=addDays(lm,1);
+  if(sc.type==='times')return nextQuota(it,from);
   return nextOcc(sc,from);}
 function isClosed(it){const sc=it.schedule;
   if(!sc||sc.type==='none')return Object.values(it.done||{}).includes('done');
   if(sc.type==='once')return !!(it.done&&it.done[sc.date]);
   return term(it)===null;}
 // E — дата, по которой дело стоит в списке; A — день, с которого о нём пора напоминать
-function calc(it){if(isClosed(it))return {E:null,A:null,T:null};
+// today — только для показа: у «N раз за период» прошедший срок не просрочка, а «сегодня»
+function calc(it,today){if(isClosed(it))return {E:null,A:null,T:null};
   const T=term(it),S=isDate(it.snoozedUntil)?it.snoozedUntil:null;
-  const E=S&&(!T||S>T)?S:T;
-  const A=S?S:(T?addDays(T,-(it.remindBefore|0)):null);
+  let E=S&&(!T||S>T)?S:T;
+  let A=S?S:(T?addDays(T,-(it.remindBefore|0)):null);
+  if(today&&isQuota(it)){if(E&&E<today)E=today;if(A&&A<today)A=today;}
   return {E,A,T};}
+const isQuota=it=>!!(it.schedule&&it.schedule.type==='times');
+function quotaText(it,today){const sc=it.schedule,[a,b]=periodOf(sc,today),n=doneIn(it,a,b);
+  return `${n} из ${sc.times} ${sc.per==='week'?'на этой неделе':sc.per==='month'?'в этом месяце':`за ${sc.days} ${plural(sc.days,'день','дня','дней')}`}`;}
 function remindAtOf(it){const rt=it.remindTime;if(rt==='due')return (it.schedule&&isTime(it.schedule.time))?it.schedule.time:null;return isTime(rt)?rt:null;}
 // поля-подсказки для лаунчера и бота (вычисляются при каждом сохранении)
 function stamp(it){const c=calc(it);it.nextDue=c.E;it.nextRemind=c.A;it.nextRemindAt=c.A?remindAtOf(it):null;it.updated=Date.now();return it;}
 function closeTerm(it,mark,today){const sc=it.schedule||{type:'none'};it.done={...(it.done||{})};
   if(sc.type==='none')it.done[today]=mark;
   else if(sc.type==='once')it.done[sc.date]=mark;
+  else if(sc.type==='times')it.done[today]=mark; // отметка — днём выполнения
   else{const T=term(it);if(T){it.done[T]=mark;
     // пропущенные сроки между закрытым и сегодняшним днём — «пропущено»
     let o=nextOcc(sc,addDays(T,1)),g=0;while(o&&o<today&&g++<2000){it.done[o]='skipped';o=nextOcc(sc,addDays(o,1));}}}
@@ -206,7 +221,8 @@ function repeatText(sc){if(!sc)return '';
     case 'weekly':{const o=weekOrder();return (sc.days||[]).slice().sort((a,b)=>o.indexOf(a)-o.indexOf(b)).map(d=>WD[d]).join(', ');}
     case 'monthly':return `${sc.day}-е число`;
     case 'yearly':return `каждый год ${sc.day} ${MONF[sc.month-1]}`;
-    case 'interval':return `каждые ${sc.every} ${plural(sc.every,'день','дня','дней')}`;}
+    case 'interval':return `каждые ${sc.every} ${plural(sc.every,'день','дня','дней')}`;
+    case 'times':{const r=`${sc.times} ${plural(sc.times,'раз','раза','раз')}`;return sc.per==='week'?r+' в неделю':sc.per==='month'?r+' в месяц':`${r} за ${sc.days} ${plural(sc.days,'день','дня','дней')}`;}}
   return '';}
 
 /* ---------- IndexedDB ---------- */
@@ -317,24 +333,25 @@ let lastToday=todayStr();
 function render(){lastToday=todayStr();
   if(!screen&&tab==='today')renderToday();else if(!screen&&tab==='all')renderAll();
   else if(screen==='archive')renderArchive();else if(screen==='settings')renderSettings();}
-function rowHTML(it,today,ctx){const c=calc(it),closed=isClosed(it),parts=[];
+function rowHTML(it,today,ctx){const c=calc(it,today),closed=isClosed(it),parts=[];
   if(c.E){const lbl=fmtDay(c.E,today);const cls=c.E<today?'od':c.E===today?'tod':'';
     let s=`<span class="${cls}">${esc(lbl)}${it.schedule&&isTime(it.schedule.time)&&(!it.snoozedUntil||c.E===c.T)?' '+it.schedule.time:''}</span>`;
     if(c.E>today&&ctx==='today'&&c.A&&c.A<=today){const n=diffDays(today,c.E);s+=`<span class="tod">через ${n} ${plural(n,'день','дня','дней')}</span>`;}
     parts.push(s);}
   if(it.snoozedUntil&&!closed)parts.push(`<span>отложено до ${esc(fmtDay(it.snoozedUntil,today))}</span>`);
   if(it.schedule&&REPEAT.includes(it.schedule.type))parts.push(`<span>↻ ${esc(repeatText(it.schedule))}</span>`);
+  if(isQuota(it)&&!closed)parts.push(`<span>${esc(quotaText(it,today))}</span>`);
   if(it.category)parts.push(`<span class="cat">${esc(it.category)}</span>`);
   if(it.note)parts.push('<span>✎ примечание</span>');
   return `<div class="it${closed?' closed':''}" data-id="${esc(it.id)}"><button class="chk" aria-label="${closed?'Вернуть в работу':'Готово'}"><i>${closed?ic('check'):''}</i></button>
     <div class="body"><div class="tx">${esc(it.text)}</div>${parts.length?`<div class="mt">${parts.join('')}</div>`:''}</div>
     ${closed?'':`<button class="snz" aria-label="Отложить">${ic('clock')}</button>`}</div>`;}
-const sortKey=(it)=>{const c=calc(it);return (c.E||'9999')+' '+((it.schedule&&it.schedule.time)||'99:99')+' '+String(it.created).padStart(15,'0')+' '+it.id;};
+const sortKey=(it)=>{const c=calc(it,todayStr());return (c.E||'9999')+' '+((it.schedule&&it.schedule.time)||'99:99')+' '+String(it.created).padStart(15,'0')+' '+it.id;};
 const bySort=(a,b)=>sortKey(a)<sortKey(b)?-1:1;
 function grpHTML(title,list,today,cls,ctx){if(!list.length)return '';
   return `<div class="grp ${cls||''}">${esc(title)}<span class="n">${list.length}</span></div>`+list.sort(bySort).map(it=>rowHTML(it,today,ctx)).join('');}
 function todayGroups(today){const N=Math.max(1,settings.upcomingDays|0),lim=addDays(today,N),g={od:[],td:[],up:[]};
-  for(const it of items){if(it.archived)continue;const c=calc(it);if(!c.E)continue;
+  for(const it of items){if(it.archived)continue;const c=calc(it,today);if(!c.E)continue;
     if(c.E<today)g.od.push(it);else if(c.E===today||(c.A&&c.A<=today))g.td.push(it);else if(c.E<=lim)g.up.push(it);}
   return g;}
 function renderToday(){const today=todayStr(),g=todayGroups(today),N=Math.max(1,settings.upcomingDays|0);
@@ -381,12 +398,13 @@ $('#addInp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){
 /* ---------- действия с делом ---------- */
 async function doDone(it){const before=clone(it),today=todayStr();
   if(isClosed(it)){reopen(it);await saveItem(it);render();showUndo('Возвращено в работу',()=>putRaw(before));return;}
+  if(isQuota(it)&&it.done&&it.done[today]==='done'){toast('Сегодня уже отмечено');return;}
   const rep=it.schedule&&REPEAT.includes(it.schedule.type);closeTerm(it,'done',today);await saveItem(it);render();
   const nx=rep?calc(it).E:null;
   showUndo(rep?(nx?`Готово, следующий срок: ${fmtDay(nx,today)}`:'Готово, повторов больше нет'):'Готово',()=>putRaw(before));}
 async function doSkip(it){const before=clone(it),today=todayStr();closeTerm(it,'skipped',today);await saveItem(it);render();
   const nx=calc(it).E;showUndo(nx?`Пропущено, следующий срок: ${fmtDay(nx,today)}`:'Пропущено',()=>putRaw(before));}
-async function doSnooze(it){const today=todayStr(),c=calc(it);
+async function doSnooze(it){const today=todayStr(),c=calc(it,today);
   // дело ещё не требует внимания — сдвигаем его дату; иначе откладываем от сегодняшнего дня
   const ahead=c.E&&c.E>today&&!(c.A&&c.A<=today),base=ahead?c.E:today;
   const k=await choose('Отложить',it.text,ahead?[{k:1,l:'На 1 день позже'},{k:3,l:'На 3 дня позже'},{k:'d',l:'Выбрать дату…'}]:[{k:1,l:'До завтра'},{k:3,l:'На 3 дня'},{k:'d',l:'Выбрать дату…'}]);
@@ -415,7 +433,7 @@ document.addEventListener('click',e=>{const row=listEl(e);if(!row)return;const i
   if(e.target.closest('.chk'))doDone(it);else if(e.target.closest('.snz'))doSnooze(it);else editItem(it);});
 
 /* ---------- окно дела ---------- */
-const TYPES=[['none','Без даты'],['once','Один раз'],['daily','Каждый день'],['weekly','По дням недели'],['monthly','Каждый месяц'],['yearly','Раз в год'],['interval','Каждые N дней']];
+const TYPES=[['none','Без даты'],['once','Один раз'],['daily','Каждый день'],['weekly','По дням недели'],['monthly','Каждый месяц'],['yearly','Раз в год'],['interval','Каждые N дней'],['tw','N раз в неделю'],['tm','N раз в месяц'],['td','N раз за M дней']];
 function editItem(it){const isNew=!it;const today=todayStr();
   const src=it?clone(it):{text:'',note:'',category:null,schedule:{type:'none'},remindBefore:0,remindTime:null};
   const sc=src.schedule||{type:'none'};
@@ -429,9 +447,12 @@ function editItem(it){const isNew=!it;const today=todayStr();
     <div class="fld r-wd"><span>Дни недели</span><div class="wds"></div></div>
     <label class="fld r-md"><span>Число месяца (1–31)</span><input type="number" class="f-md" min="1" max="31" inputmode="numeric"></label>
     <p class="note r-md">Если в месяце меньше дней — в последний день месяца.</p>
+    <div class="fld r-q"><span>Сколько раз</span><div class="row"><input type="number" class="f-qn" min="1" max="31" inputmode="numeric" style="width:90px;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:#f7f9fb">
+      <span class="l-q" style="flex:1"></span><input type="number" class="f-qd" min="1" max="365" inputmode="numeric" style="width:90px;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:#f7f9fb"><span class="l-qd">дней</span></div>
+      <p class="note">В любые дни; отметка — один раз в день. Пока норма не набрана, дело стоит в «Сегодня».</p></div>
     <label class="fld r-iv"><span>Каждые … дней</span><input type="number" class="f-iv" min="1" max="999" inputmode="numeric"></label>
     <div class="fld r-time"><span>Время (по желанию)</span><div class="row"><input type="time" class="f-time" style="flex:1;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:#f7f9fb"><button class="clr c-time" aria-label="Без времени">${ic('x')}</button></div></div>
-    <div class="r-rem"><label class="fld"><span>Напомнить заранее, дней (0 — в сам день)</span><input type="number" class="f-rb" min="0" max="365" inputmode="numeric"></label>
+    <div class="r-rem"><label class="fld r-rb"><span>Напомнить заранее, дней (0 — в сам день)</span><input type="number" class="f-rb" min="0" max="365" inputmode="numeric"></label>
       <div class="fld"><span>Во сколько напомнить</span><div class="seg s-rt"><button data-v="day">В этот день</button><button data-v="due">Во время дела</button><button data-v="own">В своё время</button></div>
       <input type="time" class="f-rt" style="margin-top:6px;width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:#f7f9fb"></div>
       <p class="note n-rt"></p></div>
@@ -441,12 +462,15 @@ function editItem(it){const isNew=!it;const today=todayStr();
     <div class="mbtns"><button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok">Сохранить</button></div>
     ${isNew?'':'<button class="btn block ghost" data-a="arc" style="color:var(--danger)">В архив</button>'}`;
     const q=s=>box.querySelector(s),qa=s=>box.querySelectorAll(s);
-    q('.f-text').value=src.text;q('.f-note').value=src.note||'';q('.f-cat').value=src.category||'';q('.f-type').value=sc.type;
+    q('.f-text').value=src.text;q('.f-note').value=src.note||'';q('.f-cat').value=src.category||'';q('.f-type').value=sc.type==='times'?{week:'tw',month:'tm',days:'td'}[sc.per]:sc.type;
+    q('.f-qn').value=sc.type==='times'?sc.times:3;q('.f-qd').value=sc.type==='times'&&sc.per==='days'?sc.days:14;
     q('.f-date').value=sc.type==='once'?sc.date:(sc.start||today);
     q('.f-md').value=sc.type==='monthly'?sc.day:+((sc.start||today).slice(8));q('.f-iv').value=sc.type==='interval'?sc.every:2;
     q('.f-time').value=isTime(sc.time)?sc.time:'';q('.f-rb').value=src.remindBefore|0;q('.f-rt').value=isTime(src.remindTime)?src.remindTime:'09:00';
     const wds=q('.wds');wds.innerHTML=weekOrder().map(d=>`<button data-d="${d}">${WD[d]}</button>`).join('');
-    const upd=()=>{const t=q('.f-type').value,rep=REPEAT.includes(t);
+    const upd=()=>{const t=q('.f-type').value,rep=REPEAT.includes(t),qt=['tw','tm','td'].includes(t);
+      q('.r-q').classList.toggle('hidden',!qt);q('.f-qd').classList.toggle('hidden',t!=='td');q('.l-qd').classList.toggle('hidden',t!=='td');
+      q('.l-q').textContent=t==='tw'?'раз в неделю':t==='tm'?'раз в месяц':'раз за';q('.r-rb').classList.toggle('hidden',qt);
       q('.r-date').classList.toggle('hidden',t==='none');
       q('.l-date').textContent=t==='once'?'Дата':t==='yearly'?'Дата (повторять каждый год)':'Начиная с';
       qa('.r-md').forEach(e=>e.classList.toggle('hidden',t!=='monthly'));q('.r-iv').classList.toggle('hidden',t!=='interval');q('.r-wd').classList.toggle('hidden',t!=='weekly');
@@ -465,15 +489,18 @@ function editItem(it){const isNew=!it;const today=todayStr();
     if(q('[data-a=arc]'))q('[data-a=arc]').onclick=()=>{close(null);doArchive(it);};
     q('[data-a=ok]').onclick=async()=>{const err=m=>{q('.err').textContent=m;q('.err').scrollIntoView({block:'nearest'});};
       const text=q('.f-text').value.trim();if(!text)return err('Напишите, что сделать');
-      const t=q('.f-type').value,date=q('.f-date').value,time=q('.f-time').value;let ns={type:t};
+      const tsel=q('.f-type').value,qt=['tw','tm','td'].includes(tsel),t=qt?'times':tsel,date=q('.f-date').value,time=q('.f-time').value;let ns={type:t};
       if(t!=='none'){if(!isDate(date))return err('Укажите дату');if(time&&!isTime(time))return err('Неверное время');if(isTime(time))ns.time=time;}
       if(t==='once')ns.date=date;
       else if(REPEAT.includes(t)){ns.start=date;
         if(t==='weekly'){if(!days.length)return err('Выберите хотя бы один день недели');ns.days=[...days].sort((a,b)=>a-b);}
         if(t==='monthly'){const d=+q('.f-md').value;if(!(d>=1&&d<=31&&Number.isInteger(d)))return err('Число месяца — от 1 до 31');ns.day=d;}
         if(t==='yearly'){ns.month=+date.slice(5,7);ns.day=+date.slice(8);}
+        if(t==='times'){const n=+q('.f-qn').value,per={tw:'week',tm:'month',td:'days'}[tsel],max=per==='week'?7:per==='month'?31:+q('.f-qd').value;ns.times=n;ns.per=per;
+          if(per==='days'){if(!(max>=1&&max<=365&&Number.isInteger(max)))return err('Период — от 1 до 365 дней');ns.days=max;}
+          if(!(n>=1&&n<=max&&Number.isInteger(n)))return err(`Сколько раз — от 1 до ${max}`);}
         if(t==='interval'){const n=+q('.f-iv').value;if(!(n>=1&&n<=999&&Number.isInteger(n)))return err('Интервал — от 1 до 999 дней');ns.every=n;}}
-      const rb=+q('.f-rb').value;if(t!=='none'&&!(rb>=0&&rb<=365&&Number.isInteger(rb)))return err('«Напомнить заранее» — от 0 до 365 дней');
+      const rb=t==='times'?0:+q('.f-rb').value;if(t!=='none'&&!(rb>=0&&rb<=365&&Number.isInteger(rb)))return err('«Напомнить заранее» — от 0 до 365 дней');
       let remindTime=null;if(t!=='none'){if(rt==='due'&&isTime(time))remindTime='due';else if(rt==='own'){const v=q('.f-rt').value;if(!isTime(v))return err('Укажите время напоминания');remindTime=v;}}
       const now=Date.now(),old=it?clone(it):null,rec=it?it:{id:uid(),kind:'task',done:{},archived:false,created:now};
       const oldSc=JSON.stringify(old?old.schedule:null);
@@ -517,7 +544,7 @@ function renderSettings(){const v=$('#vSettings'),cs=settings.categories;
     <p class="note" id="syState"></p></div>`;
   syncSettingsUI();
   $('#sWeek').value=String(settings.weekStart);$('#sDays').value=settings.upcomingDays;
-  $('#sWeek').onchange=e=>{settings.weekStart=+e.target.value;saveSettings();};
+  $('#sWeek').onchange=async e=>{settings.weekStart=+e.target.value;await saveSettings();for(const it of items.filter(x=>isQuota(x)&&x.schedule.per==='week'))await saveItem(it);};
   $('#sDays').onchange=e=>{const n=Math.round(+e.target.value);if(n>=1&&n<=60){settings.upcomingDays=n;saveSettings();toast('Сохранено');}else{e.target.value=settings.upcomingDays;toast('Введите число от 1 до 60');}};
   $('#catAdd').onclick=async()=>{const n=await askText('Новая категория','','Например, Дача');if(!n)return;if(cs.includes(n)){toast('Такая категория уже есть');return;}cs.push(n);catTouch(n);await saveSettings();renderSettings();};
   v.querySelectorAll('.cl button').forEach(b=>b.onclick=async()=>{const i=+b.closest('.cl').dataset.i,a=b.dataset.a,old=cs[i];
@@ -556,6 +583,8 @@ function validSched(s){if(!s||typeof s!=='object')return false;const t=s.type;
   if(t==='monthly')return Number.isInteger(s.day)&&s.day>=1&&s.day<=31;
   if(t==='yearly')return Number.isInteger(s.month)&&s.month>=1&&s.month<=12&&Number.isInteger(s.day)&&s.day>=1&&s.day<=31;
   if(t==='interval')return Number.isInteger(s.every)&&s.every>=1;
+  if(t==='times'){if(!['week','month','days'].includes(s.per)||!Number.isInteger(s.times)||s.times<1)return false;
+    if(s.per==='days')return Number.isInteger(s.days)&&s.days>=1&&s.times<=s.days;return s.times<=(s.per==='week'?7:31);}
   return true;}
 function validateBackup(o){
   if(!o||o.app!==APP_ID||!Array.isArray(o.items))throw 'Файл не является резервной копией приложения «Задачи».';
