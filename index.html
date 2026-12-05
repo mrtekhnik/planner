@@ -18,14 +18,14 @@ button:disabled{opacity:.35;cursor:default}
 input,select,textarea{font:inherit;color:inherit}
 .hidden{display:none!important}
 svg.i{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
-header.top{position:sticky;top:0;z-index:5;background:var(--bar);color:var(--barInk);display:flex;align-items:center;gap:4px;padding:4px 8px;min-height:52px;padding-top:calc(6px + env(safe-area-inset-top))}
+header.top{position:sticky;top:var(--vvTop,0px);z-index:5;background:var(--bar);color:var(--barInk);display:flex;align-items:center;gap:4px;padding:4px 8px;min-height:52px;padding-top:calc(6px + env(safe-area-inset-top))}
 header.top h1{font-size:18px;margin:0 6px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 .ibtn{min-width:44px;height:44px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center}
 .ibtn:active:not(:disabled){background:rgba(255,255,255,.15)}
-.tabs{position:sticky;top:calc(52px + env(safe-area-inset-top));z-index:4;display:flex;background:var(--bar);padding:0 8px}
+.tabs{position:sticky;top:calc(52px + var(--vvTop,0px) + env(safe-area-inset-top));z-index:4;display:flex;background:var(--bar);padding:0 8px}
 .tabs button{flex:1;height:40px;color:#9fb0c3;font-weight:600;border-bottom:3px solid transparent}
 .tabs button.on{color:#fff;border-bottom-color:var(--accent)}
-main{max-width:760px;margin:0 auto;padding:4px 10px calc(var(--addH) + 80px + env(safe-area-inset-bottom))}
+main{max-width:760px;margin:0 auto;padding:calc(4px + var(--vvTop,0px)) 10px calc(var(--addH) + 80px + var(--kb,0px) + env(safe-area-inset-bottom))}
 main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .grp{margin:10px 2px 4px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);display:flex;align-items:center;gap:8px}
 .grp.od{color:var(--danger)}
@@ -92,7 +92,7 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 #bkLine span{flex:1}
 #bkLine button{color:var(--accent);font-weight:600;height:40px;padding:0 8px;flex:none}
 #bkLine #bkLater{color:var(--muted);font-weight:500}
-#addBar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--card);border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+#addBar{position:fixed;left:0;right:0;bottom:var(--kb,0px);z-index:20;background:var(--card);border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
 #addBar .in{max-width:760px;margin:0 auto;display:flex;gap:8px}
 #addWhen{max-width:760px;margin:0 auto 6px;display:none;gap:6px;align-items:center}
 #addBar.open #addWhen{display:flex}
@@ -105,8 +105,8 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 #addTimeBtn small{font-size:12px;margin-left:2px}
 #addTime{position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0}
 #addBtn{width:52px;height:48px;border-radius:12px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
-#stack{position:fixed;left:0;right:0;bottom:calc(var(--addH) + 10px + env(safe-area-inset-bottom));z-index:30;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;padding:0 10px}
-#stack.noadd{bottom:calc(16px + env(safe-area-inset-bottom))}
+#stack{position:fixed;left:0;right:0;bottom:calc(var(--addH) + 10px + var(--kb,0px) + env(safe-area-inset-bottom));z-index:30;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;padding:0 10px}
+#stack.noadd{bottom:calc(16px + var(--kb,0px) + env(safe-area-inset-bottom))}
 #stack>div{pointer-events:auto;background:#222a33;color:#fff;border-radius:24px;display:flex;align-items:center;gap:10px;padding:6px 6px 6px 16px;box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:14px;max-width:100%}
 #stack>div span{overflow-wrap:anywhere;line-height:1.25}
 #stack>div button{background:var(--accent);color:#fff;border-radius:18px;height:36px;padding:0 14px;font-weight:600;flex:none}
@@ -186,7 +186,7 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.5',APP_DATE='05.12.2026';
+const APP_VERSION='2.6',APP_DATE='05.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -371,8 +371,14 @@ function fitOverlay(){const ov=$('#ov'),vv=window.visualViewport;if(ov.classList
 function resetOverlay(){const o=$('#ov').style;o.top=o.left=o.width=o.height=o.right=o.bottom='';}
 // поле в фокусе подкручивается внутри окна, а не страница
 function keepFocusVisible(){const a=document.activeElement;if(a&&$('#mbox').contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))a.scrollIntoView({block:'nearest'});}
-if(window.visualViewport){visualViewport.addEventListener('resize',fitOverlay);visualViewport.addEventListener('scroll',fitOverlay);}
-window.addEventListener('orientationchange',()=>setTimeout(fitOverlay,300));
+// Клавиатура Android перекрывает страницу и сдвигает видимую область. Шапка и вкладки прижимаются к верху видимой
+// области (--vvTop), строка ввода и подсказки — к низу, над клавиатурой (--kb). На ПК обе величины — 0.
+function vvSync(){const vv=window.visualViewport;if(!vv)return;const r=document.documentElement.style;
+  const top=Math.max(0,Math.round(vv.offsetTop)),kb=Math.max(0,Math.round(innerHeight-vv.height-vv.offsetTop));
+  r.setProperty('--vvTop',top+'px');r.setProperty('--kb',kb+'px');fitOverlay();}
+if(window.visualViewport){visualViewport.addEventListener('resize',vvSync);visualViewport.addEventListener('scroll',vvSync);}
+window.addEventListener('resize',vvSync);
+window.addEventListener('orientationchange',()=>setTimeout(vvSync,300));
 $('#mbox').addEventListener('focusin',()=>{setTimeout(keepFocusVisible,60);setTimeout(keepFocusVisible,350);});
 function modal(build){return new Promise(res=>{const ov=$('#ov'),box=$('#mbox');box.innerHTML='';box.className='';box.scrollTop=0;ov.classList.remove('hidden');modalOpenedAt=Date.now();
   lockPage();fitOverlay();
@@ -559,6 +565,9 @@ $('#addTime').addEventListener('change',e=>{if(isTime(e.target.value)){addTime=e
 // время прямо в тексте: «Позвонить 18:00», «в 9:30»
 function takeTime(text){const m=text.match(/(^|\s)(?:в\s+)?([01]?\d|2[0-3]):([0-5]\d)(?=\s|$)/i);
   if(!m)return {text,time:null};return {text:(text.slice(0,m.index)+m[1]+text.slice(m.index+m[0].length)).replace(/\s{2,}/g,' ').trim(),time:pad(+m[2])+':'+m[3]};}
+// показать строку между шапкой и строкой ввода (с учётом клавиатуры)
+function revealRow(row){const r=row.getBoundingClientRect(),top=$('#tabs').getBoundingClientRect().bottom+4,bot=$('#addBar').getBoundingClientRect().top-4;
+  if(r.top<top)window.scrollBy(0,r.top-top);else if(r.bottom>bot)window.scrollBy(0,r.bottom-bot);}
 async function quickAdd(){const inp=$('#addInp');let {text,time}=takeTime(inp.value.trim());if(!text){inp.focus();return;}
   if(!time&&addTime)time=addTime;
   const w=addWhenNow(),today=todayStr();
@@ -566,7 +575,7 @@ async function quickAdd(){const inp=$('#addInp');let {text,time}=takeTime(inp.va
   if(time&&w!=='none')sc.time=time;
   const now=Date.now(),it={id:uid(),kind:'task',text,note:'',category:null,schedule:sc,remindBefore:0,remindTime:null,telegram:tgDefault(),done:{},archived:false,created:now,updated:now};
   await saveItem(it);inp.value='';addTime='';renderAddWhen();render();
-  const row=document.querySelector(`#todayList .it[data-id="${it.id}"],#allList .it[data-id="${it.id}"]`);if(row)row.scrollIntoView({block:'nearest'});
+  const row=document.querySelector(`#todayList .it[data-id="${it.id}"],#allList .it[data-id="${it.id}"]`);if(row)revealRow(row);
   const where=w==='none'?(tab==='today'?'без даты — во вкладке «План»':'без даты'):w==='today'?'на сегодня':w==='week'?'на неделю':'на завтра';
   showUndo(`Добавлено ${where}${time&&w!=='none'?', '+time:''}`,async()=>{await removeItem(it.id);});}
 $('#addBtn').onclick=quickAdd;
