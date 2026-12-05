@@ -114,8 +114,8 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 #busy{position:fixed;inset:0;z-index:70;background:rgba(10,15,20,.45);display:flex;align-items:center;justify-content:center}
 #busy>div{background:var(--card);border-radius:14px;padding:18px 24px;font-weight:600;box-shadow:0 10px 40px rgba(0,0,0,.3)}
 .sect .inp2{width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:#f7f9fb}
-#ov{position:fixed;inset:0;z-index:50;background:rgba(10,15,20,.5);display:flex;align-items:center;justify-content:center;padding:8px}
-#mbox{background:var(--card);border-radius:16px;width:min(460px,100%);max-height:100%;overflow:auto;padding:16px 18px}
+#ov{position:fixed;inset:0;overscroll-behavior:contain;z-index:50;background:rgba(10,15,20,.5);display:flex;align-items:center;justify-content:center;padding:8px}
+#mbox{background:var(--card);border-radius:16px;width:min(460px,100%);max-height:100%;overflow:auto;overscroll-behavior:contain;padding:16px 18px}
 #mbox h3{margin:0 0 10px;font-size:18px;overflow-wrap:anywhere}
 .txt{margin:0 0 6px;white-space:pre-line;overflow-wrap:anywhere}
 .note{font-size:13px;color:var(--muted);margin:4px 0}
@@ -128,7 +128,9 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .mbtns .btn{flex:1 1 auto}
 .mfoot{border-top:1px solid var(--line);margin-top:12px;padding-top:10px;font-size:12px;color:var(--muted);line-height:1.6}
 .fld{display:block;margin:10px 0}
-#mbox.edit{padding-bottom:0}
+#mbox.edit{padding-bottom:0;display:flex;flex-direction:column;overflow:hidden}
+#mbox.edit h3{flex:none}
+.mscroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -18px;padding:0 18px 4px}
 #mbox.edit h3{margin-bottom:4px}
 #mbox.edit .fld{margin:6px 0}
 #mbox.edit .note{margin:2px 0}
@@ -140,7 +142,7 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .tgl input{width:22px;height:22px;accent-color:var(--accent);flex:none}
 .r-rem summary{min-height:44px;display:flex;align-items:center;gap:4px;font-size:14px;color:var(--muted);cursor:pointer}
 .r-rem summary b{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mbar{position:sticky;bottom:0;margin:8px -18px 0;padding:10px 18px calc(12px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);display:flex;gap:8px}
+.mbar{flex:none;margin:0 -18px;padding:10px 18px calc(12px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);display:flex;gap:8px}
 .mbar .btn{flex:1}
 .mbar .arcb{flex:0 0 48px;padding:0;color:var(--danger);display:flex;align-items:center;justify-content:center}
 .fld>span{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
@@ -184,7 +186,7 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.4',APP_DATE='05.12.2026';
+const APP_VERSION='2.5',APP_DATE='05.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -358,10 +360,25 @@ function showUndo(msg,fn){const b=$('#undoBar');b.querySelector('span').textCont
 let histQ=[];
 function pushEntry(st){if(skipPop>0)histQ.push(st);else history.pushState(st,'');}
 function dropEntry(){if(histQ.length)histQ.pop();else{skipPop++;history.back();}}
+// Окно над клавиатурой: на Android клавиатура уменьшает только видимую область (visualViewport),
+// поэтому, пока окно открыто, подложка #ov повторяет её размер и положение, а страница под окном заблокирована.
+let lockY=0,locked=false;
+function lockPage(){if(locked)return;locked=true;lockY=window.scrollY;const b=document.body.style;b.position='fixed';b.top=-lockY+'px';b.left='0';b.right='0';b.width='100%';}
+function unlockPage(){if(!locked)return;locked=false;const b=document.body.style;b.position=b.top=b.left=b.right=b.width='';window.scrollTo(0,lockY);}
+function fitOverlay(){const ov=$('#ov'),vv=window.visualViewport;if(ov.classList.contains('hidden')||!vv)return;
+  ov.style.top=vv.offsetTop+'px';ov.style.left=vv.offsetLeft+'px';ov.style.width=vv.width+'px';ov.style.height=vv.height+'px';ov.style.right=ov.style.bottom='auto';
+  keepFocusVisible();}
+function resetOverlay(){const o=$('#ov').style;o.top=o.left=o.width=o.height=o.right=o.bottom='';}
+// поле в фокусе подкручивается внутри окна, а не страница
+function keepFocusVisible(){const a=document.activeElement;if(a&&$('#mbox').contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))a.scrollIntoView({block:'nearest'});}
+if(window.visualViewport){visualViewport.addEventListener('resize',fitOverlay);visualViewport.addEventListener('scroll',fitOverlay);}
+window.addEventListener('orientationchange',()=>setTimeout(fitOverlay,300));
+$('#mbox').addEventListener('focusin',()=>{setTimeout(keepFocusVisible,60);setTimeout(keepFocusVisible,350);});
 function modal(build){return new Promise(res=>{const ov=$('#ov'),box=$('#mbox');box.innerHTML='';box.className='';box.scrollTop=0;ov.classList.remove('hidden');modalOpenedAt=Date.now();
+  lockPage();fitOverlay();
   // запись истории для окна: «Назад» закрывает окно. Если сразу за одним окном открывается другое — запись переиспользуется
   pushEntry({m:1});let done=false;
-  const close=(v,fromPop)=>{if(done)return;done=true;ov.classList.add('hidden');box.innerHTML='';modalClose=null;
+  const close=(v,fromPop)=>{if(done)return;done=true;ov.classList.add('hidden');box.innerHTML='';modalClose=null;resetOverlay();unlockPage();
     if(!fromPop)dropEntry();res(v===undefined?null:v);};
   // палец, отпущенный после долгого нажатия, не должен нажать кнопку только что открытого окна:
   // кнопки срабатывают только после касания, начатого уже в окне
@@ -689,7 +706,7 @@ function editItem(it,preset){const isNew=!it;const today=todayStr();
   return modal((box,close)=>{
     const cats=[...settings.categories];if(src.category&&!cats.includes(src.category))cats.push(src.category);
     box.classList.add('edit');
-    box.innerHTML=`<h3>${isNew?'Новое дело':'Дело'}</h3>
+    box.innerHTML=`<h3>${isNew?'Новое дело':'Дело'}</h3><div class="mscroll">
     <label class="fld"><span>Что сделать</span><textarea class="f-text" rows="2" maxlength="500"></textarea></label>
     <div class="row2"><label class="fld"><span>Когда</span><select class="f-type">${TYPES.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></label>
       <label class="fld r-date"><span class="l-date">Дата</span><input type="date" class="f-date"></label></div>
@@ -711,7 +728,7 @@ function editItem(it,preset){const isNew=!it;const today=todayStr();
       <p class="note n-rt"></p>
       <label class="tgl"><input type="checkbox" class="f-tg"><span>Напоминать в Telegram</span></label></details>
     <label class="fld"><span>Примечание</span><textarea class="f-note" rows="1" maxlength="5000"></textarea></label>
-    <p class="err"></p>
+    <p class="err"></p></div>
     <div class="mbar">${isNew?'':`<button class="btn arcb" data-a="arc" aria-label="В архив" title="В архив">${ic('arch')}</button>`}<button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok">Сохранить</button></div>`;
     const q=s=>box.querySelector(s),qa=s=>box.querySelectorAll(s);
     q('.f-text').value=src.text;q('.f-note').value=src.note||'';q('.f-cat').value=src.category||'';q('.f-type').value=sc.type==='times'?{week:'tw',month:'tm',days:'td'}[sc.per]:sc.type;
