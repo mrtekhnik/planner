@@ -184,7 +184,7 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.3',APP_DATE='05.12.2026';
+const APP_VERSION='2.4',APP_DATE='05.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -328,7 +328,14 @@ async function loadAll(){items=await dbAll('items');
   const s=await dbGet('meta','settings');if(s&&s.value)settings={...settings,...s.value};
   const b=await dbGet('meta','backup');if(b&&b.value)bkInfo={...bkInfo,...b.value};
   const f=await dbGet('meta','format');if(!f)await dbPut('meta',{key:'format',version:FORMAT});
-  await loadSync();}
+  await loadSync();await migrateTelegram();}
+// Дела из версий до 2.4 галочки «Напоминать в Telegram» не имели — им один раз ставится telegram: true.
+// Снятая галочка хранится как telegram: false, поэтому её это не касается. Время изменения не меняется,
+// чтобы два устройства не получили конфликт; второе устройство проставит то же самое у себя.
+async function migrateTelegram(){const m=await dbGet('meta','tgMigrated').catch(()=>null);if(m)return;
+  const list=items.filter(it=>it.telegram===undefined);
+  await tx(['items','meta'],'readwrite',t=>{const st=t.objectStore('items');for(const it of list){it.telegram=true;st.put(it);}t.objectStore('meta').put({key:'tgMigrated',at:Date.now()});});}
+const tgDefault=()=>settings.tgDefault!==false;
 const saveSettings=()=>dbPut('meta',{key:'settings',value:settings}).catch(()=>toast('Ошибка сохранения'));
 const saveBk=()=>dbPut('meta',{key:'backup',value:bkInfo}).catch(()=>{});
 const weekOrder=()=>settings.weekStart===7?[7,1,2,3,4,5,6]:[1,2,3,4,5,6,7];
@@ -449,7 +456,6 @@ function rowHTML(it,today,ctx){// ctx: day | week | od | plan | done
     if(isRepeat(it))parts.push(`<span>↻ ${esc(repeatText(sc))}</span>`);
     if(isQuota(it))parts.push(`<span>${esc(quotaText(it,today))}</span>`);
     if((it.moves|0)>=5)parts.push(`<span class="od" title="Сколько раз переносили">⇥${it.moves}</span>`);}
-  if(it.telegram===true&&!closed)parts.push('<span title="Напоминание в Telegram">✈ TG</span>');
   if(it.category)parts.push(`<span class="cat">${esc(it.category)}</span>`);
   if(it.note)parts.push('<span>✎</span>');
   const star=it.star&&!closed,drag=['day','week','od'].includes(ctx);
@@ -541,7 +547,7 @@ async function quickAdd(){const inp=$('#addInp');let {text,time}=takeTime(inp.va
   const w=addWhenNow(),today=todayStr();
   const sc=w==='none'?{type:'none'}:w==='week'?{type:'week',week:weekStartOf(today)}:{type:'once',date:w==='today'?today:addDays(today,1)};
   if(time&&w!=='none')sc.time=time;
-  const now=Date.now(),it={id:uid(),kind:'task',text,note:'',category:null,schedule:sc,remindBefore:0,remindTime:null,done:{},archived:false,created:now,updated:now};
+  const now=Date.now(),it={id:uid(),kind:'task',text,note:'',category:null,schedule:sc,remindBefore:0,remindTime:null,telegram:tgDefault(),done:{},archived:false,created:now,updated:now};
   await saveItem(it);inp.value='';addTime='';renderAddWhen();render();
   const row=document.querySelector(`#todayList .it[data-id="${it.id}"],#allList .it[data-id="${it.id}"]`);if(row)row.scrollIntoView({block:'nearest'});
   const where=w==='none'?(tab==='today'?'без даты — во вкладке «План»':'без даты'):w==='today'?'на сегодня':w==='week'?'на неделю':'на завтра';
@@ -733,8 +739,8 @@ function editItem(it,preset){const isNew=!it;const today=todayStr();
       q('.n-rt').textContent=rt==='day'?'Лаунчер напомнит в нужный день, без точного часа.':'Точное время передаётся боту; возможна задержка на несколько минут.';
       void rep;};
     q('.f-type').onchange=upd;q('.f-time').oninput=upd;q('.f-date').oninput=upd;q('.f-rb').oninput=upd;q('.f-rt').oninput=upd;
-    q('.f-tg').checked=src.telegram===true;q('.f-tg').onchange=upd;
-    if((src.remindBefore|0)>0||rt!=='day'||src.telegram===true)q('.r-rem').open=true;q('.c-time').onclick=()=>{q('.f-time').value='';upd();};
+    q('.f-tg').checked=isNew?tgDefault():src.telegram===true;q('.f-tg').onchange=upd;
+    if((src.remindBefore|0)>0||rt!=='day')q('.r-rem').open=true;q('.c-time').onclick=()=>{q('.f-time').value='';upd();};
     wds.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=+b.dataset.d;days=days.includes(d)?days.filter(x=>x!==d):[...days,d];upd();};
     qa('.s-rt button').forEach(b=>b.onclick=()=>{rt=b.dataset.v;upd();});
     upd();if(isNew)setTimeout(()=>q('.f-text').focus(),50);
@@ -764,8 +770,8 @@ function editItem(it,preset){const isNew=!it;const today=todayStr();
         ns.since=same&&old.schedule.since?old.schedule.since:today;}
       rec.text=text;rec.note=q('.f-note').value.trim();rec.category=q('.f-cat').value||null;rec.schedule=ns;
       rec.remindBefore=t==='none'?0:rb;rec.remindTime=remindTime;
-      // telegram: true — лаунчер передаёт напоминание боту; выключено — поля нет
-      if(t!=='none'&&q('.f-tg').checked)rec.telegram=true;else delete rec.telegram;
+      // telegram: true — лаунчер передаёт напоминание боту; снятая галочка — false (у дела без даты галочка скрыта, значение сохраняется)
+      rec.telegram=t!=='none'?q('.f-tg').checked:(isNew?tgDefault():src.telegram===true);
       if(JSON.stringify(ns)!==oldSc)delete rec.snoozedUntil;
       close(true);await saveItem(rec);render();
       if(old)showUndo('Изменения сохранены',()=>putRaw(old));else showUndo('Добавлено',()=>removeItem(rec.id));};
@@ -793,6 +799,9 @@ function renderSettings(){const v=$('#vSettings'),cs=settings.categories;
     <div class="grp">Список дня</div>
     <div class="sect"><label class="fld"><span>Начало недели</span><select id="sWeek"><option value="1">Понедельник</option><option value="7">Воскресенье</option></select></label>
     <label class="fld"><span>Не сделанное в прошлые дни</span><select id="sOver"><option value="carry">Переносится на сегодня без пометки</option><option value="mark">Переносится с пометкой «со вчера»</option><option value="red">Показывается красным в «Просрочено»</option></select></label></div>
+    <div class="grp">Напоминания</div>
+    <div class="sect"><label class="fld"><span>Новые задачи: напоминать в Telegram</span><select id="sTg"><option value="1">Да</option><option value="0">Нет</option></select></label>
+    <p class="note">Задаёт галочку «Напоминать в Telegram» у новой задачи. У существующих задач галочка не меняется.</p></div>
     <div class="grp" id="syncSect">Синхронизация через GitHub</div>
     <div class="sect"><p class="note">Телефон и компьютер обмениваются делами через ваш <b>приватный</b> репозиторий — по кнопке ⟳ в шапке. Подключение общее для всех ваших приложений на mrtekhnik.github.io.</p>
     <label class="fld"><span>Репозиторий (имя/репозиторий)</span><input class="inp2" id="syRepo" placeholder="mrtekhnik/sync" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
@@ -802,6 +811,7 @@ function renderSettings(){const v=$('#vSettings'),cs=settings.categories;
   syncSettingsUI();
   $('#sWeek').value=String(settings.weekStart);$('#sOver').value=overdueMode();
   $('#sOver').onchange=e=>{settings.overdueMode=e.target.value;saveSettings();toast('Сохранено');};
+  $('#sTg').value=tgDefault()?'1':'0';$('#sTg').onchange=e=>{settings.tgDefault=e.target.value==='1';saveSettings();toast('Сохранено');};
   $('#sWeek').onchange=async e=>{settings.weekStart=+e.target.value;await saveSettings();for(const it of items.filter(x=>isQuota(x)&&x.schedule.per==='week'))await saveItem(it);};
   $('#catAdd').onclick=async()=>{const n=await askText('Новая категория','','Например, Дача');if(!n)return;if(cs.includes(n)){toast('Такая категория уже есть');return;}cs.push(n);catTouch(n);await saveSettings();renderSettings();};
   v.querySelectorAll('.cl button').forEach(b=>b.onclick=async()=>{const i=+b.closest('.cl').dataset.i,a=b.dataset.a,old=cs[i];
@@ -866,6 +876,7 @@ function cleanItem(it){const now=Date.now();
     schedule:clone(it.schedule),remindBefore:Number.isInteger(it.remindBefore)&&it.remindBefore>=0?it.remindBefore:0,remindTime:it.remindTime??null,
     done:it.done?{...it.done}:{},archived:isNum(it.archived)&&it.archived>0?it.archived:false,created:isNum(it.created)?it.created:now,updated:isNum(it.updated)?it.updated:now};
   if(isDate(it.snoozedUntil))r.snoozedUntil=it.snoozedUntil;
+  r.telegram=typeof it.telegram==='boolean'?it.telegram:true; // запись из версии до 2.4
   for(const k in it)if(!(k in r)&&!['nextDue','nextRemind','nextRemindAt','snoozedUntil'].includes(k))r[k]=clone(it[k]);// поля будущих разделов не теряем
   const c=calc(r);r.nextDue=c.E;r.nextRemind=c.A;r.nextRemindAt=c.A?remindAtOf(r):null;return r;}
 $('#fBackup').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importBackup(f);};
