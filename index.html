@@ -136,6 +136,8 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .row2>.fld{flex:1;min-width:0}
 #mbox .f-time,#mbox .f-rt{flex:1;min-width:0;width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#f7f9fb}
 .r-rem{border:1px solid var(--line);border-radius:10px;padding:0 10px;margin:8px 0}
+.tgl{display:flex;align-items:center;gap:10px;min-height:44px;margin:2px 0 6px;cursor:pointer}
+.tgl input{width:22px;height:22px;accent-color:var(--accent);flex:none}
 .r-rem summary{min-height:44px;display:flex;align-items:center;gap:4px;font-size:14px;color:var(--muted);cursor:pointer}
 .r-rem summary b{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mbar{position:sticky;bottom:0;margin:8px -18px 0;padding:10px 18px calc(12px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);display:flex;gap:8px}
@@ -182,7 +184,7 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.2',APP_DATE='05.12.2026';
+const APP_VERSION='2.3',APP_DATE='05.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -447,6 +449,7 @@ function rowHTML(it,today,ctx){// ctx: day | week | od | plan | done
     if(isRepeat(it))parts.push(`<span>↻ ${esc(repeatText(sc))}</span>`);
     if(isQuota(it))parts.push(`<span>${esc(quotaText(it,today))}</span>`);
     if((it.moves|0)>=5)parts.push(`<span class="od" title="Сколько раз переносили">⇥${it.moves}</span>`);}
+  if(it.telegram===true&&!closed)parts.push('<span title="Напоминание в Telegram">✈ TG</span>');
   if(it.category)parts.push(`<span class="cat">${esc(it.category)}</span>`);
   if(it.note)parts.push('<span>✎</span>');
   const star=it.star&&!closed,drag=['day','week','od'].includes(ctx);
@@ -699,7 +702,8 @@ function editItem(it,preset){const isNew=!it;const today=todayStr();
       <label class="fld r-rb"><span>Напомнить заранее, дней (0 — в сам день)</span><input type="number" class="f-rb" min="0" max="365" inputmode="numeric"></label>
       <div class="fld"><span>Во сколько напомнить</span><div class="seg s-rt"><button data-v="day">В этот день</button><button data-v="due">Во время дела</button><button data-v="own">В своё время</button></div>
       <input type="time" class="f-rt" style="margin-top:6px"></div>
-      <p class="note n-rt"></p></details>
+      <p class="note n-rt"></p>
+      <label class="tgl"><input type="checkbox" class="f-tg"><span>Напоминать в Telegram</span></label></details>
     <label class="fld"><span>Примечание</span><textarea class="f-note" rows="1" maxlength="5000"></textarea></label>
     <p class="err"></p>
     <div class="mbar">${isNew?'':`<button class="btn arcb" data-a="arc" aria-label="В архив" title="В архив">${ic('arch')}</button>`}<button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok">Сохранить</button></div>`;
@@ -725,11 +729,12 @@ function editItem(it,preset){const isNew=!it;const today=todayStr();
       const hasT=!!q('.f-time').value;if(rt==='due'&&!hasT)rt='day';
       qa('.s-rt button').forEach(b=>{b.classList.toggle('on',b.dataset.v===rt);if(b.dataset.v==='due')b.disabled=!hasT;});
       q('.f-rt').classList.toggle('hidden',rt!=='own');
-      {const rb=+q('.f-rb').value||0,tt=q('.f-rt').value;q('.rsum').textContent=(rb&&!qt&&t!=='week'?`за ${rb} ${plural(rb,'день','дня','дней')}`:'в день срока')+(rt==='due'?', во время дела':rt==='own'?`, в ${tt}`:'');}
+      {const rb=+q('.f-rb').value||0,tt=q('.f-rt').value;q('.rsum').textContent=(rb&&!qt&&t!=='week'?`за ${rb} ${plural(rb,'день','дня','дней')}`:'в день срока')+(rt==='due'?', во время дела':rt==='own'?`, в ${tt}`:'')+(q('.f-tg').checked?', Telegram':'');}
       q('.n-rt').textContent=rt==='day'?'Лаунчер напомнит в нужный день, без точного часа.':'Точное время передаётся боту; возможна задержка на несколько минут.';
       void rep;};
     q('.f-type').onchange=upd;q('.f-time').oninput=upd;q('.f-date').oninput=upd;q('.f-rb').oninput=upd;q('.f-rt').oninput=upd;
-    if((src.remindBefore|0)>0||rt!=='day')q('.r-rem').open=true;q('.c-time').onclick=()=>{q('.f-time').value='';upd();};
+    q('.f-tg').checked=src.telegram===true;q('.f-tg').onchange=upd;
+    if((src.remindBefore|0)>0||rt!=='day'||src.telegram===true)q('.r-rem').open=true;q('.c-time').onclick=()=>{q('.f-time').value='';upd();};
     wds.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=+b.dataset.d;days=days.includes(d)?days.filter(x=>x!==d):[...days,d];upd();};
     qa('.s-rt button').forEach(b=>b.onclick=()=>{rt=b.dataset.v;upd();});
     upd();if(isNew)setTimeout(()=>q('.f-text').focus(),50);
@@ -759,6 +764,8 @@ function editItem(it,preset){const isNew=!it;const today=todayStr();
         ns.since=same&&old.schedule.since?old.schedule.since:today;}
       rec.text=text;rec.note=q('.f-note').value.trim();rec.category=q('.f-cat').value||null;rec.schedule=ns;
       rec.remindBefore=t==='none'?0:rb;rec.remindTime=remindTime;
+      // telegram: true — лаунчер передаёт напоминание боту; выключено — поля нет
+      if(t!=='none'&&q('.f-tg').checked)rec.telegram=true;else delete rec.telegram;
       if(JSON.stringify(ns)!==oldSc)delete rec.snoozedUntil;
       close(true);await saveItem(rec);render();
       if(old)showUndo('Изменения сохранены',()=>putRaw(old));else showUndo('Добавлено',()=>removeItem(rec.id));};
@@ -852,6 +859,7 @@ function validateBackup(o){
     if(!validSched(it.schedule))throw w+': повреждено расписание.';
     if(it.done!=null&&(typeof it.done!=='object'||Array.isArray(it.done)||!Object.entries(it.done).every(([k,v])=>isDate(k)&&(v==='done'||v==='skipped'))))throw w+': повреждён журнал отметок.';
     if(it.snoozedUntil!=null&&!isDate(it.snoozedUntil))throw w+': неверная дата «Отложено».';
+    if(it.telegram!=null&&typeof it.telegram!=='boolean')throw w+': неверное поле telegram.';
     if(it.remindTime!=null&&it.remindTime!=='due'&&!isTime(it.remindTime))throw w+': неверное время напоминания.';});}
 function cleanItem(it){const now=Date.now();
   const r={id:it.id,kind:it.kind,text:it.text,note:typeof it.note==='string'?it.note:'',category:typeof it.category==='string'&&it.category?it.category:null,
