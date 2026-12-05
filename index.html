@@ -164,7 +164,7 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.0',APP_DATE='05.12.2026';
+const APP_VERSION='2.1',APP_DATE='05.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -266,7 +266,7 @@ function closeTerm(it,mark,today){const sc=it.schedule||{type:'none'};it.done={.
     // пропущенные сроки между закрытым и сегодняшним днём — «пропущено»
     let o=nextOcc(sc,addDays(T,1)),g=0;while(o&&o<today&&g++<2000){it.done[o]='skipped';keys.push(o);o=nextOcc(sc,addDays(o,1));}
     if(mark==='done')it.lastClose={on:today,keys};}}
-  delete it.snoozedUntil;return it;}
+  delete it.snoozedUntil;it.moves=0;return it;}  // счётчик переносов — только для текущего срока
 function reopen(it){const sc=it.schedule||{type:'none'};it.done={...(it.done||{})};
   if(sc.type==='once')delete it.done[sc.date];
   else if(isOneOff(it))it.done={};
