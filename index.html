@@ -115,6 +115,10 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 #busy>div{background:var(--card);border-radius:14px;padding:18px 24px;font-weight:600;box-shadow:0 10px 40px rgba(0,0,0,.3)}
 .sect .inp2{width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:#f7f9fb}
 html.mlock,html.mlock body{overflow:hidden}
+html.kbopen,html.kbopen body{height:var(--vvh,100%);overflow:hidden}
+html.kbopen body{display:flex;flex-direction:column}
+html.kbopen header.top,html.kbopen .tabs{flex:none}
+html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;box-sizing:border-box;padding-bottom:calc(var(--addH) + 24px)}
 #ov{position:fixed;inset:0;overscroll-behavior:contain;z-index:50;background:rgba(10,15,20,.5);display:flex;align-items:center;justify-content:center;padding:8px}
 #mbox{background:var(--card);border-radius:16px;width:min(460px,100%);max-height:100%;overflow:auto;overscroll-behavior:contain;padding:16px 18px}
 #mbox h3{margin:0 0 10px;font-size:18px;overflow-wrap:anywhere}
@@ -187,7 +191,7 @@ html.mlock,html.mlock body{overflow:hidden}
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.9',APP_DATE='05.12.2026';
+const APP_VERSION='2.10',APP_DATE='05.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -388,8 +392,16 @@ function visArea(){const vv=hostVV();if(!vv)return {top:0,bottom:innerHeight};le
 // строка ввода поднимается над клавиатурой только при её открытии/закрытии (resize), а не при каждой прокрутке —
 // иначе список дёргается; окно «Дело» подстраивается и при прокрутке видимой области
 let vvRaf=0,lastKb=-1;
+// Пока открыта клавиатура, страница по высоте равна видимой части, а прокручивается только список (main):
+// прокрутка не уходит в окно лаунчера, экран не сдвигается, строка ввода стоит на месте.
+function setKbMode(on,visBottom){const r=document.documentElement,m=$('#main'),was=r.classList.contains('kbopen');
+  r.style.setProperty('--vvh',Math.round(visBottom)+'px');if(on===was)return;
+  if(on){const y=window.scrollY;r.classList.add('kbopen');m.scrollTop=y;}
+  else{const y=m.scrollTop;r.classList.remove('kbopen');window.scrollTo(0,y);}}
+const scroller=()=>document.documentElement.classList.contains('kbopen')?$('#main'):null;
+function scrollList(dy){const sc=scroller();if(sc)sc.scrollTop+=dy;else window.scrollBy(0,dy);}
 function vvSync(e){if(vvRaf)return;vvRaf=requestAnimationFrame(()=>{vvRaf=0;const a=visArea();
-  if(!e||e.type==='resize'){const kb=Math.max(0,Math.round(innerHeight-a.bottom));if(Math.abs(kb-lastKb)>2){lastKb=kb;document.documentElement.style.setProperty('--kb',kb+'px');}}
+  if(!e||e.type==='resize'){const kb=Math.max(0,Math.round(innerHeight-a.bottom));if(Math.abs(kb-lastKb)>2){lastKb=kb;document.documentElement.style.setProperty('--kb',kb+'px');setKbMode(kb>60,a.bottom);}}
   fitOverlay();});}
 {const vv=hostVV();if(vv){vv.addEventListener('resize',vvSync);vv.addEventListener('scroll',vvSync);}}
 window.addEventListener('resize',vvSync);
@@ -582,7 +594,7 @@ function takeTime(text){const m=text.match(/(^|\s)(?:в\s+)?([01]?\d|2[0-3]):([0
   if(!m)return {text,time:null};return {text:(text.slice(0,m.index)+m[1]+text.slice(m.index+m[0].length)).replace(/\s{2,}/g,' ').trim(),time:pad(+m[2])+':'+m[3]};}
 // показать строку между шапкой и строкой ввода (с учётом клавиатуры)
 function revealRow(row){const r=row.getBoundingClientRect(),top=$('#tabs').getBoundingClientRect().bottom+4,bot=$('#addBar').getBoundingClientRect().top-4;if(document.documentElement.classList.contains('mlock'))return;
-  if(r.top<top)window.scrollBy(0,r.top-top);else if(r.bottom>bot)window.scrollBy(0,r.bottom-bot);}
+  if(r.top<top)scrollList(r.top-top);else if(r.bottom>bot)scrollList(r.bottom-bot);}
 async function quickAdd(){const inp=$('#addInp');let {text,time}=takeTime(inp.value.trim());if(!text){inp.focus();return;}
   if(!time&&addTime)time=addTime;
   const w=addWhenNow(),today=todayStr();
@@ -665,7 +677,7 @@ document.addEventListener('pointermove',e=>{if(!drag)return;e.preventDefault();c
   const sibs=[...sec.querySelectorAll('.it')].filter(r=>r!==row);let before=null;
   for(const r of sibs){const b=r.getBoundingClientRect();if(e.clientY<b.top+b.height/2){before=r;break;}}
   if(before!==row.nextElementSibling)sec.insertBefore(row,before);
-  if(e.clientY<90)window.scrollBy(0,-12);else if(e.clientY>innerHeight-150)window.scrollBy(0,12);},{passive:false});
+  if(e.clientY<90)scrollList(-12);else if(e.clientY>innerHeight-150)scrollList(12);},{passive:false});
 async function endDrag(){if(!drag)return;const {row,sec,moved}=drag;drag=null;row.classList.remove('drag');if(!moved)return;
   const ids=[...sec.querySelectorAll('.it')].map(r=>r.dataset.id);let n=0;
   for(const id of ids){const it=byId(id);n+=1000;if(it&&it.order!==n){it.order=n;await saveItem(it);}}render();}
