@@ -201,7 +201,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.11',APP_DATE='05.12.2026';
+const APP_VERSION='2.12',APP_DATE='05.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -598,12 +598,14 @@ function renderAddWhen(){const w=addWhenNow();document.querySelectorAll('#addWhe
 document.querySelectorAll('#addWhen button,#addTimeBtn,#addBtn').forEach(b=>b.addEventListener('pointerdown',e=>e.preventDefault()));
 document.querySelectorAll('#addWhen button').forEach(b=>b.onclick=()=>{addWhen=b.dataset.w;renderAddWhen();});
 // время новой задачи — в своём окне: скрытое поле времени на Android во фрейме лаунчера срабатывало через раз
-$('#addTimeBtn').onclick=async()=>{const v=await askTime(addTime);if(v===null)return;addTime=v;renderAddWhen();};
+$('#addTimeBtn').onclick=async()=>{const a=document.activeElement;if(a&&a.blur)a.blur();  // клавиатура закрывается до окна, а не во время касания
+  const v=await askTime(addTime);if(v===null)return;addTime=v;renderAddWhen();};
 function askTime(value){return modal((box,close)=>{const q=['08:00','09:00','12:00','15:00','18:00','20:00'];
   box.innerHTML=`<h3>Время задачи</h3><div class="tq">${q.map(t=>`<button class="btn" data-t="${t}">${t}</button>`).join('')}</div>
     <label class="fld"><span>Или своё время</span><input type="time" class="inp" style="width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:#f7f9fb"></label>
     <div class="mbtns"><button class="btn" data-a="c">Отмена</button><button class="btn" data-a="none">Без времени</button><button class="btn pri" data-a="ok">OK</button></div>`;
   const i=box.querySelector('.inp');i.value=isTime(value)?value:'';
+  i.addEventListener('click',()=>{try{if(i.showPicker)i.showPicker();}catch(e){}});   // выбор времени открывается с первого касания
   box.querySelectorAll('.tq button').forEach(b=>b.onclick=()=>close(b.dataset.t));
   box.querySelector('[data-a=c]').onclick=()=>close(null);box.querySelector('[data-a=none]').onclick=()=>close('');
   box.querySelector('[data-a=ok]').onclick=()=>close(isTime(i.value)?i.value:'');});}
@@ -1145,7 +1147,8 @@ function tgItems(){const today=todayStr(),out=[];
     const c=calc(it,today);if(!c.E)continue;
     const due=c.E,from=c.A&&c.A<due?c.A:due,key=c.T||c.E;
     const x={id:`planner:${it.id}:${key}`,source:'planner',title:'Задачи',text:it.text,due,remindFrom:from};
-    const t=remindAtOf(it);if(t)x.time=t;x.open=TG_OPEN;out.push(x);}
+    // время напоминания: своё время, иначе время дела; нет ни того, ни другого — поля time нет (утренняя сводка)
+    const sc=it.schedule||{},t=isTime(it.remindTime)?it.remindTime:isTime(sc.time)?sc.time:null;if(t)x.time=t;x.open=TG_OPEN;out.push(x);}
   return out.sort((a,b)=>a.due<b.due?-1:a.due>b.due?1:a.id<b.id?-1:1);}
 function tgSoon(){clearTimeout(tgT);tgT=setTimeout(()=>tgExport(),2500);}
 async function tgExport(){if(!syncCfg())return;if(syncing){tgSoon();return;}if(tgBusy){tgAgain=true;return;}
