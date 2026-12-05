@@ -93,6 +93,12 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 #bkLine button{color:var(--accent);font-weight:600;height:40px;padding:0 8px;flex:none}
 #bkLine #bkLater{color:var(--muted);font-weight:500}
 #addBar{position:fixed;left:0;right:0;bottom:var(--kb,0px);z-index:20;background:var(--card);border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+.it.sel{border-color:var(--accent);background:#e8f0fe;box-shadow:inset 4px 0 0 var(--accent)}
+#selBar{position:fixed;left:0;right:0;bottom:var(--kb,0px);z-index:21;background:var(--card);border-top:2px solid var(--accent);padding:6px 10px calc(8px + env(safe-area-inset-bottom))}
+#selBar .sb1{max-width:760px;margin:0 auto 6px;display:flex;align-items:center;gap:6px}
+#selBar .sb1 b{flex:1}
+#selBar .sb2{max-width:760px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#selBar .sb2 .btn{padding:0 4px;font-size:14px;min-height:46px}
 #addBar .in{max-width:760px;margin:0 auto;display:flex;gap:8px}
 #addWhen{max-width:760px;margin:0 auto 6px;display:none;gap:6px;align-items:center}
 #addBar.open #addWhen{display:flex}
@@ -143,6 +149,8 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 .row2>.fld{flex:1;min-width:0}
 #mbox .f-time,#mbox .f-rt{flex:1;min-width:0;width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#f7f9fb}
 .r-rem{border:1px solid var(--line);border-radius:10px;padding:0 10px;margin:8px 0}
+.tq{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 6px}
+.tq .btn{padding:0}
 .tgl{display:flex;align-items:center;gap:10px;min-height:44px;margin:2px 0 6px;cursor:pointer}
 .tgl input{width:22px;height:22px;accent-color:var(--accent);flex:none}
 .r-rem summary{min-height:44px;display:flex;align-items:center;gap:4px;font-size:14px;color:var(--muted);cursor:pointer}
@@ -183,6 +191,8 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
   <section id="vSettings" class="hidden"></section>
   <section id="vCal" class="hidden"></section>
 </main>
+<div id="selBar" class="hidden"><div class="sb1"><b id="selN"></b><button class="lnk" id="selAll">Выбрать все</button><button class="lnk" id="selX">Отмена</button></div>
+<div class="sb2"><button class="btn" data-s="done">Готово</button><button class="btn" data-s="move">Перенести</button><button class="btn" data-s="arc">В архив</button><button class="btn dng" data-s="del">Удалить</button></div></div>
 <div id="addBar"><div id="addWhen" role="group" aria-label="Срок нового дела"><span class="lb">Срок новой задачи</span><button data-w="today">Сегодня</button><button data-w="tomorrow">Завтра</button><button data-w="week">Неделя</button><button data-w="none">Без даты</button></div><div class="in"><input id="addInp" placeholder="Новое дело" enterkeyhint="done" autocomplete="off" maxlength="500"><button id="addTimeBtn" aria-label="Указать время"></button><input type="time" id="addTime" tabindex="-1" aria-hidden="true"><button id="addBtn" aria-label="Добавить"></button></div></div>
 <div id="stack"><div id="updBar" class="hidden"><span>Доступна новая версия</span><button id="updBtn">Обновить</button></div><div id="undoBar" class="hidden"><span></span><button>Отменить</button></div><div id="toast" class="hidden"></div></div>
 <div id="busy" class="hidden"><div><span></span></div></div>
@@ -191,7 +201,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.10',APP_DATE='05.12.2026';
+const APP_VERSION='2.11',APP_DATE='05.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -346,11 +356,11 @@ const tgDefault=()=>settings.tgDefault!==false;
 const saveSettings=()=>dbPut('meta',{key:'settings',value:settings}).catch(()=>toast('Ошибка сохранения'));
 const saveBk=()=>dbPut('meta',{key:'backup',value:bkInfo}).catch(()=>{});
 const weekOrder=()=>settings.weekStart===7?[7,1,2,3,4,5,6]:[1,2,3,4,5,6,7];
-async function saveItem(it){stamp(it);const i=items.findIndex(x=>x.id===it.id);if(i<0)items.push(it);else items[i]=it;
+async function saveItem(it){tgSoon();stamp(it);const i=items.findIndex(x=>x.id===it.id);if(i<0)items.push(it);else items[i]=it;
   try{await dbPut('items',it);}catch(e){toast('Ошибка сохранения');}}
 // «Отменить» — тоже изменение: новое время, чтобы синхронизация его увидела
 const putRaw=it=>saveItem(it);
-async function removeItem(id){items=items.filter(x=>x.id!==id);try{await dbDel('items',id);}catch(e){}await recordPurge([id]);}
+async function removeItem(id){items=items.filter(x=>x.id!==id);try{await dbDel('items',id);}catch(e){}await recordPurge([id]);tgSoon();}
 const byId=id=>items.find(x=>x.id===id);
 const clone=o=>JSON.parse(JSON.stringify(o));
 
@@ -452,7 +462,7 @@ const SCREENS={archive:'Архив',settings:'Настройки',cal:'Кале�
 function setScreen(){const main=$('#main'),root=!screen;
   $('#vToday').classList.toggle('hidden',!(root&&tab==='today'));$('#vAll').classList.toggle('hidden',!(root&&tab==='all'));
   for(const s of Object.keys(SCREENS))$('#v'+s[0].toUpperCase()+s.slice(1)).classList.toggle('hidden',screen!==s);
-  $('#tabs').classList.toggle('hidden',!root);$('#addBar').classList.toggle('hidden',!root);main.classList.toggle('noadd',!root);$('#stack').classList.toggle('noadd',!root);
+  $('#tabs').classList.toggle('hidden',!root);$('#addBar').classList.toggle('hidden',!root||selMode);$('#selBar').classList.toggle('hidden',!root||!selMode);main.classList.toggle('noadd',!root);$('#stack').classList.toggle('noadd',!root);
   $('#backBtn').classList.toggle('hidden',root);for(const b of ['#menuBtn','#syncBtn','#calBtn'])$(b).classList.toggle('hidden',!root);
   $('#title').textContent=SCREENS[screen]||'Задачи';
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
@@ -465,6 +475,7 @@ $('#backBtn').onclick=()=>history.back();
 window.addEventListener('popstate',()=>{
   if(skipPop>0){skipPop--;if(!skipPop)while(histQ.length)history.pushState(histQ.shift(),'');return;}
   if(modalClose){modalClose(null,true);return;}
+  if(selMode){endSelect(true);return;}
   if(screen){screen=null;setScreen();return;}
   if(tab==='all'){tab='today';setScreen();}});
 
@@ -510,7 +521,7 @@ function rowHTML(it,today,ctx){// ctx: day | week | od | plan | done
   if(it.note)parts.push('<span>✎</span>');
   const star=it.star&&!closed,drag=['day','week','od'].includes(ctx);
   const mv=!(closed&&!isOneOff(it));
-  return `<div class="it${closed?' closed':''}${star?' star':''}${drag?' dr':''}" data-id="${esc(it.id)}">${drag?`<span class="hdl" aria-label="Перетащить">${ic('grip')}</span>`:''}<button class="chk" aria-label="${closed?'Вернуть в работу':'Готово'}"><i>${closed?ic('check'):''}</i></button>
+  return `<div class="it${closed?' closed':''}${star?' star':''}${drag?' dr':''}${selMode&&sel.has(it.id)?' sel':''}" data-id="${esc(it.id)}">${drag?`<span class="hdl" aria-label="Перетащить">${ic('grip')}</span>`:''}<button class="chk" aria-label="${closed?'Вернуть в работу':'Готово'}"><i>${closed?ic('check'):''}</i></button>
     <div class="body"><div class="tx">${star?'<b class="st">★</b> ':''}${esc(it.text)}</div>${parts.length?`<div class="mt">${parts.join('')}</div>`:''}</div>
     ${mv?`<button class="mv" aria-label="Перенести">${ic('move')}</button>`:''}</div>`;}
 // свой порядок: главная (★) — первой, дальше — как расставлено перетаскиванием
@@ -586,8 +597,16 @@ function renderAddWhen(){const w=addWhenNow();document.querySelectorAll('#addWhe
   tb.setAttribute('aria-label',addTime?'Убрать время '+addTime:'Указать время');}
 document.querySelectorAll('#addWhen button,#addTimeBtn,#addBtn').forEach(b=>b.addEventListener('pointerdown',e=>e.preventDefault()));
 document.querySelectorAll('#addWhen button').forEach(b=>b.onclick=()=>{addWhen=b.dataset.w;renderAddWhen();});
-$('#addTimeBtn').onclick=()=>{if(addTime){addTime='';renderAddWhen();return;}const i=$('#addTime');i.value='';
-  try{if(i.showPicker){i.showPicker();return;}}catch(e){}i.focus();i.click();};
+// время новой задачи — в своём окне: скрытое поле времени на Android во фрейме лаунчера срабатывало через раз
+$('#addTimeBtn').onclick=async()=>{const v=await askTime(addTime);if(v===null)return;addTime=v;renderAddWhen();};
+function askTime(value){return modal((box,close)=>{const q=['08:00','09:00','12:00','15:00','18:00','20:00'];
+  box.innerHTML=`<h3>Время задачи</h3><div class="tq">${q.map(t=>`<button class="btn" data-t="${t}">${t}</button>`).join('')}</div>
+    <label class="fld"><span>Или своё время</span><input type="time" class="inp" style="width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:#f7f9fb"></label>
+    <div class="mbtns"><button class="btn" data-a="c">Отмена</button><button class="btn" data-a="none">Без времени</button><button class="btn pri" data-a="ok">OK</button></div>`;
+  const i=box.querySelector('.inp');i.value=isTime(value)?value:'';
+  box.querySelectorAll('.tq button').forEach(b=>b.onclick=()=>close(b.dataset.t));
+  box.querySelector('[data-a=c]').onclick=()=>close(null);box.querySelector('[data-a=none]').onclick=()=>close('');
+  box.querySelector('[data-a=ok]').onclick=()=>close(isTime(i.value)?i.value:'');});}
 $('#addTime').addEventListener('change',e=>{if(isTime(e.target.value)){addTime=e.target.value;renderAddWhen();}});
 // время прямо в тексте: «Позвонить 18:00», «в 9:30»
 function takeTime(text){const m=text.match(/(^|\s)(?:в\s+)?([01]?\d|2[0-3]):([0-5]\d)(?=\s|$)/i);
@@ -608,6 +627,35 @@ async function quickAdd(){const inp=$('#addInp');let {text,time}=takeTime(inp.va
   if(!row)toast(`Добавлено ${where}${time&&w!=='none'?', '+time:''}`);}
 $('#addBtn').onclick=quickAdd;
 $('#addInp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();quickAdd();}});
+
+/* ---------- выбор нескольких задач ---------- */
+let selMode=false;const sel=new Set();
+function startSelect(it){selMode=true;sel.clear();if(it)sel.add(it.id);pushEntry({sel:1});selUI();render();}
+function endSelect(fromPop){if(!selMode)return;selMode=false;sel.clear();selUI();render();if(!fromPop)history.back();}
+function toggleSel(id){sel.has(id)?sel.delete(id):sel.add(id);selUI();render();}
+function selUI(){$('#selBar').classList.toggle('hidden',!selMode);$('#addBar').classList.toggle('hidden',selMode||!!screen);$('#selN').textContent=`Выбрано: ${sel.size}`;
+  document.querySelectorAll('#selBar .sb2 .btn').forEach(b=>b.disabled=!sel.size);}
+$('#selX').onclick=()=>endSelect();
+$('#selAll').onclick=()=>{document.querySelectorAll('#todayList .it,#allList .it').forEach(r=>{if(r.offsetParent)sel.add(r.dataset.id);});selUI();render();};
+document.querySelectorAll('#selBar .sb2 .btn').forEach(b=>b.onclick=()=>bulk(b.dataset.s));
+async function bulk(kind){const list=[...sel].map(byId).filter(Boolean);if(!list.length)return;const today=todayStr(),befores=list.map(clone);
+  if(kind==='del'){if(!await confirmBox('Удалить задачи?',`Будет удалено совсем, без архива: ${list.length}.`,'Удалить',true))return;
+    for(const it of list)await removeItem(it.id);endSelect();
+    showUndo(`Удалено: ${list.length}`,async()=>{await unpurge(befores.map(b=>b.id));for(const b of befores)await putRaw(b);});return;}
+  let where=null,date=null,skipped=0;
+  if(kind==='move'){where=await choose('Перенести выбранные',`Задач: ${list.length}. У повторяющихся переносится только текущий срок.`,
+      [{k:'today',l:'Сегодня'},{k:'tomorrow',l:'Завтра'},{k:'week',l:'На эту неделю'},{k:'nextweek',l:'На следующую неделю'},{k:'date',l:'Выбрать дату…'},{k:'none',l:'Без даты'}]);
+    if(!where)return;if(where==='date'){date=await askDate('Перенести на',today,addDays(today,1));if(!date)return;}}
+  let n=0;
+  for(const it of list){
+    if(kind==='done'){if(isClosed(it))continue;closeTerm(it,'done',today);}
+    else if(kind==='arc')it.archived=Date.now();
+    else if(kind==='move'){if(isRepeat(it)&&['week','nextweek','none'].includes(where)){skipped++;continue;}if(isRepeat(it)&&isClosed(it)){skipped++;continue;}
+      await moveTo(it,where,date);it.moves=(it.moves|0)+1;}
+    await saveItem(it);n++;}
+  endSelect();
+  const msg=kind==='done'?`Отмечено выполненными: ${n}`:kind==='arc'?`В архив: ${n}`:`Перенесено: ${n}`+(skipped?` (повторы пропущены: ${skipped})`:'');
+  showUndo(msg,async()=>{for(const b of befores)await putRaw(b);});}
 
 /* ---------- действия с делом ---------- */
 async function doDone(it){const before=clone(it),today=todayStr();
@@ -639,6 +687,10 @@ async function doMove(it){const today=todayStr(),rep=isRepeat(it),sec=sectionOf(
 async function doStar(it){const today=todayStr(),sec=sectionOf(it,today),on=!it.star;
   if(on)for(const o of items)if(o!==it&&o.star&&sectionOf(o,today)===sec){o.star=false;await saveItem(o);}
   it.star=on;await saveItem(it);render();toast(on?'Главная задача':'Снята отметка «главная»');}
+// удаление навсегда (с «Отменить»); у синхронизированной задачи удаление уходит и на другие устройства
+async function unpurge(ids){let n=0;for(const id of ids)if(purged[id]){delete purged[id];n++;}if(n)await dbPut('meta',{key:'purged',value:purged}).catch(()=>{});}
+async function doDelete(it){if(!await confirmBox('Удалить задачу?',it.text+'\nЗадача удалится совсем, без архива.','Удалить',true))return;
+  const before=clone(it);await removeItem(it.id);render();showUndo('Задача удалена',async()=>{await unpurge([before.id]);await putRaw(before);});}
 async function doArchive(it){const before=clone(it);it.archived=Date.now();await saveItem(it);render();showUndo('Убрано в архив',()=>putRaw(before));}
 async function doDuplicate(it){const now=Date.now(),cp={...clone(it),id:uid(),done:{},archived:false,created:now,star:false,moves:0};
   delete cp.snoozedUntil;delete cp.closedOn;delete cp.lastClose;delete cp.order;
@@ -646,8 +698,8 @@ async function doDuplicate(it){const now=Date.now(),cp={...clone(it),id:uid(),do
   await saveItem(cp);render();showUndo('Создана копия',()=>removeItem(cp.id));}
 async function itemMenu(it){const today=todayStr(),rep=isRepeat(it)&&!isClosed(it),sec=sectionOf(it,today);
   const k=await choose(it.text,'',[{k:'e',l:'Изменить'},...(sec?[{k:'*',l:it.star?'Убрать «главная»':'★ Сделать главной'}]:[]),
-    ...(isClosed(it)&&!isOneOff(it)?[]:[{k:'m',l:'Перенести…'}]),...(rep?[{k:'k',l:'Пропустить этот срок'}]:[]),{k:'d',l:'Дублировать'},{k:'a',l:'В архив',cls:'dng'}]);
-  if(k==='e')editItem(it);else if(k==='*')doStar(it);else if(k==='m')doMove(it);else if(k==='k')doSkip(it);else if(k==='d')doDuplicate(it);else if(k==='a')doArchive(it);}
+    ...(isClosed(it)&&!isOneOff(it)?[]:[{k:'m',l:'Перенести…'}]),...(rep?[{k:'k',l:'Пропустить этот срок'}]:[]),{k:'d',l:'Дублировать'},{k:'s',l:'Выбрать несколько…'},{k:'a',l:'В архив'},{k:'x',l:'Удалить',cls:'dng'}]);
+  if(k==='s')startSelect(it);else if(k==='x')doDelete(it);else if(k==='e')editItem(it);else if(k==='*')doStar(it);else if(k==='m')doMove(it);else if(k==='k')doSkip(it);else if(k==='d')doDuplicate(it);else if(k==='a')doArchive(it);}
 // «Спланировать день»: взять на сегодня задачи недели, ближайших дней и без даты
 async function planDay(){const today=todayStr(),lim=addDays(today,7),cand=[];
   for(const it of items){if(it.archived||!isTask(it)||isClosed(it))continue;const s=sectionOf(it,today);if(s==='day'||s==='od')continue;
@@ -669,7 +721,7 @@ async function planDay(){const today=todayStr(),lim=addDays(today,7),cand=[];
 
 // перетаскивание за ⋮⋮ внутри раздела — свой порядок
 let drag=null;
-document.addEventListener('pointerdown',e=>{const h=e.target.closest('#todayList .hdl');if(!h)return;e.preventDefault();
+document.addEventListener('pointerdown',e=>{const h=e.target.closest('#todayList .hdl');if(!h||selMode)return;e.preventDefault();
   const row=h.closest('.it'),sec=row.parentElement;drag={row,sec,id:row.dataset.id,y:e.clientY,moved:false};row.classList.add('drag');
   try{h.setPointerCapture(e.pointerId);}catch(_){}});
 document.addEventListener('pointermove',e=>{if(!drag)return;e.preventDefault();const {row,sec}=drag;
@@ -686,7 +738,7 @@ async function endDrag(){if(!drag)return;const {row,sec,moved}=drag;drag=null;ro
 // касание — изменить; долгое нажатие / правая кнопка — меню
 let lpT=0,lpFired=false,lpX=0,lpY=0;
 function listEl(e){return e.target.closest('#todayList .it,#allList .it');}
-function openMenuOnce(id){if(modalClose)return;const it=byId(id);if(it)itemMenu(it);}
+function openMenuOnce(id){if(modalClose)return;if(selMode){toggleSel(id);return;}const it=byId(id);if(it)itemMenu(it);}
 document.addEventListener('pointerdown',e=>{lpFired=false;const row=listEl(e);if(!row||e.button!==0||e.target.closest('button,.hdl'))return;
   lpX=e.clientX;lpY=e.clientY;clearTimeout(lpT);lpT=setTimeout(()=>{lpFired=true;openMenuOnce(row.dataset.id);},550);});
 document.addEventListener('pointermove',e=>{if(lpT&&Math.hypot(e.clientX-lpX,e.clientY-lpY)>10){clearTimeout(lpT);lpT=0;}});
@@ -694,6 +746,7 @@ document.addEventListener('pointermove',e=>{if(lpT&&Math.hypot(e.clientX-lpX,e.c
 document.addEventListener('contextmenu',e=>{const row=listEl(e);if(!row)return;e.preventDefault();clearTimeout(lpT);lpFired=true;openMenuOnce(row.dataset.id);});
 document.addEventListener('click',e=>{const row=listEl(e);if(!row||e.target.closest('.hdl'))return;const it=byId(row.dataset.id);if(!it)return;
   if(lpFired){lpFired=false;return;}
+  if(selMode){toggleSel(it.id);return;}
   if(e.target.closest('.chk')){if(row.classList.contains('closed')&&!isClosed(it))undoRepeatDone(it);else doDone(it);}
   else if(e.target.closest('.mv'))doMove(it);else editItem(it);});
 // галочка у выполненного повтора в «Выполнено» — вернуть последнюю отметку
@@ -842,7 +895,7 @@ function renderArchive(){const today=todayStr(),list=items.filter(it=>it.archive
     if(b.dataset.a==='r'){const before=clone(it);it.archived=false;await saveItem(it);render();showUndo('Восстановлено',()=>putRaw(before));}
     else if(await confirmBox('Удалить навсегда?',it.text,'Удалить',true)){await removeItem(it.id);render();toast('Удалено');}});
   const cb=$('#arcClear');if(cb)cb.onclick=async()=>{if(!await confirmBox('Очистить архив?',`Будет удалено навсегда дел: ${list.length}.`,'Очистить',true))return;
-    try{await tx(['items'],'readwrite',t=>{for(const it of list)t.objectStore('items').delete(it.id);});items=items.filter(it=>!it.archived);await recordPurge(list.map(it=>it.id));}catch(e){toast('Ошибка');}render();toast('Архив очищен');};}
+    try{await tx(['items'],'readwrite',t=>{for(const it of list)t.objectStore('items').delete(it.id);});items=items.filter(it=>!it.archived);await recordPurge(list.map(it=>it.id));tgSoon();}catch(e){toast('Ошибка');}render();toast('Архив очищен');};}
 
 /* ---------- настройки ---------- */
 function renderSettings(){const v=$('#vSettings'),cs=settings.categories;
@@ -955,7 +1008,7 @@ async function importBackup(file){let data;
   try{await tx(['items','meta'],'readwrite',t=>{const s=t.objectStore('items');for(const r of recs)s.put(r);
       t.objectStore('meta').put({key:'settings',value:ns});t.objectStore('meta').put({key:'backup',value:nb});});}
   catch(e){alertBox('Ошибка','Не удалось записать данные. Существующие дела не изменены.');return;}
-  settings=ns;bkInfo=nb;items=await dbAll('items');render();
+  settings=ns;bkInfo=nb;items=await dbAll('items');render();tgSoon();
   alertBox('Готово',`Добавлено: ${added}\nЗаменено: ${replaced}\nПропущено: ${skipped}`);}
 
 
@@ -1000,7 +1053,7 @@ async function syncNow(){
     if(res.conf)alertBox('Синхронизация завершена',(parts.length?'Синхронизировано: '+parts.join(', ')+'.\n\n':'')+`Конфликтов: ${res.conf}. Дело меняли на обоих устройствах: основной осталась более новая версия, другая сохранена копией с пометкой «(другая версия)». Ничего не потеряно — лишнюю копию можно убрать в архив.`);
     else toast(parts.length?'Синхронизировано: '+parts.join(', '):'Всё уже синхронизировано');}
   catch(e){busy(false);alertBox('Синхронизация не удалась',syncErrText(e)+'\n\nДанные на устройстве не изменены.');}
-  finally{syncing=false;}}
+  finally{syncing=false;setTimeout(tgExport,0);}}
 function badData(m){const e=new Error(m);e.code='bad';return e;}
 // запись из репозитория: та же проверка, что для резервной копии
 function checkRemote(id,e){if(!e||!isNum(e.m)||!e.r||e.r.id!==id)throw badData('дело '+id);
@@ -1078,6 +1131,42 @@ function syncSettingsUI(){const c=syncCfg(),st=$('#syState');
     catch(e){st.textContent=syncErrText(e);}};}
 $('#syncBtn').onclick=()=>syncNow();
 
+
+/* ---------- напоминания для Telegram-бота: mrtekhnik/sync → reminders/planner.json ---------- */
+// Полный текущий список невыполненных задач с «Напоминать в Telegram». Пишется после изменений (через 2,5 с),
+// тем же токеном и тем же способом, что синхронизация (коммит с проверкой: не затирает параллельную запись).
+// Без сети — помечается «не отправлено» и уходит при следующей синхронизации или появлении сети.
+const TG_PATH='reminders/planner.json',TG_OPEN='https://mrtekhnik.github.io/apps/?open=planner';
+let tgT=0,tgBusy=false,tgAgain=false;
+function isoLocal(d){const o=-d.getTimezoneOffset(),sg=o>=0?'+':'-',a=Math.abs(o);
+  return `${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}${sg}${pad(Math.floor(a/60))}:${pad(a%60)}`;}
+function tgItems(){const today=todayStr(),out=[];
+  for(const it of items){if(it.archived||!isTask(it)||it.telegram!==true||isClosed(it))continue;
+    const c=calc(it,today);if(!c.E)continue;
+    const due=c.E,from=c.A&&c.A<due?c.A:due,key=c.T||c.E;
+    const x={id:`planner:${it.id}:${key}`,source:'planner',title:'Задачи',text:it.text,due,remindFrom:from};
+    const t=remindAtOf(it);if(t)x.time=t;x.open=TG_OPEN;out.push(x);}
+  return out.sort((a,b)=>a.due<b.due?-1:a.due>b.due?1:a.id<b.id?-1:1);}
+function tgSoon(){clearTimeout(tgT);tgT=setTimeout(()=>tgExport(),2500);}
+async function tgExport(){if(!syncCfg())return;if(syncing){tgSoon();return;}if(tgBusy){tgAgain=true;return;}
+  const list=tgItems(),sig=JSON.stringify(list);
+  if(sig===lsGet('planner.tgSig')&&lsGet('planner.tgPending')!=='1')return;   // уже отправлено ровно это
+  tgBusy=true;lsSet('planner.tgPending','1');
+  try{for(let a=0;a<3;a++){try{await tgWrite(syncCfg(),list,sig);break;}catch(e){if((e.status===422||e.status===409)&&a<2)continue;throw e;}}
+    lsSet('planner.tgSig',sig);lsSet('planner.tgPending','0');}
+  catch(e){/* нет сети или GitHub недоступен — уйдёт позже */}
+  finally{tgBusy=false;if(tgAgain){tgAgain=false;tgSoon();}}}
+async function tgWrite(cfg,list,sig){
+  const ref=await gh(cfg,'/git/ref/heads/main',{allow404:true});if(!ref){const e=new Error('empty');e.code='empty';throw e;}
+  const head=ref.object.sha,commit=await gh(cfg,'/git/commits/'+head);
+  const cur=await gh(cfg,`/contents/${TG_PATH}?ref=${head}`,{raw:true,allow404:true});
+  try{if(cur&&JSON.stringify(JSON.parse(cur).items)===sig)return;}catch(e){}   // в репозитории уже то же самое
+  const body=JSON.stringify({version:1,generated:isoLocal(new Date()),items:list},null,1);
+  const t=await gh(cfg,'/git/trees',{method:'POST',body:{base_tree:commit.tree.sha,tree:[{path:TG_PATH,mode:'100644',type:'blob',content:body}]}});
+  const c=await gh(cfg,'/git/commits',{method:'POST',body:{message:`Задачи: напоминания для бота (${devName()})`,tree:t.sha,parents:[head]}});
+  await gh(cfg,'/git/refs/heads/main',{method:'PATCH',body:{sha:c.sha,force:false}});}
+window.addEventListener('online',()=>{if(lsGet('planner.tgPending')==='1')tgSoon();});
+
 /* ---------- меню ---------- */
 $('#menuBtn').onclick=async()=>{const na=items.filter(it=>it.archived).length;
   const k=await choose('Меню','',[{k:'sy',l:'Синхронизировать'},{k:'bk',l:'Создать резервную копию'},{k:'rs',l:'Восстановить из копии'},{k:'ar',l:na?`Архив (${na})`:'Архив'},{k:'st',l:'Настройки'},{k:'up',l:'Проверить обновления'}],
@@ -1092,7 +1181,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 window.PL={nextOcc,term,calc,closeTerm,isClosed,addDays};// для автотестов
 (async()=>{
   try{db=await openDB();await loadAll();}catch(e){alertBox('Хранилище недоступно','Браузер не дал доступ к IndexedDB. Дела не смогут сохраняться.');return;}
-  renderAddWhen();render();document.body.dataset.ready='1';
+  renderAddWhen();render();document.body.dataset.ready='1';tgSoon();
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
 })();
 /* ---------- обновление приложения ---------- */
