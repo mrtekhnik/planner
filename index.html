@@ -201,7 +201,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.12',APP_DATE='05.12.2026';
+const APP_VERSION='2.13',APP_DATE='05.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -356,7 +356,7 @@ const tgDefault=()=>settings.tgDefault!==false;
 const saveSettings=()=>dbPut('meta',{key:'settings',value:settings}).catch(()=>toast('Ошибка сохранения'));
 const saveBk=()=>dbPut('meta',{key:'backup',value:bkInfo}).catch(()=>{});
 const weekOrder=()=>settings.weekStart===7?[7,1,2,3,4,5,6]:[1,2,3,4,5,6,7];
-async function saveItem(it){tgSoon();stamp(it);const i=items.findIndex(x=>x.id===it.id);if(i<0)items.push(it);else items[i]=it;
+async function saveItem(it){stamp(it);const i=items.findIndex(x=>x.id===it.id);if(i<0)items.push(it);else items[i]=it;tgSoon();
   try{await dbPut('items',it);}catch(e){toast('Ошибка сохранения');}}
 // «Отменить» — тоже изменение: новое время, чтобы синхронизация его увидела
 const putRaw=it=>saveItem(it);
@@ -1022,7 +1022,7 @@ function setSyncCfg(v){try{if(v)localStorage.setItem(SYNC_KEY,JSON.stringify(v))
 function apiBase(){try{return localStorage.getItem('mrtekhnik.sync.api')||'https://api.github.com';}catch(e){return 'https://api.github.com';}}
 async function gh(cfg,path,opt={}){
   const h={Authorization:'Bearer '+cfg.token,Accept:opt.raw?'application/vnd.github.raw':'application/vnd.github+json'};if(opt.body)h['Content-Type']='application/json';
-  const r=await fetch(apiBase()+'/repos/'+cfg.repo+path,{method:opt.method||'GET',cache:'no-store',headers:h,body:opt.body?JSON.stringify(opt.body):undefined});
+  const r=await fetch(apiBase()+'/repos/'+cfg.repo+path,{method:opt.method||'GET',cache:'no-store',headers:h,body:opt.body?JSON.stringify(opt.body):undefined,keepalive:!!opt.keepalive});
   if(opt.allow404&&(r.status===404||r.status===409))return null;
   if(!r.ok){const e=new Error('HTTP '+r.status);e.status=r.status;try{e.msg=(await r.json()).message;}catch(_){}throw e;}
   return opt.raw?r.text():r.json();}
@@ -1150,24 +1150,33 @@ function tgItems(){const today=todayStr(),out=[];
     // время напоминания: своё время, иначе время дела; нет ни того, ни другого — поля time нет (утренняя сводка)
     const sc=it.schedule||{},t=isTime(it.remindTime)?it.remindTime:isTime(sc.time)?sc.time:null;if(t)x.time=t;x.open=TG_OPEN;out.push(x);}
   return out.sort((a,b)=>a.due<b.due?-1:a.due>b.due?1:a.id<b.id?-1:1);}
-function tgSoon(){clearTimeout(tgT);tgT=setTimeout(()=>tgExport(),2500);}
-async function tgExport(){if(!syncCfg())return;if(syncing){tgSoon();return;}if(tgBusy){tgAgain=true;return;}
+// Запись сразу после изменения (через 1 с — серия правок даёт одну запись). Один запрос PUT с sha файла
+// (GitHub не даст затереть чужую запись); при уходе из приложения — тот же запрос с keepalive, он
+// доходит и после закрытия. Не удалось — пометка «не отправлено», повтор каждые 30 с и при следующем открытии.
+const tgPending=()=>lsGet('planner.tgPending')==='1';
+function tgSoon(){if(tgItemsSigChanged())lsSet('planner.tgPending','1');clearTimeout(tgT);tgT=setTimeout(()=>{tgT=0;tgExport();},1000);}
+function tgItemsSigChanged(){try{return JSON.stringify(tgItems())!==lsGet('planner.tgSig');}catch(e){return true;}}
+const b64=str=>{const u=new TextEncoder().encode(str);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s);};
+async function tgExport(opt={}){const cfg=syncCfg();if(!cfg)return;if(tgBusy&&!opt.keepalive){tgAgain=true;return;}
   const list=tgItems(),sig=JSON.stringify(list);
-  if(sig===lsGet('planner.tgSig')&&lsGet('planner.tgPending')!=='1')return;   // уже отправлено ровно это
-  tgBusy=true;lsSet('planner.tgPending','1');
-  try{for(let a=0;a<3;a++){try{await tgWrite(syncCfg(),list,sig);break;}catch(e){if((e.status===422||e.status===409)&&a<2)continue;throw e;}}
+  if(sig===lsGet('planner.tgSig')&&!tgPending())return;   // уже отправлено ровно это
+  lsSet('planner.tgPending','1');tgBusy=true;
+  try{for(let a=0;a<3;a++){try{await tgWrite(cfg,list,opt.keepalive&&a===0);break;}
+      catch(e){if(e.status===409||e.status===422){lsSet('planner.tgSha','');if(opt.keepalive)throw e;continue;}throw e;}}
     lsSet('planner.tgSig',sig);lsSet('planner.tgPending','0');}
-  catch(e){/* нет сети или GitHub недоступен — уйдёт позже */}
+  catch(e){/* нет сети или GitHub недоступен — повтор позже */}
   finally{tgBusy=false;if(tgAgain){tgAgain=false;tgSoon();}}}
-async function tgWrite(cfg,list,sig){
-  const ref=await gh(cfg,'/git/ref/heads/main',{allow404:true});if(!ref){const e=new Error('empty');e.code='empty';throw e;}
-  const head=ref.object.sha,commit=await gh(cfg,'/git/commits/'+head);
-  const cur=await gh(cfg,`/contents/${TG_PATH}?ref=${head}`,{raw:true,allow404:true});
-  try{if(cur&&JSON.stringify(JSON.parse(cur).items)===sig)return;}catch(e){}   // в репозитории уже то же самое
+async function tgWrite(cfg,list,keepalive){
+  let sha=lsGet('planner.tgSha')||'';
+  if(!sha&&!keepalive){const info=await gh(cfg,`/contents/${TG_PATH}`,{allow404:true});sha=info&&info.sha||'';}
   const body=JSON.stringify({version:1,generated:isoLocal(new Date()),items:list},null,1);
-  const t=await gh(cfg,'/git/trees',{method:'POST',body:{base_tree:commit.tree.sha,tree:[{path:TG_PATH,mode:'100644',type:'blob',content:body}]}});
-  const c=await gh(cfg,'/git/commits',{method:'POST',body:{message:`Задачи: напоминания для бота (${devName()})`,tree:t.sha,parents:[head]}});
-  await gh(cfg,'/git/refs/heads/main',{method:'PATCH',body:{sha:c.sha,force:false}});}
+  const r=await gh(cfg,`/contents/${TG_PATH}`,{method:'PUT',keepalive,body:{message:`Задачи: напоминания для бота (${devName()})`,content:b64(body),...(sha?{sha}:{})}});
+  lsSet('planner.tgSha',r&&r.content&&r.content.sha||'');}
+// уходим из приложения (закрыли, свернули, переключили вкладку лаунчера) — отправить сразу
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&(tgT||tgPending())){clearTimeout(tgT);tgT=0;tgExport({keepalive:true});}
+  else if(document.visibilityState==='visible'&&tgPending())tgSoon();});
+window.addEventListener('pagehide',()=>{if(tgPending()){clearTimeout(tgT);tgExport({keepalive:true});}});
+setInterval(()=>{if(tgPending()&&document.visibilityState==='visible'&&navigator.onLine!==false)tgExport();},30000);
 window.addEventListener('online',()=>{if(lsGet('planner.tgPending')==='1')tgSoon();});
 
 /* ---------- меню ---------- */
