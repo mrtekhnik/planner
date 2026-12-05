@@ -130,6 +130,24 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .fld{display:block;margin:10px 0}
 #mbox.edit{padding-bottom:0;display:flex;flex-direction:column;overflow:hidden}
 #mbox.edit h3{flex:none}
+.mtop{display:none}
+.arc2,.kbspace{display:none}
+@media (max-width:600px){
+  #ov.ed{padding:0;align-items:stretch}
+  #mbox.edit{width:100%;max-width:none;height:100%;max-height:none;border-radius:0;padding:0 14px;overflow:clip}
+  #mbox.edit .mtop{display:flex;align-items:center;gap:8px;flex:none;margin:0 -14px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--card)}
+  #mbox.edit .mtop h3{flex:1;margin:0;text-align:center;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #mbox.edit .mtop .btn{min-height:44px;padding:0 12px;flex:none}
+  #mbox.edit>h3,#mbox.edit .mbar{display:none}
+  #mbox.edit .mscroll{margin:0 -14px;padding:4px 14px 16px}
+  #mbox.edit .arc2{display:block}
+  #mbox.edit.kbd .kbspace{display:block;height:60vh}
+}
+@media (max-width:600px) and (pointer:coarse){
+  #addBar.attop{top:calc(92px + var(--vvTop,0px) + env(safe-area-inset-top));bottom:auto;border-top:0;border-bottom:1px solid var(--line);box-shadow:0 6px 12px rgba(0,0,0,.08)}
+  main.addtop{padding-top:calc(118px + var(--vvTop,0px))}
+  #stack.attop{top:calc(210px + var(--vvTop,0px));bottom:auto}
+}
 .mscroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -18px;padding:0 18px 4px}
 #mbox.edit h3{margin-bottom:4px}
 #mbox.edit .fld{margin:6px 0}
@@ -186,7 +204,7 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.6',APP_DATE='05.12.2026';
+const APP_VERSION='2.7',APP_DATE='05.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -370,7 +388,13 @@ function fitOverlay(){const ov=$('#ov'),vv=window.visualViewport;if(ov.classList
   keepFocusVisible();}
 function resetOverlay(){const o=$('#ov').style;o.top=o.left=o.width=o.height=o.right=o.bottom='';}
 // поле в фокусе подкручивается внутри окна, а не страница
-function keepFocusVisible(){const a=document.activeElement;if(a&&$('#mbox').contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))a.scrollIntoView({block:'nearest'});}
+const typing=a=>a&&(a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&/^(text|number|search|)$/.test(a.type)));
+function keepFocusVisible(){const a=document.activeElement,box=$('#mbox');if(!a||!box.contains(a))return;
+  const sc=a.closest('.mscroll');
+  // поле, в котором печатают, поднимается к верху окна: клавиатура открывается ниже и не перекрывает его
+  if(sc&&typing(a)){box.classList.add('kbd');const d=a.getBoundingClientRect().top-sc.getBoundingClientRect().top-28;if(Math.abs(d)>2)sc.scrollTop+=d;}
+  else if(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))a.scrollIntoView({block:'nearest'});}
+$('#mbox').addEventListener('focusout',()=>setTimeout(()=>{if(!typing(document.activeElement))$('#mbox').classList.remove('kbd');},200));
 // Клавиатура Android перекрывает страницу и сдвигает видимую область. Шапка и вкладки прижимаются к верху видимой
 // области (--vvTop), строка ввода и подсказки — к низу, над клавиатурой (--kb). На ПК обе величины — 0.
 function vvSync(){const vv=window.visualViewport;if(!vv)return;const r=document.documentElement.style;
@@ -380,7 +404,7 @@ if(window.visualViewport){visualViewport.addEventListener('resize',vvSync);visua
 window.addEventListener('resize',vvSync);
 window.addEventListener('orientationchange',()=>setTimeout(vvSync,300));
 $('#mbox').addEventListener('focusin',()=>{setTimeout(keepFocusVisible,60);setTimeout(keepFocusVisible,350);});
-function modal(build){return new Promise(res=>{const ov=$('#ov'),box=$('#mbox');box.innerHTML='';box.className='';box.scrollTop=0;ov.classList.remove('hidden');modalOpenedAt=Date.now();
+function modal(build){return new Promise(res=>{const ov=$('#ov'),box=$('#mbox');box.innerHTML='';box.className='';ov.classList.remove('ed');box.scrollTop=0;ov.classList.remove('hidden');modalOpenedAt=Date.now();
   lockPage();fitOverlay();
   // запись истории для окна: «Назад» закрывает окно. Если сразу за одним окном открывается другое — запись переиспользуется
   pushEntry({m:1});let done=false;
@@ -505,7 +529,7 @@ function renderToday(){const today=todayStr(),ws=weekStartOf(today),g={od:[],day
   if(g.od.length)h+=secHTML('od','Просрочено',g.od,today,'od');
   h+=secHTML('day',`Сегодня · ${WD[wdOf(today)]}, ${d.getDate()} ${MON[d.getMonth()]}`,g.day,today,'day',
     `<span class="n">${dToday}/${dToday+g.day.length}</span><button class="lnk sm" id="planDay">Спланировать</button>`,'На сегодня дел нет');
-  h+=secHTML('week',`Неделя · ${dm(ws)}–${dm(addDays(ws,6))}`,g.week,today,'week',`<span class="n">${dWeek}/${dWeek+g.week.length}</span>`,'Задач на неделю нет — кнопка «Неделя» внизу');
+  h+=secHTML('week',`Неделя · ${dm(ws)}–${dm(addDays(ws,6))}`,g.week,today,'week',`<span class="n">${dWeek}/${dWeek+g.week.length}</span>`,'Задач на неделю нет — при добавлении выберите «Неделя»');
   h+=`<div class="grp tg" id="doneTg">${showDone?'▾':'▸'} Выполнено на этой неделе<span class="n">${done.length}</span></div>`;
   if(showDone)h+=done.map(it=>rowHTML(it,today,'done')).join('')+`<button class="lnk" id="doneOld">Ранее выполненные →</button>`;
   $('#todayList').innerHTML=h;renderBkLine();
@@ -550,7 +574,11 @@ $('#bkLater').onclick=async()=>{const k=await choose('Напомнить о ко
 // срок нового дела: на «День» по умолчанию — сегодня, на «План» — без даты; выбор держится, пока не сменится вкладка
 let addWhen=null,addTime='';
 const addWhenNow=()=>addWhen||(tab==='today'?'today':'none');
-function addBarOpen(on){$('#addBar').classList.toggle('open',on);document.documentElement.style.setProperty('--addH',on?'112px':'64px');}
+const phone=()=>matchMedia('(max-width:600px) and (pointer:coarse)').matches;
+// на телефоне строка ввода при наборе поднимается под вкладки: клавиатура открывается ниже и не сдвигает экран
+function addBarOpen(on){$('#addBar').classList.toggle('open',on);const top=on&&phone();
+  $('#addBar').classList.toggle('attop',top);$('#main').classList.toggle('addtop',top);$('#stack').classList.toggle('attop',top);
+  document.documentElement.style.setProperty('--addH',on&&!top?'112px':'64px');}
 $('#addInp').addEventListener('focus',()=>addBarOpen(true));
 $('#addInp').addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==$('#addInp')&&!$('#addInp').value.trim())addBarOpen(false);},150));
 $('#addInp').addEventListener('input',()=>{if($('#addInp').value)addBarOpen(true);});
@@ -566,7 +594,10 @@ $('#addTime').addEventListener('change',e=>{if(isTime(e.target.value)){addTime=e
 function takeTime(text){const m=text.match(/(^|\s)(?:в\s+)?([01]?\d|2[0-3]):([0-5]\d)(?=\s|$)/i);
   if(!m)return {text,time:null};return {text:(text.slice(0,m.index)+m[1]+text.slice(m.index+m[0].length)).replace(/\s{2,}/g,' ').trim(),time:pad(+m[2])+':'+m[3]};}
 // показать строку между шапкой и строкой ввода (с учётом клавиатуры)
-function revealRow(row){const r=row.getBoundingClientRect(),top=$('#tabs').getBoundingClientRect().bottom+4,bot=$('#addBar').getBoundingClientRect().top-4;
+function revealRow(row){const ab=$('#addBar'),at=ab.classList.contains('attop'),r=row.getBoundingClientRect();
+  const vv=window.visualViewport,vt=vv?vv.offsetTop:0,vb=vv?vv.offsetTop+vv.height:innerHeight;
+  // клавиатура может быть не видна странице — считаем, что видна верхняя половина экрана
+  const top=(at?ab.getBoundingClientRect().bottom:$('#tabs').getBoundingClientRect().bottom)+4,bot=at?Math.min(vb,vt+innerHeight*0.5):ab.getBoundingClientRect().top-4;
   if(r.top<top)window.scrollBy(0,r.top-top);else if(r.bottom>bot)window.scrollBy(0,r.bottom-bot);}
 async function quickAdd(){const inp=$('#addInp');let {text,time}=takeTime(inp.value.trim());if(!text){inp.focus();return;}
   if(!time&&addTime)time=addTime;
@@ -714,8 +745,8 @@ function editItem(it,preset){const isNew=!it;const today=todayStr();
   let rt=src.remindTime==='due'?'due':isTime(src.remindTime)?'own':'day';let days=sc.type==='weekly'?[...(sc.days||[])]:[wdOf(today)];
   return modal((box,close)=>{
     const cats=[...settings.categories];if(src.category&&!cats.includes(src.category))cats.push(src.category);
-    box.classList.add('edit');
-    box.innerHTML=`<h3>${isNew?'Новое дело':'Дело'}</h3><div class="mscroll">
+    box.classList.add('edit');$('#ov').classList.add('ed');
+    box.innerHTML=`<div class="mtop"><button class="btn mt-c" data-a="c">Отмена</button><h3>${isNew?'Новое дело':'Дело'}</h3><button class="btn pri mt-ok" data-a="ok">Сохранить</button></div><h3>${isNew?'Новое дело':'Дело'}</h3><div class="mscroll">
     <label class="fld"><span>Что сделать</span><textarea class="f-text" rows="2" maxlength="500"></textarea></label>
     <div class="row2"><label class="fld"><span>Когда</span><select class="f-type">${TYPES.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></label>
       <label class="fld r-date"><span class="l-date">Дата</span><input type="date" class="f-date"></label></div>
@@ -737,7 +768,7 @@ function editItem(it,preset){const isNew=!it;const today=todayStr();
       <p class="note n-rt"></p>
       <label class="tgl"><input type="checkbox" class="f-tg"><span>Напоминать в Telegram</span></label></details>
     <label class="fld"><span>Примечание</span><textarea class="f-note" rows="1" maxlength="5000"></textarea></label>
-    <p class="err"></p></div>
+    <p class="err"></p>${isNew?'':`<button class="btn block ghost arc2" data-a="arc" style="color:var(--danger)">В архив</button>`}<div class="kbspace"></div></div>
     <div class="mbar">${isNew?'':`<button class="btn arcb" data-a="arc" aria-label="В архив" title="В архив">${ic('arch')}</button>`}<button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok">Сохранить</button></div>`;
     const q=s=>box.querySelector(s),qa=s=>box.querySelectorAll(s);
     q('.f-text').value=src.text;q('.f-note').value=src.note||'';q('.f-cat').value=src.category||'';q('.f-type').value=sc.type==='times'?{week:'tw',month:'tm',days:'td'}[sc.per]:sc.type;
@@ -770,9 +801,9 @@ function editItem(it,preset){const isNew=!it;const today=todayStr();
     wds.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=+b.dataset.d;days=days.includes(d)?days.filter(x=>x!==d):[...days,d];upd();};
     qa('.s-rt button').forEach(b=>b.onclick=()=>{rt=b.dataset.v;upd();});
     upd();if(isNew)setTimeout(()=>q('.f-text').focus(),50);
-    q('[data-a=c]').onclick=()=>close(null);
-    if(q('[data-a=arc]'))q('[data-a=arc]').onclick=()=>{close(null);doArchive(it);};
-    q('[data-a=ok]').onclick=async()=>{const err=m=>{q('.err').textContent=m;q('.err').scrollIntoView({block:'nearest'});};
+    qa('[data-a=c]').forEach(b=>b.onclick=()=>close(null));
+    qa('[data-a=arc]').forEach(b=>b.onclick=()=>{close(null);doArchive(it);});
+    const onSave=async()=>{const err=m=>{q('.err').textContent=m;q('.err').scrollIntoView({block:'nearest'});};
       const text=q('.f-text').value.trim();if(!text)return err('Напишите, что сделать');
       const tsel=q('.f-type').value,qt=['tw','tm','td'].includes(tsel),t=qt?'times':tsel,date=q('.f-date').value,time=q('.f-time').value;let ns={type:t};
       if(t!=='none'){if(!isDate(date))return err('Укажите дату');if(time&&!isTime(time))return err('Неверное время');if(isTime(time))ns.time=time;}
@@ -801,6 +832,7 @@ function editItem(it,preset){const isNew=!it;const today=todayStr();
       if(JSON.stringify(ns)!==oldSc)delete rec.snoozedUntil;
       close(true);await saveItem(rec);render();
       if(old)showUndo('Изменения сохранены',()=>putRaw(old));else showUndo('Добавлено',()=>removeItem(rec.id));};
+    qa('[data-a=ok]').forEach(b=>b.onclick=onSave);
   });}
 
 /* ---------- архив ---------- */
