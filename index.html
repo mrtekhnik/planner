@@ -11,21 +11,21 @@
 <style>
 :root{--bg:#f2f4f7;--card:#fff;--ink:#1b2430;--muted:#6b7686;--line:#d9dee5;--accent:#1f6feb;--ok:#2e8b57;--danger:#d93a3a;--bar:#1d2733;--barInk:#e9eef5;--addH:64px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+html,body{overscroll-behavior:none;margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
 body{overflow-x:hidden}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
 button:disabled{opacity:.35;cursor:default}
 input,select,textarea{font:inherit;color:inherit}
 .hidden{display:none!important}
 svg.i{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
-header.top{position:sticky;top:var(--vvTop,0px);z-index:5;background:var(--bar);color:var(--barInk);display:flex;align-items:center;gap:4px;padding:4px 8px;min-height:52px;padding-top:calc(6px + env(safe-area-inset-top))}
+header.top{position:sticky;top:0;z-index:5;background:var(--bar);color:var(--barInk);display:flex;align-items:center;gap:4px;padding:4px 8px;min-height:52px;padding-top:calc(6px + env(safe-area-inset-top))}
 header.top h1{font-size:18px;margin:0 6px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 .ibtn{min-width:44px;height:44px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center}
 .ibtn:active:not(:disabled){background:rgba(255,255,255,.15)}
-.tabs{position:sticky;top:calc(52px + var(--vvTop,0px) + env(safe-area-inset-top));z-index:4;display:flex;background:var(--bar);padding:0 8px}
+.tabs{position:sticky;top:calc(52px + env(safe-area-inset-top));z-index:4;display:flex;background:var(--bar);padding:0 8px}
 .tabs button{flex:1;height:40px;color:#9fb0c3;font-weight:600;border-bottom:3px solid transparent}
 .tabs button.on{color:#fff;border-bottom-color:var(--accent)}
-main{max-width:760px;margin:0 auto;padding:calc(4px + var(--vvTop,0px)) 10px calc(var(--addH) + 80px + var(--kb,0px) + env(safe-area-inset-bottom))}
+main{max-width:760px;margin:0 auto;padding:4px 10px calc(var(--addH) + 80px + var(--kb,0px) + env(safe-area-inset-bottom))}
 main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .grp{margin:10px 2px 4px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);display:flex;align-items:center;gap:8px}
 .grp.od{color:var(--danger)}
@@ -187,7 +187,7 @@ html.mlock,html.mlock body{overflow:hidden}
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.8',APP_DATE='05.12.2026';
+const APP_VERSION='2.9',APP_DATE='05.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -354,7 +354,8 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 let toastT=0,undoT=0,modalClose=null,modalOpenedAt=0,skipPop=0;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.remove('hidden');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add('hidden'),2600);}
 function showUndo(msg,fn){const b=$('#undoBar');b.querySelector('span').textContent=msg;b.classList.remove('hidden');$('#toast').classList.add('hidden');
-  clearTimeout(undoT);undoT=setTimeout(()=>b.classList.add('hidden'),6000);
+  clearTimeout(undoT);undoT=setTimeout(()=>b.classList.add('hidden'),4000);
+  b.querySelector('span').onclick=()=>{clearTimeout(undoT);b.classList.add('hidden');};
   b.querySelector('button').onclick=async()=>{clearTimeout(undoT);b.classList.add('hidden');await fn();render();toast('Отменено');};}
 // Записи истории нужны, чтобы системная «Назад» закрывала окна и экраны.
 // history.back() выполняется не сразу: пока он не завершился, новые записи ставятся в очередь (иначе «Назад» уйдёт не туда).
@@ -384,8 +385,12 @@ const hostVV=()=>vvHost.visualViewport||null;
 function visArea(){const vv=hostVV();if(!vv)return {top:0,bottom:innerHeight};let fy=0;
   if(vvHost!==window){try{fy=window.frameElement.getBoundingClientRect().top;}catch(e){}}
   const top=Math.max(0,vv.offsetTop-fy),bottom=Math.min(innerHeight,vv.offsetTop+vv.height-fy);return {top,bottom:Math.max(top+120,bottom)};}
-function vvSync(){const r=document.documentElement.style,a=visArea();
-  r.setProperty('--vvTop',Math.round(a.top)+'px');r.setProperty('--kb',Math.max(0,Math.round(innerHeight-a.bottom))+'px');fitOverlay();}
+// строка ввода поднимается над клавиатурой только при её открытии/закрытии (resize), а не при каждой прокрутке —
+// иначе список дёргается; окно «Дело» подстраивается и при прокрутке видимой области
+let vvRaf=0,lastKb=-1;
+function vvSync(e){if(vvRaf)return;vvRaf=requestAnimationFrame(()=>{vvRaf=0;const a=visArea();
+  if(!e||e.type==='resize'){const kb=Math.max(0,Math.round(innerHeight-a.bottom));if(Math.abs(kb-lastKb)>2){lastKb=kb;document.documentElement.style.setProperty('--kb',kb+'px');}}
+  fitOverlay();});}
 {const vv=hostVV();if(vv){vv.addEventListener('resize',vvSync);vv.addEventListener('scroll',vvSync);}}
 window.addEventListener('resize',vvSync);
 window.addEventListener('orientationchange',()=>setTimeout(vvSync,300));
@@ -587,7 +592,8 @@ async function quickAdd(){const inp=$('#addInp');let {text,time}=takeTime(inp.va
   await saveItem(it);inp.value='';addTime='';renderAddWhen();render();
   const row=document.querySelector(`#todayList .it[data-id="${it.id}"],#allList .it[data-id="${it.id}"]`);if(row)revealRow(row);
   const where=w==='none'?(tab==='today'?'без даты — во вкладке «План»':'без даты'):w==='today'?'на сегодня':w==='week'?'на неделю':'на завтра';
-  showUndo(`Добавлено ${where}${time&&w!=='none'?', '+time:''}`,async()=>{await removeItem(it.id);});}
+  // задача видна в списке — сообщать не о чем; если она ушла в другой раздел — коротко сказать куда
+  if(!row)toast(`Добавлено ${where}${time&&w!=='none'?', '+time:''}`);}
 $('#addBtn').onclick=quickAdd;
 $('#addInp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();quickAdd();}});
 
@@ -810,7 +816,7 @@ function editItem(it,preset){const isNew=!it;const today=todayStr();
       rec.telegram=t!=='none'?q('.f-tg').checked:(isNew?tgDefault():src.telegram===true);
       if(JSON.stringify(ns)!==oldSc)delete rec.snoozedUntil;
       close(true);await saveItem(rec);render();
-      if(old)showUndo('Изменения сохранены',()=>putRaw(old));else showUndo('Добавлено',()=>removeItem(rec.id));};
+      if(!old&&!document.querySelector(`.it[data-id="${rec.id}"]`))toast('Добавлено');};
   });}
 
 /* ---------- архив ---------- */
