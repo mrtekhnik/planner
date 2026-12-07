@@ -229,7 +229,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.24',APP_DATE='07.12.2026';
+const APP_VERSION='2.25',APP_DATE='07.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -408,7 +408,11 @@ let backT=0;
 // закрытое окно не уходит из истории сразу: если следом открывается экран или окно, оно занимает эту запись
 // (replaceState) — асинхронный history.back() во фрейме лаунчера мог увести из «Задач» в лаунчер
 function pushEntry(st){if(backT){clearTimeout(backT);backT=0;history.replaceState(st,'');return;}if(skipPop>0)histQ.push(st);else history.pushState(st,'');}
-function dropEntry(){if(histQ.length){histQ.pop();return;}clearTimeout(backT);backT=setTimeout(()=>{backT=0;skipPop++;history.back();},0);}
+// Назад только если верхняя запись — наша (окно, вкладка, экран, выбор). Иначе history.back() во фрейме
+// лаунчера уводит из «Задач» в лаунчер — лучше оставить лишнюю запись, чем закрыть приложение
+const ownTop=k=>{const st=history.state;return !!(st&&typeof st==='object'&&(k?st[k]!==undefined:(st.m||st.tab||st.scr||st.sel)));};
+function safeBack(k){if(backT||skipPop>0||!ownTop(k))return false;skipPop++;history.back();return true;}
+function dropEntry(){if(histQ.length){histQ.pop();return;}if(!backT&&skipPop===0&&!ownTop('m'))return;clearTimeout(backT);backT=setTimeout(()=>{backT=0;skipPop++;history.back();},0);}
 // Окно над клавиатурой: на Android клавиатура уменьшает только видимую область (visualViewport),
 // поэтому, пока окно открыто, подложка #ov повторяет её размер и положение, а страница под окном заблокирована.
 let lockY=0,locked=false;
@@ -501,11 +505,11 @@ function setScreen(){const main=$('#main'),root=!screen;
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
   if(lastTab!==tab){lastTab=tab;addWhen=null;}renderAddWhen();render();}
 let lastTab='today';
-function goTab(t){if(t===tab)return;if(t==='all'){tab='all';pushEntry({tab:'all'});}else history.back();setScreen();}
+function goTab(t){if(t===tab)return;if(t==='all'){tab='all';pushEntry({tab:'all'});}else{tab='today';const q=histQ.length?histQ[histQ.length-1]:null;if(q&&q.tab)histQ.pop();else safeBack('tab');}setScreen();}
 function openScreen(s){screen=s;pushEntry({scr:s});window.scrollTo(0,0);setScreen();}
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>goTab(b.dataset.t));
 // «назад» в шапке: на главный экран «Задач», даже если запись истории потерялась
-$('#backBtn').onclick=()=>{if(history.state&&history.state.scr)history.back();else{screen=null;setScreen();}};
+$('#backBtn').onclick=()=>{screen=null;safeBack('scr');setScreen();};
 window.addEventListener('popstate',()=>{
   if(skipPop>0){skipPop--;if(!skipPop)while(histQ.length)history.pushState(histQ.shift(),'');return;}
   if(modalClose){modalClose(null,true);return;}
@@ -769,7 +773,7 @@ $('#addInp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){
 /* ---------- выбор нескольких задач ---------- */
 let selMode=false;const sel=new Set();
 function startSelect(it){selMode=true;sel.clear();if(it)sel.add(it.id);pushEntry({sel:1});selUI();render();}
-function endSelect(fromPop){if(!selMode)return;selMode=false;sel.clear();selUI();render();if(!fromPop)history.back();}
+function endSelect(fromPop){if(!selMode)return;selMode=false;sel.clear();selUI();render();if(!fromPop)safeBack('sel');}
 function toggleSel(id){sel.has(id)?sel.delete(id):sel.add(id);selUI();render();}
 function selUI(){$('#selBar').classList.toggle('hidden',!selMode);$('#addBar').classList.toggle('hidden',selMode||!!screen);$('#selN').textContent=`Выбрано: ${sel.size}`;
   document.querySelectorAll('#selBar .sb2 .btn').forEach(b=>b.disabled=!sel.size);}
