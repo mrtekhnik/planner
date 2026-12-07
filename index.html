@@ -179,7 +179,8 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 .wds button.on{background:var(--accent);color:#fff}
 .err{color:var(--danger);font-size:14px;min-height:0;margin:6px 0 0}
 .dupw{color:#b45309;font-size:13px;margin:-4px 2px 6px}
-#remAdd{margin:4px 0 6px}
+#remAdd{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:20;width:56px;height:56px;border-radius:14px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+#vRem{padding-bottom:76px}
 .row2.wrapw{flex-wrap:wrap}.row2.wrapw>.fld:first-child{flex-basis:100%}
 .u-add{display:block;margin:4px 0 0 auto;white-space:nowrap;font-size:14px;text-align:right}
 #ov:has(#mbox.edit){align-items:flex-start}
@@ -241,7 +242,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.29',APP_DATE='07.12.2026';
+const APP_VERSION='2.30',APP_DATE='07.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -676,7 +677,7 @@ function renderRem(){const today=todayStr(),act=items.filter(it=>!it.archived&&i
   slots.sort((a,b)=>(a[1].t||'00:00')<(b[1].t||'00:00')?-1:(a[1].t||'')>(b[1].t||'')?1:0);
   const dueToday=dr.filter(it=>{const s=sectionOf(it,today);return s==='day'||s==='od';});
   const nowT=`${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`;
-  let h='<button class="btn pri block" id="remAdd">+ Напоминание</button>';
+  let h=`<button id="remAdd" aria-label="Новое напоминание" title="Новое напоминание">${ic('plus')}</button>`;
   {const d=new Date(today+'T12:00:00');h+=`<div class="grp big"><span>Сегодня · ${WD[wdOf(today)]}, ${d.getDate()} ${MON[d.getMonth()]}</span></div>`;}
   if(!slots.length&&!dueToday.length)h+='<p class="note">На сегодня напоминаний нет.</p>';
   h+=slots.map(([it,sl])=>`<button class="pick rs${sl.done?' on':''}${!sl.done&&sl.t&&sl.t<nowT?' past':''}" data-id="${esc(it.id)}" data-k="${esc(sl.key)}"><i></i><span><b>${sl.t||'за день'}</b> ${esc(it.text)}</span></button>`).join('');
