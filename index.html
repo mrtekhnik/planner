@@ -229,7 +229,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.23',APP_DATE='07.12.2026';
+const APP_VERSION='2.24',APP_DATE='07.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -721,11 +721,11 @@ async function reviewWeek(ws,auto){const today=todayStr(),cur=weekStartOf(today)
   if(k.a==='pl')planDay(ws===cur?'nextweek':'week');}
 // когда показывать итог сам: end — в последний день недели с 18:00 (за эту неделю); start — в начале новой (за прошлую); off — только из меню.
 // Пропустили вечер последнего дня — итог прошлой недели всплывёт в начале новой
-const REVIEW_HOUR=18;
+const reviewHour=()=>{const h=parseInt(lsGet('planner.reviewHour'),10);return h>=0&&h<=23?h:18;};
 const reviewMode=()=>{const m=lsGet('planner.reviewMode');if(m==='end'||m==='start'||m==='off')return m;return lsGet('planner.reviewOff')==='1'?'off':'end';};
 function reviewDue(){const mode=reviewMode();if(mode==='off')return null;const today=todayStr(),ws=weekStartOf(today),prev=addDays(ws,-7);
   const used=()=>items.some(it=>isTask(it)&&(it.created||0)<Date.parse(today+'T00:00:00'));// неделей пользовались, а не только что поставили
-  if(mode==='end'&&today===addDays(ws,6)&&new Date().getHours()>=REVIEW_HOUR&&!reviewOf(ws)&&lsGet('planner.reviewLater')!==ws&&used())return ws;
+  if(mode==='end'&&today===addDays(ws,6)&&new Date().getHours()>=reviewHour()&&!reviewOf(ws)&&lsGet('planner.reviewLater')!==ws&&used())return ws;
   if(reviewOf(prev)||lsGet('planner.reviewLater')===prev)return null;
   return items.some(it=>isTask(it)&&(it.created||0)<Date.parse(ws+'T00:00:00'))?prev:null;}
 function maybeReview(){if(modalClose||screen)return;const w=reviewDue();if(w)reviewWeek(w,true);}
@@ -1080,7 +1080,8 @@ function renderSettings(){const v=$('#vSettings'),cs=settings.categories;
     <div class="sect"><label class="fld"><span>Начало недели</span><select id="sWeek"><option value="1">Понедельник</option><option value="7">Воскресенье</option></select></label>
     <label class="fld"><span>Не сделанное в прошлые дни</span><select id="sOver"><option value="carry">Переносится на сегодня без пометки</option><option value="mark">Переносится с пометкой «со вчера»</option><option value="red">Показывается красным в «Просрочено»</option></select></label></div>
     <div class="grp">Напоминания</div>
-    <div class="sect"><label class="fld"><span>Итог недели — показывать сам</span><select id="sRv"><option value="end">В последний день недели вечером (с 18:00)</option><option value="start">В начале новой недели</option><option value="off">Не показывать (есть в меню)</option></select></label></div>
+    <div class="sect"><label class="fld"><span>Итог недели — показывать сам</span><select id="sRv"><option value="end">В последний день недели</option><option value="start">В начале новой недели</option><option value="off">Не показывать (есть в меню)</option></select></label>
+      <label class="fld r-rvh"><span>С какого времени</span><select id="sRvH">${Array.from({length:24},(_,h)=>`<option value="${h}">${pad(h)}:00</option>`).join('')}</select></label></div>
     <div class="sect"><label class="fld"><span>Новые задачи: напоминать в Telegram</span><select id="sTg"><option value="1">Да</option><option value="0">Нет</option></select></label>
     <p class="note">Задаёт галочку «Напоминать в Telegram» у новой задачи. У существующих задач галочка не меняется.</p></div>
     <div class="grp" id="syncSect">Синхронизация через GitHub</div>
@@ -1092,7 +1093,9 @@ function renderSettings(){const v=$('#vSettings'),cs=settings.categories;
   syncSettingsUI();
   $('#sWeek').value=String(settings.weekStart);$('#sOver').value=overdueMode();
   $('#sOver').onchange=e=>{settings.overdueMode=e.target.value;saveSettings();toast('Сохранено');};
-  $('#sRv').value=reviewMode();$('#sRv').onchange=e=>{lsSet('planner.reviewMode',e.target.value);toast('Сохранено');};
+  $('#sRv').value=reviewMode();const rvh=()=>$('.r-rvh').classList.toggle('hidden',reviewMode()!=='end');rvh();
+  $('#sRv').onchange=e=>{lsSet('planner.reviewMode',e.target.value);rvh();toast('Сохранено');};
+  $('#sRvH').value=String(reviewHour());$('#sRvH').onchange=e=>{lsSet('planner.reviewHour',e.target.value);toast('Сохранено');};
   $('#sTg').value=tgDefault()?'1':'0';$('#sTg').onchange=e=>{settings.tgDefault=e.target.value==='1';saveSettings();toast('Сохранено');};
   $('#sWeek').onchange=async e=>{settings.weekStart=+e.target.value;await saveSettings();for(const it of items.filter(x=>isQuota(x)&&x.schedule.per==='week'))await saveItem(it);};
   $('#catAdd').onclick=async()=>{const n=await askText('Новая категория','','Например, Дача');if(!n)return;if(cs.includes(n)){toast('Такая категория уже есть');return;}cs.push(n);catTouch(n);await saveSettings();renderSettings();};
