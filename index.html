@@ -179,6 +179,24 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 .wds button.on{background:var(--accent);color:#fff}
 .err{color:var(--danger);font-size:14px;min-height:0;margin:6px 0 0}
 .dupw{color:#b45309;font-size:13px;margin:-4px 2px 6px}
+.it.wrap{flex-wrap:wrap}
+.ckin{flex-basis:100%;padding:0 6px 4px 40px}
+.ckin .pick{min-height:40px;font-size:15px}
+.ckc{color:var(--accent);font-weight:600;font-size:13px;padding:0;min-height:0}
+.ckc.full{color:var(--ok)}
+.r-ck:not(:has(.ckr))>span,.r-ck:has(.ckr) .ck1,.r-ck:not(:has(.ckr)) .ck2{display:none}
+.ck-add b{font-weight:600}
+.ckr{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.ckr .ckb{width:36px;height:40px;display:flex;align-items:center;justify-content:center;flex:none}
+.ckr .ckb i{width:24px;height:24px;border:2px solid #9aa5b3;border-radius:6px}
+.ckr .ckb.on i{background:var(--ok);border-color:var(--ok);box-shadow:inset 0 0 0 3px #fff}
+.ckr .ckt{flex:1;min-width:0;min-height:40px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:#f7f9fb;font-size:15px}
+.ckr .ckx{flex:none}
+.rvs{margin:2px 0 6px;font-size:15px}.rvs .od{color:var(--danger)}
+.rvl{display:flex;justify-content:space-between;gap:10px;padding:6px 2px;border-bottom:1px solid var(--line);font-size:15px}
+.rvl small{color:var(--muted);white-space:nowrap}
+.rvw{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:6px;font-size:15px}
+.rvw small{display:block;color:var(--muted);margin-top:3px}
 .cl{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 4px 4px 12px;display:flex;align-items:center;gap:2px;margin-bottom:6px;min-height:52px}
 .cl span{flex:1;min-width:0;overflow-wrap:anywhere}
 .cl button{width:44px;height:44px;border-radius:10px;color:var(--muted);display:flex;align-items:center;justify-content:center;flex:none}
@@ -199,6 +217,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
   <section id="vSettings" class="hidden"></section>
   <section id="vCal" class="hidden"></section>
   <section id="vDone" class="hidden"><div id="doneList"></div></section>
+  <section id="vReviews" class="hidden"><div id="reviewList"></div></section>
 </main>
 <div id="selBar" class="hidden"><div class="sb1"><b id="selN"></b><button class="lnk" id="selAll">Выбрать все</button><button class="lnk" id="selX">Отмена</button></div>
 <div class="sb2"><button class="btn" data-s="done">Готово</button><button class="btn" data-s="move">Перенести</button><button class="btn" data-s="arc">В архив</button><button class="btn dng" data-s="del">Удалить</button></div></div>
@@ -210,7 +229,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.21',APP_DATE='07.12.2026';
+const APP_VERSION='2.22',APP_DATE='07.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -472,7 +491,7 @@ function askDate(title,min,value){return modal((box,close)=>{
 let tab='today',screen=null,searchQ='',catQ='',showDone=lsGet('planner.showDone')==='1',showDoneAll=false;
 function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
 function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
-const SCREENS={archive:'Архив',settings:'Настройки',cal:'Календарь',done:'Выполненные'};
+const SCREENS={archive:'Архив',settings:'Настройки',cal:'Календарь',done:'Выполненные',reviews:'Итоги недель'};
 function setScreen(){const main=$('#main'),root=!screen;
   $('#vToday').classList.toggle('hidden',!(root&&tab==='today'));$('#vAll').classList.toggle('hidden',!(root&&tab==='all'));
   for(const s of Object.keys(SCREENS))$('#v'+s[0].toUpperCase()+s.slice(1)).classList.toggle('hidden',screen!==s);
@@ -498,7 +517,7 @@ window.addEventListener('popstate',()=>{
 let lastToday=todayStr();
 function render(){lastToday=todayStr();
   if(!screen&&tab==='today')renderToday();else if(!screen&&tab==='all')renderAll();
-  else if(screen==='archive')renderArchive();else if(screen==='settings')renderSettings();else if(screen==='cal')renderCal();else if(screen==='done')renderDone();}
+  else if(screen==='archive')renderArchive();else if(screen==='settings')renderSettings();else if(screen==='cal')renderCal();else if(screen==='done')renderDone();else if(screen==='reviews')renderReviews();}
 const isTask=it=>!it.kind||it.kind==='task';
 const overdueMode=()=>settings.overdueMode||'carry';
 const dm=s=>{const d=parseD(s);return `${d.getDate()}.${pad(d.getMonth()+1)}`;};
@@ -534,11 +553,13 @@ function rowHTML(it,today,ctx){// ctx: day | week | od | plan | done
     if((it.moves|0)>=5)parts.push(`<span class="od" title="Сколько раз переносили">⇥${it.moves}</span>`);}
   if(it.category)parts.push(`<span class="cat">${esc(it.category)}</span>`);
   if(it.note)parts.push('<span>✎</span>');
+  const ck=ckList(it),ckN=ck.filter(x=>x.d).length,ckO=ck.length&&ckOpen.has(it.id);
+  if(ck.length)parts.unshift(`<button class="ckc${ckN===ck.length?' full':''}" aria-label="Чек-лист">☑ ${ckN}/${ck.length} ${ckO?'▴':'▾'}</button>`);
   const star=it.star&&!closed,drag=['day','week','od'].includes(ctx);
   const mv=!(closed&&!isOneOff(it));
-  return `<div class="it${closed?' closed':''}${star?' star':''}${drag?' dr':''}${selMode&&sel.has(it.id)?' sel':''}" data-id="${esc(it.id)}">${drag?`<span class="hdl" aria-label="Перетащить">${ic('grip')}</span>`:''}<button class="chk" aria-label="${closed?'Вернуть в работу':'Готово'}"><i>${closed?ic('check'):''}</i></button>
+  return `<div class="it${ckO?' wrap':''}${closed?' closed':''}${star?' star':''}${drag?' dr':''}${selMode&&sel.has(it.id)?' sel':''}" data-id="${esc(it.id)}">${drag?`<span class="hdl" aria-label="Перетащить">${ic('grip')}</span>`:''}<button class="chk" aria-label="${closed?'Вернуть в работу':'Готово'}"><i>${closed?ic('check'):''}</i></button>
     <div class="body"><div class="tx">${star?'<b class="st">★</b> ':''}${esc(it.text)}</div>${parts.length?`<div class="mt">${parts.join('')}</div>`:''}</div>
-    ${mv?`<button class="mv" aria-label="Перенести">${ic('move')}</button>`:''}</div>`;}
+    ${mv?`<button class="mv" aria-label="Перенести">${ic('move')}</button>`:''}${ckO?`<div class="ckin">${ck.map((x,i)=>`<button class="cki pick${x.d?' on':''}" data-i="${i}"><i></i><span>${esc(x.t)}</span></button>`).join('')}</div>`:''}</div>`;}
 // свой порядок: главная (★) — первой, дальше — как расставлено перетаскиванием
 const ordOf=it=>isNum(it.order)?it.order:(it.created||0);
 const byOrder=(a,b)=>(b.star?1:0)-(a.star?1:0)||ordOf(a)-ordOf(b)||(a.id<b.id?-1:1);
@@ -652,10 +673,69 @@ function takeTime(text){const m=text.match(/(^|\s)(?:в\s+)?([01]?\d|2[0-3]):([0
 // показать строку между шапкой и строкой ввода (с учётом клавиатуры)
 function revealRow(row){const r=row.getBoundingClientRect(),top=$('#tabs').getBoundingClientRect().bottom+4,bot=$('#addBar').getBoundingClientRect().top-4;if(document.documentElement.classList.contains('mlock'))return;
   if(r.top<top)scrollList(r.top-top);else if(r.bottom>bot)scrollList(r.bottom-bot);}
+/* ---------- чек-лист внутри задачи ---------- */
+// it.check = [{t:'текст', d:true|false}]. У повтора отметки пунктов относятся к текущему сроку (it.checkOn):
+// новый срок — пункты снова пустые; «вернуть» отметку задачи — прежние отметки пунктов возвращаются
+const ckOpen=new Set();
+function ckList(it){const l=Array.isArray(it.check)?it.check.filter(x=>x&&typeof x.t==='string'):[];
+  if(isRepeat(it)&&it.checkOn!==term(it))return l.map(x=>({t:x.t,d:false}));return l.map(x=>({t:x.t,d:!!x.d}));}
+async function toggleCk(it,i){const l=ckList(it);if(!l[i])return;l[i].d=!l[i].d;it.check=l;if(isRepeat(it))it.checkOn=term(it);
+  await saveItem(it);render();
+  if(l.every(x=>x.d)&&!isClosed(it))toast('Все пункты отмечены — задачу можно отметить «Готово»');}
+
+/* ---------- итог недели ---------- */
+// запись kind:'review', id review-<понедельник>: выводы недели; есть запись — окно за эту неделю уже показывали.
+// Синхронизируется вместе с делами (тот же index.json)
+const isReview=it=>it.kind==='review';
+const reviewOf=ws=>items.find(it=>isReview(it)&&it.week===ws&&!it.archived)||null;
+function weekStats(ws){const we=addDays(ws,6),today=todayStr(),lim=we<today?we:today,done=[],left=[],reps=[];
+  for(const it of items){if(it.archived||!isTask(it))continue;const sc=it.schedule||{type:'none'};
+    if(isQuota(it)){if(sc.per==='week'){const n=Object.keys(it.done||{}).filter(k=>k>=ws&&k<=we&&it.done[k]==='done').length;if(n||(sc.since||sc.start)<=we)reps.push([it,n,sc.times]);}continue;}
+    if(isRepeat(it)){let n=0,d=0,o=nextOcc(sc,(sc.since||sc.start)>ws?(sc.since||sc.start):ws),g=0;
+      while(o&&o<=lim&&g++<400){n++;if((it.done||{})[o]==='done')d++;o=nextOcc(sc,addDays(o,1));}
+      if(n)reps.push([it,d,n]);
+      if(it.keep){const T=term(it);if(T&&T<=we)left.push(it);}continue;}
+    const cd=closedDay(it);
+    if(isClosed(it)){if(cd&&cd>=ws&&cd<=we)done.push(it);continue;}
+    const T=term(it);if(T&&T<=we&&(it.created||0)<=Date.parse(we+'T23:59:59'))left.push(it);}
+  return {done,left,reps};}
+async function reviewWeek(ws,auto){const today=todayStr(),cur=weekStartOf(today),st=weekStats(ws),rv=reviewOf(ws);
+  const k=await modal((box,close)=>{box.classList.add('edit');
+    const li=(t,x)=>`<div class="rvl"><span>${esc(t)}</span>${x?`<small>${esc(x)}</small>`:''}</div>`;
+    let h=`<h3>Итог недели · ${dm(ws)}–${dm(addDays(ws,6))}</h3><div class="mscroll">
+      <p class="rvs"><b>Сделано: ${st.done.length}</b> · <span class="${st.left.length?'od':''}">Не сделано: ${st.left.length}</span>${st.reps.length?` · Повторы: ${st.reps.reduce((a,r)=>a+r[1],0)} из ${st.reps.reduce((a,r)=>a+r[2],0)}`:''}</p>`;
+    if(st.left.length)h+=`<div class="grp">Не сделано</div>`+st.left.map(it=>li(it.text,[(it.schedule||{}).type==='week'?'на неделю':fmtDay(term(it)||today,today),(it.moves|0)?`переносилось ${it.moves}`:''].filter(Boolean).join(' · '))).join('');
+    if(st.reps.length)h+=`<div class="grp">Повторы</div>`+st.reps.map(([it,d,n])=>li(it.text,`${d} из ${n}`)).join('');
+    if(st.done.length)h+=`<div class="grp">Сделано</div>`+st.done.map(it=>li(it.text,'')).join('');
+    h+=`<label class="fld" style="margin-top:10px"><span>Выводы, что поменять</span><textarea class="f-rv" rows="3" maxlength="5000"></textarea></label></div>
+      <div class="mbar"><button class="btn" data-a="c">${auto?'Позже':'Закрыть'}</button>${ws<cur&&addDays(ws,7)>=cur?'<button class="btn pri" data-a="pl">Спланировать неделю</button>':'<button class="btn pri" data-a="ok">Сохранить</button>'}</div>`;
+    box.innerHTML=h;const ta=box.querySelector('.f-rv');ta.value=rv?rv.text||'':'';
+    const fin=a=>close({a,notes:ta.value.trim()});
+    box.querySelector('[data-a=c]').onclick=()=>fin('c');box.querySelectorAll('[data-a=ok],[data-a=pl]').forEach(b=>b.onclick=()=>fin(b.dataset.a));});
+  if(!k){if(auto)lsSet('planner.reviewLater',ws);return;}
+  if(k.a==='c'&&auto){lsSet('planner.reviewLater',ws);if(!k.notes)return;}
+  // запись — и выводы, и отметка «итог показан» (видна на всех устройствах после синхронизации)
+  const now=Date.now(),r=rv||{id:'review-'+ws,kind:'review',week:ws,text:'',note:'',category:null,schedule:{type:'none'},remindBefore:0,remindTime:null,done:{},archived:false,created:now,telegram:false};
+  if(k.a==='c'&&(rv?rv.text===k.notes:!k.notes)){}else{r.text=k.notes;await saveItem(r);}
+  if(screen==='reviews')renderReviews();
+  if(k.a==='pl')planDay('week');}
+// в начале новой недели — один раз итог прошлой (если приложением пользовались до неё)
+function reviewDue(){const ws=weekStartOf(todayStr()),prev=addDays(ws,-7);
+  if(reviewOf(prev)||lsGet('planner.reviewLater')===prev||lsGet('planner.reviewOff')==='1')return null;
+  return items.some(it=>isTask(it)&&(it.created||0)<Date.parse(ws+'T00:00:00'))?prev:null;}
+function maybeReview(){if(modalClose||screen)return;const w=reviewDue();if(w)reviewWeek(w,true);}
+function renderReviews(){const today=todayStr(),cur=weekStartOf(today);
+  const first=items.filter(isTask).reduce((m,it)=>Math.min(m,it.created||Date.now()),Date.now()),w0=weekStartOf(ymd(new Date(first)));
+  const weeks=new Set(items.filter(it=>isReview(it)&&!it.archived).map(it=>it.week));for(let w=cur,g=0;w>=w0&&g<12;w=addDays(w,-7),g++)weeks.add(w);
+  const l=[...weeks].sort().reverse();
+  $('#reviewList').innerHTML='<p class="note">Итог прошлой недели показывается сам в начале новой недели. Здесь — любая неделя и ваши выводы.</p>'+l.map(w=>{const r=reviewOf(w),st=weekStats(w);
+    return `<button class="rvw" data-w="${w}"><span><b>${w===cur?'Эта неделя':dm(w)+'–'+dm(addDays(w,6))}</b> · сделано ${st.done.length}${st.left.length?`, не сделано ${st.left.length}`:''}</span>${r&&r.text?`<small>${esc(r.text.length>90?r.text.slice(0,90)+'…':r.text)}</small>`:''}</button>`;}).join('');
+  $('#reviewList').querySelectorAll('.rvw').forEach(b=>b.onclick=()=>reviewWeek(b.dataset.w,false));}
+
 /* ---------- одинаковые дела: предупредить перед добавлением ---------- */
 const normText=t=>String(t||'').toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim();
 function dupOf(text,exceptId){const n=normText(text);if(!n)return null;
-  return items.find(it=>it.id!==exceptId&&!it.archived&&!isClosed(it)&&normText(it.text)===n)||null;}
+  return items.find(it=>it.id!==exceptId&&isTask(it)&&!it.archived&&!isClosed(it)&&normText(it.text)===n)||null;}
 function dupWhere(it){const today=todayStr(),sc=it.schedule||{type:'none'};if(sc.type==='none')return 'без даты';
   if(sc.type==='week')return weekLabel(sc.week,today);if(sc.type==='range')return `${dm(sc.start)}–${dm(sc.end)}`;
   const c=calc(it,today),r=isRepeat(it)?`повтор: ${repeatText(sc)}`:'';
@@ -816,6 +896,8 @@ document.addEventListener('pointermove',e=>{if(lpT&&Math.hypot(e.clientX-lpX,e.c
 document.addEventListener('contextmenu',e=>{const row=listEl(e);if(!row)return;e.preventDefault();clearTimeout(lpT);lpFired=true;openMenuOnce(row.dataset.id);});
 document.addEventListener('click',e=>{const row=listEl(e);if(!row||e.target.closest('.hdl'))return;const it=byId(row.dataset.id);if(!it)return;
   if(lpFired){lpFired=false;return;}
+  if(!selMode&&e.target.closest('.ckc')){ckOpen.has(it.id)?ckOpen.delete(it.id):ckOpen.add(it.id);render();return;}
+  if(!selMode&&e.target.closest('.cki')){toggleCk(it,+e.target.closest('.cki').dataset.i);return;}
   if(selMode){toggleSel(it.id);return;}
   if(e.target.closest('.chk')){if(row.classList.contains('closed')&&!isClosed(it))undoRepeatDone(it);else doDone(it);}
   else if(e.target.closest('.mv'))doMove(it);else editItem(it);});
@@ -888,6 +970,7 @@ function editItem(it,preset){const isNew=!it;const today=todayStr();
       <input type="time" class="f-rt" style="margin-top:6px"></div>
       <p class="note n-rt"></p>
       <label class="tgl"><input type="checkbox" class="f-tg"><span>Напоминать в Telegram</span></label></details>
+    <div class="fld r-ck"><span>Чек-лист</span><div class="ckl"></div><button type="button" class="lnk sm ck-add"><b class="ck1">+ Чек-лист</b><b class="ck2">+ пункт</b></button></div>
     <label class="fld"><span>Примечание</span><textarea class="f-note" rows="1" maxlength="5000"></textarea></label>
     <p class="err"></p></div>
     <div class="mbar">${isNew?'':`<button class="btn arcb" data-a="arc" aria-label="В архив" title="В архив">${ic('arch')}</button>`}<button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok">Сохранить</button></div>`;
@@ -923,6 +1006,14 @@ function editItem(it,preset){const isNew=!it;const today=todayStr();
     qa('.s-rt button').forEach(b=>b.onclick=()=>{rt=b.dataset.v;upd();});
     const dupw=()=>{const d=dupOf(q('.f-text').value,it?it.id:null),w=q('.dupw');w.classList.toggle('hidden',!d);if(d)w.textContent=`Такое дело уже есть: ${dupWhere(d)}`;};
     q('.f-text').addEventListener('input',dupw);dupw();
+    // чек-лист: пункты с галочкой; Enter — новый пункт ниже; пустые пункты при сохранении отбрасываются
+    const ckl=q('.ckl'),ckRow=(x,after)=>{const r=document.createElement('div');r.className='ckr';
+      r.innerHTML=`<button type="button" class="ckb${x.d?' on':''}" aria-label="Отметить"><i></i></button><input class="ckt" maxlength="200" placeholder="Пункт"><button type="button" class="clr ckx" aria-label="Удалить пункт">${ic('x')}</button>`;
+      r.querySelector('.ckt').value=x.t;r.querySelector('.ckb').onclick=()=>r.querySelector('.ckb').classList.toggle('on');r.querySelector('.ckx').onclick=()=>r.remove();
+      r.querySelector('.ckt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();ckRow({t:'',d:false},r).querySelector('.ckt').focus();}});
+      if(after)after.after(r);else ckl.appendChild(r);return r;};
+    for(const x of (it?ckList(it):[]))ckRow(x);
+    q('.ck-add').onclick=()=>ckRow({t:'',d:false}).querySelector('.ckt').focus();
     upd();if(isNew)setTimeout(()=>{const e=q('.f-text');if(e)e.focus();},50);
     q('[data-a=c]').onclick=()=>close(null);
     if(q('[data-a=arc]'))q('[data-a=arc]').onclick=()=>{close(null);doArchive(it);};
@@ -948,12 +1039,15 @@ function editItem(it,preset){const isNew=!it;const today=todayStr();
       if(REPEAT.includes(t)){// с какого дня считать сроки: при новом расписании — не раньше сегодняшнего дня
         const same=old&&old.schedule&&old.schedule.type===t&&JSON.stringify({...old.schedule,since:undefined})===JSON.stringify({...ns,since:undefined});
         ns.since=same&&old.schedule.since?old.schedule.since:today;}
+      {const l=[...q('.ckl').querySelectorAll('.ckr')].map(r=>({t:r.querySelector('.ckt').value.trim(),d:r.querySelector('.ckb').classList.contains('on')})).filter(x=>x.t);
+        if(l.length)rec.check=l;else{delete rec.check;delete rec.checkOn;}}
       rec.text=text;rec.note=q('.f-note').value.trim();rec.category=q('.f-cat').value||null;rec.schedule=ns;
       rec.remindBefore=t==='none'?0:rb;rec.remindTime=remindTime;
       if(REPEAT.includes(t)&&t!=='times'&&q('.f-keep').checked)rec.keep=true;else delete rec.keep;
       // telegram: true — лаунчер передаёт напоминание боту; снятая галочка — false (у дела без даты галочка скрыта, значение сохраняется)
       rec.telegram=t!=='none'?q('.f-tg').checked:(isNew?tgDefault():src.telegram===true);
       if(JSON.stringify(ns)!==oldSc)delete rec.snoozedUntil;
+      if(rec.check&&REPEAT.includes(t))rec.checkOn=rec.check.some(x=>x.d)?term(rec):null;
       close(true);await saveItem(rec);render();
       if(!old&&!document.querySelector(`.it[data-id="${rec.id}"]`))toast('Добавлено');};
   });}
@@ -981,6 +1075,7 @@ function renderSettings(){const v=$('#vSettings'),cs=settings.categories;
     <div class="sect"><label class="fld"><span>Начало недели</span><select id="sWeek"><option value="1">Понедельник</option><option value="7">Воскресенье</option></select></label>
     <label class="fld"><span>Не сделанное в прошлые дни</span><select id="sOver"><option value="carry">Переносится на сегодня без пометки</option><option value="mark">Переносится с пометкой «со вчера»</option><option value="red">Показывается красным в «Просрочено»</option></select></label></div>
     <div class="grp">Напоминания</div>
+    <div class="sect"><label class="fld"><span>Итог недели в начале новой недели</span><select id="sRv"><option value="1">Показывать</option><option value="0">Не показывать (есть в меню)</option></select></label></div>
     <div class="sect"><label class="fld"><span>Новые задачи: напоминать в Telegram</span><select id="sTg"><option value="1">Да</option><option value="0">Нет</option></select></label>
     <p class="note">Задаёт галочку «Напоминать в Telegram» у новой задачи. У существующих задач галочка не меняется.</p></div>
     <div class="grp" id="syncSect">Синхронизация через GitHub</div>
@@ -992,6 +1087,7 @@ function renderSettings(){const v=$('#vSettings'),cs=settings.categories;
   syncSettingsUI();
   $('#sWeek').value=String(settings.weekStart);$('#sOver').value=overdueMode();
   $('#sOver').onchange=e=>{settings.overdueMode=e.target.value;saveSettings();toast('Сохранено');};
+  $('#sRv').value=lsGet('planner.reviewOff')==='1'?'0':'1';$('#sRv').onchange=e=>{lsSet('planner.reviewOff',e.target.value==='1'?'0':'1');toast('Сохранено');};
   $('#sTg').value=tgDefault()?'1':'0';$('#sTg').onchange=e=>{settings.tgDefault=e.target.value==='1';saveSettings();toast('Сохранено');};
   $('#sWeek').onchange=async e=>{settings.weekStart=+e.target.value;await saveSettings();for(const it of items.filter(x=>isQuota(x)&&x.schedule.per==='week'))await saveItem(it);};
   $('#catAdd').onclick=async()=>{const n=await askText('Новая категория','','Например, Дача');if(!n)return;if(cs.includes(n)){toast('Такая категория уже есть');return;}cs.push(n);catTouch(n);await saveSettings();renderSettings();};
@@ -1258,19 +1354,19 @@ window.addEventListener('online',()=>{if(lsGet('planner.tgPending')==='1')tgSoon
 
 /* ---------- меню ---------- */
 $('#menuBtn').onclick=async()=>{const na=items.filter(it=>it.archived).length;
-  const k=await choose('Меню','',[{k:'sy',l:'Синхронизировать'},{k:'bk',l:'Создать резервную копию'},{k:'rs',l:'Восстановить из копии'},{k:'dn',l:'Выполненные'},{k:'ar',l:na?`Архив (${na})`:'Архив'},{k:'st',l:'Настройки'},{k:'up',l:'Проверить обновления'}],
+  const k=await choose('Меню','',[{k:'sy',l:'Синхронизировать'},{k:'bk',l:'Создать резервную копию'},{k:'rs',l:'Восстановить из копии'},{k:'dn',l:'Выполненные'},{k:'rv',l:'Итоги недель'},{k:'ar',l:na?`Архив (${na})`:'Архив'},{k:'st',l:'Настройки'},{k:'up',l:'Проверить обновления'}],
     `Версия ${APP_VERSION} от ${APP_DATE}<br>Последняя копия: ${bkInfo.lastExport?fmtDate(bkInfo.lastExport):'—'}<br>Последнее восстановление: ${bkInfo.lastImport?fmtDate(bkInfo.lastImport):'—'}<br>Синхронизация: ${syncCfg()?(syncState.lastSync?fmtDate(syncState.lastSync):'ещё не было'):'не настроена'}`);
-  if(k==='sy')syncNow();else if(k==='bk')exportBackup();else if(k==='rs')$('#fBackup').click();else if(k==='dn')openScreen('done');else if(k==='ar')openScreen('archive');else if(k==='st')openScreen('settings');else if(k==='up')checkUpdate();};
+  if(k==='sy')syncNow();else if(k==='bk')exportBackup();else if(k==='rs')$('#fBackup').click();else if(k==='dn')openScreen('done');else if(k==='rv')openScreen('reviews');else if(k==='ar')openScreen('archive');else if(k==='st')openScreen('settings');else if(k==='up')checkUpdate();};
 
 /* ---------- смена дня ---------- */
-setInterval(()=>{if(todayStr()!==lastToday)render();},30000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&todayStr()!==lastToday)render();});
+setInterval(()=>{if(todayStr()!==lastToday){render();maybeReview();}},30000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&todayStr()!==lastToday){render();maybeReview();}});
 
 /* ---------- запуск ---------- */
 window.PL={nextOcc,term,calc,closeTerm,isClosed,addDays};// для автотестов
 (async()=>{
   try{db=await openDB();await loadAll();}catch(e){alertBox('Хранилище недоступно','Браузер не дал доступ к IndexedDB. Дела не смогут сохраняться.');return;}
-  renderAddWhen();render();document.body.dataset.ready='1';tgSoon();
+  renderAddWhen();render();document.body.dataset.ready='1';tgSoon();setTimeout(maybeReview,600);
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
 })();
 /* ---------- обновление приложения ---------- */
