@@ -210,7 +210,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.20',APP_DATE='07.12.2026';
+const APP_VERSION='2.21',APP_DATE='07.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1222,7 +1222,10 @@ function tgItems(){const today=todayStr(),out=[];
     const due=c.E,from=c.A&&c.A<due?c.A:due,key=due;
     const x={id:`planner:${it.id}:${key}`,source:'planner',title:'Задачи',text:it.text,due,remindFrom:from};
     // время напоминания: своё время, иначе время дела; нет ни того, ни другого — поля time нет (утренняя сводка)
-    const sc=it.schedule||{},t=isTime(it.remindTime)?it.remindTime:isTime(sc.time)?sc.time:null;if(t)x.time=t;x.open=TG_OPEN;out.push(x);}
+    const sc=it.schedule||{},t=isTime(it.remindTime)?it.remindTime:isTime(sc.time)?sc.time:null;if(t)x.time=t;
+    // повтор без «Переносить, пока не отмечу» — срок сгорает: после due бот его не присылает и «просрочено» не пишет (FORMAT.md, expires)
+    if(isRepeat(it)&&!isQuota(it)&&!it.keep)x.expires=true;
+    x.open=TG_OPEN;out.push(x);}
   return out.sort((a,b)=>a.due<b.due?-1:a.due>b.due?1:a.id<b.id?-1:1);}
 // Запись сразу после изменения (через 1 с — серия правок даёт одну запись). Один запрос PUT с sha файла
 // (GitHub не даст затереть чужую запись); при уходе из приложения — тот же запрос с keepalive, он
