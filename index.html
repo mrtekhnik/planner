@@ -210,7 +210,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.18',APP_DATE='07.12.2026';
+const APP_VERSION='2.19',APP_DATE='07.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -556,12 +556,12 @@ function renderToday(){const today=todayStr(),ws=weekStartOf(today),g={od:[],day
   if(g.od.length)h+=secHTML('od','Просрочено',g.od,today,'od');
   h+=secHTML('day',`Сегодня · ${WD[wdOf(today)]}, ${d.getDate()} ${MON[d.getMonth()]}`,g.day,today,'day',
     `<span class="n">${dToday}/${dToday+g.day.length}</span><button class="lnk sm" id="planDay">Спланировать</button>`,'На сегодня дел нет');
-  h+=secHTML('week',`Неделя · ${dm(ws)}–${dm(addDays(ws,6))}`,g.week,today,'week',`<span class="n">${dWeek}/${dWeek+g.week.length}</span><button class="lnk sm" id="planWeek">Спланировать</button>`,'Задач на неделю нет — при добавлении выберите «Неделя»');
+  h+=secHTML('week',`Неделя · ${dm(ws)}–${dm(addDays(ws,6))}`,g.week,today,'week',`<span class="n">${dWeek}/${dWeek+g.week.length}</span>`,'Задач на неделю нет — при добавлении выберите «Неделя»');
   h+=`<div class="grp tg" id="doneTg">${showDone?'▾':'▸'} Выполнено на этой неделе<span class="n">${done.length}</span></div>`;
   if(showDone)h+=done.map(it=>rowHTML(it,today,'done')).join('');
   $('#todayList').innerHTML=h;renderBkLine();
   $('#doneTg').onclick=()=>{showDone=!showDone;lsSet('planner.showDone',showDone?'1':'0');renderToday();};
-  $('#planDay').onclick=()=>planDay('today');$('#planWeek').onclick=()=>planDay('week');}
+  $('#planDay').onclick=()=>planDay('today');}
 // «План»: всё по датам; прошедшее и сегодняшнее — в «Сегодня»
 function planKey(it,today){const sc=it.schedule||{type:'none'};
   if(sc.type==='none'&&!it.snoozedUntil)return 'z';
