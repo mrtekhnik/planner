@@ -229,7 +229,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.22',APP_DATE='07.12.2026';
+const APP_VERSION='2.23',APP_DATE='07.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -708,7 +708,7 @@ async function reviewWeek(ws,auto){const today=todayStr(),cur=weekStartOf(today)
     if(st.reps.length)h+=`<div class="grp">Повторы</div>`+st.reps.map(([it,d,n])=>li(it.text,`${d} из ${n}`)).join('');
     if(st.done.length)h+=`<div class="grp">Сделано</div>`+st.done.map(it=>li(it.text,'')).join('');
     h+=`<label class="fld" style="margin-top:10px"><span>Выводы, что поменять</span><textarea class="f-rv" rows="3" maxlength="5000"></textarea></label></div>
-      <div class="mbar"><button class="btn" data-a="c">${auto?'Позже':'Закрыть'}</button>${ws<cur&&addDays(ws,7)>=cur?'<button class="btn pri" data-a="pl">Спланировать неделю</button>':'<button class="btn pri" data-a="ok">Сохранить</button>'}</div>`;
+      <div class="mbar"><button class="btn" data-a="c">${auto?'Позже':'Закрыть'}</button>${ws===cur||addDays(ws,7)===cur?`<button class="btn pri" data-a="pl">${ws===cur?'Спланировать след. неделю':'Спланировать неделю'}</button>`:'<button class="btn pri" data-a="ok">Сохранить</button>'}</div>`;
     box.innerHTML=h;const ta=box.querySelector('.f-rv');ta.value=rv?rv.text||'':'';
     const fin=a=>close({a,notes:ta.value.trim()});
     box.querySelector('[data-a=c]').onclick=()=>fin('c');box.querySelectorAll('[data-a=ok],[data-a=pl]').forEach(b=>b.onclick=()=>fin(b.dataset.a));});
@@ -718,17 +718,22 @@ async function reviewWeek(ws,auto){const today=todayStr(),cur=weekStartOf(today)
   const now=Date.now(),r=rv||{id:'review-'+ws,kind:'review',week:ws,text:'',note:'',category:null,schedule:{type:'none'},remindBefore:0,remindTime:null,done:{},archived:false,created:now,telegram:false};
   if(k.a==='c'&&(rv?rv.text===k.notes:!k.notes)){}else{r.text=k.notes;await saveItem(r);}
   if(screen==='reviews')renderReviews();
-  if(k.a==='pl')planDay('week');}
-// в начале новой недели — один раз итог прошлой (если приложением пользовались до неё)
-function reviewDue(){const ws=weekStartOf(todayStr()),prev=addDays(ws,-7);
-  if(reviewOf(prev)||lsGet('planner.reviewLater')===prev||lsGet('planner.reviewOff')==='1')return null;
+  if(k.a==='pl')planDay(ws===cur?'nextweek':'week');}
+// когда показывать итог сам: end — в последний день недели с 18:00 (за эту неделю); start — в начале новой (за прошлую); off — только из меню.
+// Пропустили вечер последнего дня — итог прошлой недели всплывёт в начале новой
+const REVIEW_HOUR=18;
+const reviewMode=()=>{const m=lsGet('planner.reviewMode');if(m==='end'||m==='start'||m==='off')return m;return lsGet('planner.reviewOff')==='1'?'off':'end';};
+function reviewDue(){const mode=reviewMode();if(mode==='off')return null;const today=todayStr(),ws=weekStartOf(today),prev=addDays(ws,-7);
+  const used=()=>items.some(it=>isTask(it)&&(it.created||0)<Date.parse(today+'T00:00:00'));// неделей пользовались, а не только что поставили
+  if(mode==='end'&&today===addDays(ws,6)&&new Date().getHours()>=REVIEW_HOUR&&!reviewOf(ws)&&lsGet('planner.reviewLater')!==ws&&used())return ws;
+  if(reviewOf(prev)||lsGet('planner.reviewLater')===prev)return null;
   return items.some(it=>isTask(it)&&(it.created||0)<Date.parse(ws+'T00:00:00'))?prev:null;}
 function maybeReview(){if(modalClose||screen)return;const w=reviewDue();if(w)reviewWeek(w,true);}
 function renderReviews(){const today=todayStr(),cur=weekStartOf(today);
   const first=items.filter(isTask).reduce((m,it)=>Math.min(m,it.created||Date.now()),Date.now()),w0=weekStartOf(ymd(new Date(first)));
   const weeks=new Set(items.filter(it=>isReview(it)&&!it.archived).map(it=>it.week));for(let w=cur,g=0;w>=w0&&g<12;w=addDays(w,-7),g++)weeks.add(w);
   const l=[...weeks].sort().reverse();
-  $('#reviewList').innerHTML='<p class="note">Итог прошлой недели показывается сам в начале новой недели. Здесь — любая неделя и ваши выводы.</p>'+l.map(w=>{const r=reviewOf(w),st=weekStats(w);
+  $('#reviewList').innerHTML='<p class="note">Итог показывается сам — когда, выбирается в настройках. Здесь — любая неделя и ваши выводы.</p>'+l.map(w=>{const r=reviewOf(w),st=weekStats(w);
     return `<button class="rvw" data-w="${w}"><span><b>${w===cur?'Эта неделя':dm(w)+'–'+dm(addDays(w,6))}</b> · сделано ${st.done.length}${st.left.length?`, не сделано ${st.left.length}`:''}</span>${r&&r.text?`<small>${esc(r.text.length>90?r.text.slice(0,90)+'…':r.text)}</small>`:''}</button>`;}).join('');
   $('#reviewList').querySelectorAll('.rvw').forEach(b=>b.onclick=()=>reviewWeek(b.dataset.w,false));}
 
@@ -1075,7 +1080,7 @@ function renderSettings(){const v=$('#vSettings'),cs=settings.categories;
     <div class="sect"><label class="fld"><span>Начало недели</span><select id="sWeek"><option value="1">Понедельник</option><option value="7">Воскресенье</option></select></label>
     <label class="fld"><span>Не сделанное в прошлые дни</span><select id="sOver"><option value="carry">Переносится на сегодня без пометки</option><option value="mark">Переносится с пометкой «со вчера»</option><option value="red">Показывается красным в «Просрочено»</option></select></label></div>
     <div class="grp">Напоминания</div>
-    <div class="sect"><label class="fld"><span>Итог недели в начале новой недели</span><select id="sRv"><option value="1">Показывать</option><option value="0">Не показывать (есть в меню)</option></select></label></div>
+    <div class="sect"><label class="fld"><span>Итог недели — показывать сам</span><select id="sRv"><option value="end">В последний день недели вечером (с 18:00)</option><option value="start">В начале новой недели</option><option value="off">Не показывать (есть в меню)</option></select></label></div>
     <div class="sect"><label class="fld"><span>Новые задачи: напоминать в Telegram</span><select id="sTg"><option value="1">Да</option><option value="0">Нет</option></select></label>
     <p class="note">Задаёт галочку «Напоминать в Telegram» у новой задачи. У существующих задач галочка не меняется.</p></div>
     <div class="grp" id="syncSect">Синхронизация через GitHub</div>
@@ -1087,7 +1092,7 @@ function renderSettings(){const v=$('#vSettings'),cs=settings.categories;
   syncSettingsUI();
   $('#sWeek').value=String(settings.weekStart);$('#sOver').value=overdueMode();
   $('#sOver').onchange=e=>{settings.overdueMode=e.target.value;saveSettings();toast('Сохранено');};
-  $('#sRv').value=lsGet('planner.reviewOff')==='1'?'0':'1';$('#sRv').onchange=e=>{lsSet('planner.reviewOff',e.target.value==='1'?'0':'1');toast('Сохранено');};
+  $('#sRv').value=reviewMode();$('#sRv').onchange=e=>{lsSet('planner.reviewMode',e.target.value);toast('Сохранено');};
   $('#sTg').value=tgDefault()?'1':'0';$('#sTg').onchange=e=>{settings.tgDefault=e.target.value==='1';saveSettings();toast('Сохранено');};
   $('#sWeek').onchange=async e=>{settings.weekStart=+e.target.value;await saveSettings();for(const it of items.filter(x=>isQuota(x)&&x.schedule.per==='week'))await saveItem(it);};
   $('#catAdd').onclick=async()=>{const n=await askText('Новая категория','','Например, Дача');if(!n)return;if(cs.includes(n)){toast('Такая категория уже есть');return;}cs.push(n);catTouch(n);await saveSettings();renderSettings();};
@@ -1359,8 +1364,8 @@ $('#menuBtn').onclick=async()=>{const na=items.filter(it=>it.archived).length;
   if(k==='sy')syncNow();else if(k==='bk')exportBackup();else if(k==='rs')$('#fBackup').click();else if(k==='dn')openScreen('done');else if(k==='rv')openScreen('reviews');else if(k==='ar')openScreen('archive');else if(k==='st')openScreen('settings');else if(k==='up')checkUpdate();};
 
 /* ---------- смена дня ---------- */
-setInterval(()=>{if(todayStr()!==lastToday){render();maybeReview();}},30000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&todayStr()!==lastToday){render();maybeReview();}});
+setInterval(()=>{if(todayStr()!==lastToday)render();if(!document.hidden&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)))maybeReview();},30000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(todayStr()!==lastToday)render();setTimeout(maybeReview,400);}});
 
 /* ---------- запуск ---------- */
 window.PL={nextOcc,term,calc,closeTerm,isClosed,addDays};// для автотестов
