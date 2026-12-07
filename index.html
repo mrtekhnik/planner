@@ -242,7 +242,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.30',APP_DATE='07.12.2026';
+const APP_VERSION='2.31',APP_DATE='07.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -706,7 +706,7 @@ function renderBkLine(){const el=$('#bkLine'),t=bkInfo.lastExport;
   const show=items.length>0&&Date.now()>later&&(!t||(changed>0&&Date.now()-t>7*864e5));
   el.classList.toggle('hidden',!show);if(!show)return;
   el.querySelector('span').textContent=t?`Копия была ${daysAgo(t)}, с тех пор изменено дел: ${changed}`:'Резервная копия ещё не создавалась';}
-$('#bkNow').onclick=()=>exportBackup();
+$('#bkNow').onclick=()=>exportFile();
 $('#bkLater').onclick=async()=>{const k=await choose('Напомнить о копии','',[{k:1,l:'Завтра'},{k:3,l:'Через 3 дня'},{k:7,l:'Через неделю'}]);
   if(!k)return;lsSet('planner.bkLater',String(Date.now()+k*864e5));renderBkLine();toast('Хорошо, напомню позже');};
 
@@ -1218,19 +1218,29 @@ function shareableBackup(blob,name){if(!navigator.share||!navigator.canShare)ret
   const tries=[new File([blob],name,{type:'application/json'}),new File([blob],name.replace(/\.json$/,'.txt'),{type:'text/plain'})];
   for(const f of tries){try{if(navigator.canShare({files:[f]}))return f;}catch(e){}}return null;}
 function markExport(){bkInfo.lastExport=Date.now();saveBk();render();}
-async function exportBackup(){
-  const data={app:APP_ID,version:FORMAT,exported:Date.now(),appVersion:APP_VERSION,settings,items:await dbAll('items')};
-  const d=new Date(),name=`planner_backup_${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.json`;
-  const blob=new Blob([JSON.stringify(data)],{type:'application/json'}),sf=shareableBackup(blob,name);
-  return modal((box,close)=>{
-    box.innerHTML=`<h3>Копия готова</h3><p class="txt">Дел в копии: ${data.items.length}\nРазмер: ${Math.max(1,Math.round(blob.size/1024))} КБ</p>
-    <p class="note">Храните копию не только в телефоне: отправьте её в Google Диск, Telegram или на компьютер.</p>
-    ${sf?'<button class="btn pri block sh">Поделиться…</button>':''}<button class="btn ${sf?'':'pri '}block sv">Сохранить в Загрузки</button><button class="btn block ghost cl0">Закрыть</button>`;
-    const q=s=>box.querySelector(s);
-    if(q('.sh'))q('.sh').onclick=async()=>{try{await navigator.share({files:[sf],title:'Резервная копия «Задачи»'});markExport();toast('Копия отправлена');}
-      catch(e){if(e.name!=='AbortError')toast('Не удалось поделиться — сохраните файл');}};
-    q('.sv').onclick=()=>{download(blob,name);markExport();toast('Копия сохранена в Загрузки');};
-    q('.cl0').onclick=()=>close(null);});}
+// Резервная копия — одна кнопка, способ записи выбирается по возможностям браузера, а не по устройству:
+// 1) «Сохранить как…» (showSaveFilePicker) — выбор папки или Диска и имени; окно открывается первым, пока действует касание;
+// 2) иначе системное «Поделиться» с файлом; 3) иначе обычное скачивание в «Загрузки»
+async function backupData(){return {app:APP_ID,version:FORMAT,exported:Date.now(),appVersion:APP_VERSION,settings,items:await dbAll('items')};}
+function backupName(){const d=new Date();return `planner_backup_${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}.json`;}
+const backupBlob=data=>new Blob([JSON.stringify(data)],{type:'application/json'});
+function saveDownload(blob,name,msg){download(blob,name);markExport();toast(msg||'Копия сохранена в Загрузки');}
+async function exportFile(){const name=backupName();
+  if(typeof window.showSaveFilePicker==='function'){let h;
+    try{h=await window.showSaveFilePicker({suggestedName:name,types:[{description:'Резервная копия «Задачи»',accept:{'application/json':['.json']}}]});}
+    catch(e){if(e&&e.name==='AbortError')return;   // закрыли окно — молча, дату копии не меняем
+      saveDownload(backupBlob(await backupData()),name,'«Сохранить как…» недоступно — копия сохранена в Загрузки');return;}
+    const blob=backupBlob(await backupData());
+    try{const w=await h.createWritable();await w.write(blob);await w.close();markExport();toast('Копия сохранена');}
+    catch(e){const k=await choose('Не удалось записать копию',`${(e&&(e.message||e.name))||'Ошибка записи'}\nВыбранное место недоступно для записи. Можно сохранить копию в Загрузки.`,[{k:'dl',l:'Скачать в Загрузки',cls:'pri'}]);
+      if(k==='dl')saveDownload(blob,name);}
+    return;}
+  const blob=backupBlob(await backupData()),f=shareableBackup(blob,name);
+  if(f){try{await navigator.share({files:[f],title:'Резервная копия «Задачи»'});markExport();toast('Копия отправлена — проверьте, что файл дошёл');}
+    catch(e){if(e&&e.name==='AbortError')return;saveDownload(blob,name,'Не удалось поделиться — копия сохранена в Загрузки');}
+    return;}
+  saveDownload(blob,name);}
+const exportBackup=exportFile;   // старое имя — для совместимости
 const isNum=v=>typeof v==='number'&&Number.isFinite(v);
 function validSched(s){if(!s||typeof s!=='object')return false;const t=s.type;
   if(t==='none')return true;if(s.time!=null&&!isTime(s.time))return false;
@@ -1478,7 +1488,7 @@ window.addEventListener('online',()=>{if(lsGet('planner.tgPending')==='1')tgSoon
 $('#menuBtn').onclick=async()=>{const na=items.filter(it=>it.archived).length;
   const k=await choose('Меню','',[{k:'sy',l:'Синхронизировать'},{k:'bk',l:'Создать резервную копию'},{k:'rs',l:'Восстановить из копии'},{k:'dn',l:'Выполненные'},{k:'rv',l:'Итоги недель'},{k:'ar',l:na?`Архив (${na})`:'Архив'},{k:'st',l:'Настройки'},{k:'up',l:'Проверить обновления'}],
     `Версия ${APP_VERSION} от ${APP_DATE}<br>Последняя копия: ${bkInfo.lastExport?fmtDate(bkInfo.lastExport):'—'}<br>Последнее восстановление: ${bkInfo.lastImport?fmtDate(bkInfo.lastImport):'—'}<br>Синхронизация: ${syncCfg()?(syncState.lastSync?fmtDate(syncState.lastSync):'ещё не было'):'не настроена'}`);
-  if(k==='sy')syncNow();else if(k==='bk')exportBackup();else if(k==='rs')$('#fBackup').click();else if(k==='dn')openScreen('done');else if(k==='rv')openScreen('reviews');else if(k==='ar')openScreen('archive');else if(k==='st')openScreen('settings');else if(k==='up')checkUpdate();};
+  if(k==='sy')syncNow();else if(k==='bk')exportFile();else if(k==='rs')$('#fBackup').click();else if(k==='dn')openScreen('done');else if(k==='rv')openScreen('reviews');else if(k==='ar')openScreen('archive');else if(k==='st')openScreen('settings');else if(k==='up')checkUpdate();};
 
 /* ---------- смена дня ---------- */
 setInterval(()=>{if(todayStr()!==lastToday){render();remSweep();}if(!document.hidden&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)))maybeReview();},30000);
