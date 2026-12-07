@@ -180,6 +180,9 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 .err{color:var(--danger);font-size:14px;min-height:0;margin:6px 0 0}
 .dupw{color:#b45309;font-size:13px;margin:-4px 2px 6px}
 #remAdd{margin:4px 0 6px}
+.row2.wrapw{flex-wrap:wrap}.row2.wrapw>.fld:first-child{flex-basis:100%}
+.u-add{display:block;margin:4px 0 0 auto;white-space:nowrap;font-size:14px;text-align:right}
+#ov:has(#mbox.edit){align-items:flex-start}
 .rs b{margin-right:6px}.rs.past:not(.on) span{color:var(--muted)}
 .rr{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:6px;font-size:16px}
 .rr small{display:block;color:var(--muted);margin-top:3px;font-size:13px}
@@ -238,7 +241,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.28',APP_DATE='07.12.2026';
+const APP_VERSION='2.29',APP_DATE='07.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -673,18 +676,18 @@ function renderRem(){const today=todayStr(),act=items.filter(it=>!it.archived&&i
   slots.sort((a,b)=>(a[1].t||'00:00')<(b[1].t||'00:00')?-1:(a[1].t||'')>(b[1].t||'')?1:0);
   const dueToday=dr.filter(it=>{const s=sectionOf(it,today);return s==='day'||s==='od';});
   const nowT=`${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`;
-  let h='<button class="btn block" id="remAdd">+ Напоминание</button>';
+  let h='<button class="btn pri block" id="remAdd">+ Напоминание</button>';
   {const d=new Date(today+'T12:00:00');h+=`<div class="grp big"><span>Сегодня · ${WD[wdOf(today)]}, ${d.getDate()} ${MON[d.getMonth()]}</span></div>`;}
   if(!slots.length&&!dueToday.length)h+='<p class="note">На сегодня напоминаний нет.</p>';
   h+=slots.map(([it,sl])=>`<button class="pick rs${sl.done?' on':''}${!sl.done&&sl.t&&sl.t<nowT?' past':''}" data-id="${esc(it.id)}" data-k="${esc(sl.key)}"><i></i><span><b>${sl.t||'за день'}</b> ${esc(it.text)}</span></button>`).join('');
   if(dueToday.length)h+=`<div class="sec" data-sec="remd">${dueToday.map(it=>rowHTML(it,today,'plan')).join('')}</div>`;
   h+=`<div class="grp">По времени <span class="n">${tr.length}</span></div>`;
   h+=tr.length?tr.map(it=>`<button class="rr" data-id="${esc(it.id)}"><span>${esc(it.text)}</span><small>${esc(remWhen(it))}${(()=>{const n=remNext(it,today);return n&&n!==today?` · ближайшее ${esc(fmtDay(n,today))}`:'';})()}${it.telegram===true?'':' · без Telegram'}</small></button>`).join('')
-    :'<p class="note">Например: капли в 08:00, 14:00 и 20:00 каждый день по 16.12. Пропущенное время сгорает.</p>';
+    :'<p class="note">Одно или несколько времён в день. Пропущенное время сгорает.</p>';
   h+=`<div class="grp">До срока <span class="n">${dr.length}</span></div>`;
   const drOpen=dr.filter(it=>!isClosed(it)).sort((a,b)=>(calc(a,today).E||'9')<(calc(b,today).E||'9')?-1:1);
   h+=drOpen.length?`<div class="sec" data-sec="plan">${drOpen.map(it=>rowHTML(it,today,'plan')).join('')}</div>`
-    :'<p class="note">Например: подписка каждый месяц 15-го, напомнить за 2 дня. Висит, пока не отмечено «Готово».</p>';
+    :'<p class="note">Оплаты, подписки, пополнения: напомнить заранее, висит, пока не отмечено «Готово».</p>';
   $('#remList').innerHTML=h;
   $('#remAdd').onclick=()=>editItem(null,null,{rem:'time'});
   $('#remList').querySelectorAll('.rs').forEach(b=>b.onclick=()=>{const it=byId(b.dataset.id);if(it)toggleSlot(it,b.dataset.k);});
@@ -1028,7 +1031,8 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
     <label class="fld"><span>${mode?'Текст напоминания':'Что сделать'}</span><textarea class="f-text" rows="2" maxlength="500"></textarea></label><p class="dupw hidden"></p>
     <div class="fld r-mode"><span>Вид</span><div class="seg s-mode"><button data-v="time">По времени</button><button data-v="due">До срока</button></div><p class="note n-mode"></p></div>
     <div class="row2"><label class="fld"><span>Когда</span><select class="f-type">${TYPES.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></label>
-      <label class="fld r-date"><span class="l-date">Дата</span><input type="date" class="f-date"></label></div>
+      <label class="fld r-date"><span class="l-date">Дата</span><input type="date" class="f-date"><button type="button" class="lnk sm u-add">+ дата окончания</button></label>
+      <div class="fld r-until"><span>По</span><div class="row"><input type="date" class="f-until" aria-label="По"><button type="button" class="clr c-until" aria-label="Без даты окончания">${ic('x')}</button></div></div></div>
     <label class="fld r-end"><span>По</span><input type="date" class="f-end"></label>
     <p class="note r-wk"></p>
     <div class="fld r-wd"><span>Дни недели</span><div class="wds"></div></div>
@@ -1038,7 +1042,6 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
       <span class="l-q" style="flex:1"></span><input type="number" class="f-qd" min="1" max="365" inputmode="numeric" style="width:90px;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:#f7f9fb"><span class="l-qd">дней</span></div>
       <p class="note">В любые дни; отметка — один раз в день.</p></div>
     <label class="fld r-iv"><span>Каждые … дней</span><input type="number" class="f-iv" min="1" max="999" inputmode="numeric"></label>
-    <label class="fld r-until"><span>По (необязательно — для курса)</span><div class="row"><input type="date" class="f-until"><button class="clr c-until" aria-label="Без даты окончания">${ic('x')}</button></div></label>
     <div class="fld r-tms"><span>Время</span><div class="tms"></div><p class="note">Можно несколько: каждое время — отдельное сообщение бота. Без времени — в утренней сводке.</p></div>
     <label class="tgl r-keep"><input type="checkbox" class="f-keep"><span>Переносить, пока не отмечу<small class="note" style="display:block">иначе неотмеченный срок пропускается</small></span></label>
     <div class="row2"><div class="fld r-time"><span>Время</span><div class="row"><input type="time" class="f-time"><button class="clr c-time" aria-label="Без времени">${ic('x')}</button></div></div>
@@ -1054,7 +1057,10 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
     <p class="err"></p></div>
     <div class="mbar">${isNew?'':`<button class="btn arcb" data-a="arc" aria-label="В архив" title="В архив">${ic('arch')}</button>`}<button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok">Сохранить</button></div>`;
     const q=s=>box.querySelector(s),qa=s=>box.querySelectorAll(s);
-    q('.r-mode').classList.toggle('hidden',!mode);q('.f-until').value=isDate(sc.until)?sc.until:'';q('.c-until').onclick=e=>{e.preventDefault();q('.f-until').value='';};
+    q('.r-mode').classList.toggle('hidden',!mode);q('.f-until').value=isDate(sc.until)?sc.until:'';let untilOn=isDate(sc.until);
+    q('.c-until').onclick=()=>{q('.f-until').value='';untilOn=false;upd();};
+    q('.u-add').onclick=e=>{e.preventDefault();untilOn=true;if(!q('.f-until').value){const d=q('.f-date').value;q('.f-until').value=isDate(d)?addDays(d,6):addDays(today,6);}upd();
+      const u=q('.f-until');try{u.focus();u.showPicker&&u.showPicker();}catch(_){}};
     // виды «Когда» для напоминаний
     const ALLOW={time:['once','daily','weekly','monthly','yearly','interval'],due:['once','daily','weekly','monthly','yearly','interval']};
     const fillTypes=()=>{const sel=q('.f-type'),v=sel.value,al=mode?ALLOW[mode]:null;sel.innerHTML=TYPES.filter(([k])=>!al||al.includes(k)).map(([k,l])=>`<option value="${k}">${l}</option>`).join('');
@@ -1087,7 +1093,8 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
       q('.f-rt').classList.toggle('hidden',rt!=='own');
       {const rb=+q('.f-rb').value||0,tt=q('.f-rt').value;q('.rsum').textContent=(rb&&!qt&&t!=='week'?`за ${rb} ${plural(rb,'день','дня','дней')}`:'в день срока')+(rt==='due'?', во время дела':rt==='own'?`, в ${tt}`:'')+(q('.f-tg').checked?', Telegram':'');}
       q('.n-rt').textContent=rt==='day'?'Лаунчер напомнит в нужный день, без точного часа.':'Точное время передаётся боту; возможна задержка на несколько минут.';
-      const tm=mode==='time';q('.r-tms').classList.toggle('hidden',!tm);q('.r-until').classList.toggle('hidden',!tm||!REPEAT.includes(t));
+      const tm=mode==='time',showU=tm&&REPEAT.includes(t);q('.r-tms').classList.toggle('hidden',!tm);
+      q('.r-until').classList.toggle('hidden',!(showU&&untilOn));q('.u-add').classList.toggle('hidden',!(showU&&!untilOn));q('.r-date').parentElement.classList.toggle('wrapw',showU&&untilOn);
       if(tm){q('.r-time').classList.add('hidden');q('.r-keep').classList.add('hidden');q('.r-ck').classList.add('hidden');q('.r-rb').classList.add('hidden');
         qa('.s-rt,.f-rt,.n-rt').forEach(e=>e.classList.add('hidden'));q('.s-rt').parentElement.classList.add('hidden');q('.rsum').textContent=q('.f-tg').checked?'Telegram':'без Telegram';}
       else{q('.s-rt').parentElement.classList.remove('hidden');q('.s-rt').classList.remove('hidden');q('.n-rt').classList.remove('hidden');q('.r-ck').classList.remove('hidden');}
@@ -1130,7 +1137,7 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
           if(per==='days'){if(!(max>=1&&max<=365&&Number.isInteger(max)))return err('Период — от 1 до 365 дней');ns.days=max;}
           if(!(n>=1&&n<=max&&Number.isInteger(n)))return err(`Сколько раз — от 1 до ${max}`);}
         if(t==='interval'){const n=+q('.f-iv').value;if(!(n>=1&&n<=999&&Number.isInteger(n)))return err('Интервал — от 1 до 999 дней');ns.every=n;}}
-      if(mode==='time'&&REPEAT.includes(t)){const u=q('.f-until').value;if(u){if(!isDate(u))return err('Неверная дата окончания');if(u<date)return err('«По» не может быть раньше начала');ns.until=u;}}
+      if(mode==='time'&&REPEAT.includes(t)&&untilOn){const u=q('.f-until').value;if(u){if(!isDate(u))return err('Неверная дата окончания');if(u<date)return err('«По» не может быть раньше начала');ns.until=u;}}
       if(mode==='time'){const pend=q('.f-tm')&&q('.f-tm').value;if(isTime(pend)&&!tms.includes(pend)){tms.push(pend);tms.sort();}}
       const rb=t==='times'||t==='week'||mode==='time'?0:+q('.f-rb').value;if(t!=='none'&&!(rb>=0&&rb<=365&&Number.isInteger(rb)))return err('«Напомнить заранее» — от 0 до 365 дней');
       let remindTime=null;if(t!=='none'&&mode!=='time'){if(rt==='due'&&isTime(time))remindTime='due';else if(rt==='own'){const v=q('.f-rt').value;if(!isTime(v))return err('Укажите время напоминания');remindTime=v;}}
