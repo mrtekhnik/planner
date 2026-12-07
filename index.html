@@ -229,7 +229,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.26',APP_DATE='07.12.2026';
+const APP_VERSION='2.27',APP_DATE='07.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -412,16 +412,6 @@ function pushEntry(st){if(backT){clearTimeout(backT);backT=0;history.replaceStat
 // лаунчера уводит из «Задач» в лаунчер — лучше оставить лишнюю запись, чем закрыть приложение
 const ownTop=k=>{const st=history.state;return !!(st&&typeof st==='object'&&(k?st[k]!==undefined:(st.m||st.tab||st.scr||st.sel)));};
 function safeBack(k){if(backT||skipPop>0||!ownTop(k))return false;skipPop++;history.back();return true;}
-// Во фрейме лаунчера: своя «опорная» запись истории ({floor:1}), поставленная по касанию. Chrome при системной
-// «назад» перепрыгивает записи, добавленные без действия пользователя (запись лаунчера при автооткрытии приложения),
-// и уходил из окна задачи сразу к плиткам. Опорная запись поставлена по касанию — её Chrome не пропускает
-const inFrame=(()=>{try{return window.top!==window;}catch(e){return true;}})();
-let floorArmed=false;
-function floorTry(){if(!floorArmed)return;if(modalClose||screen||selMode||tab!=='today'||skipPop>0||backT||histQ.length)return;
-  floorArmed=false;removeEventListener('pointerdown',floorTry,true);removeEventListener('keydown',floorTry,true);
-  if(!(history.state&&history.state.floor))history.pushState({floor:1},'');}
-function floorArm(){if(!inFrame||floorArmed||(history.state&&history.state.floor))return;floorArmed=true;
-  addEventListener('pointerdown',floorTry,true);addEventListener('keydown',floorTry,true);}
 function dropEntry(){if(histQ.length){histQ.pop();return;}if(!backT&&skipPop===0&&!ownTop('m'))return;clearTimeout(backT);backT=setTimeout(()=>{backT=0;skipPop++;history.back();},0);}
 // Окно над клавиатурой: на Android клавиатура уменьшает только видимую область (visualViewport),
 // поэтому, пока окно открыто, подложка #ov повторяет её размер и положение, а страница под окном заблокирована.
@@ -525,8 +515,7 @@ window.addEventListener('popstate',()=>{
   if(modalClose){modalClose(null,true);return;}
   if(selMode){endSelect(true);return;}
   if(screen){screen=null;setScreen();return;}
-  if(tab==='all'){tab='today';setScreen();return;}
-  floorArm();});
+  if(tab==='all'){tab='today';setScreen();}});
 
 /* ---------- отрисовка ---------- */
 let lastToday=todayStr();
@@ -1389,7 +1378,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 window.PL={nextOcc,term,calc,closeTerm,isClosed,addDays};// для автотестов
 (async()=>{
   try{db=await openDB();await loadAll();}catch(e){alertBox('Хранилище недоступно','Браузер не дал доступ к IndexedDB. Дела не смогут сохраняться.');return;}
-  renderAddWhen();render();floorArm();document.body.dataset.ready='1';tgSoon();setTimeout(maybeReview,600);
+  renderAddWhen();render();document.body.dataset.ready='1';tgSoon();setTimeout(maybeReview,600);
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
 })();
 /* ---------- обновление приложения ---------- */
