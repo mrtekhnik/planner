@@ -210,7 +210,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.19',APP_DATE='07.12.2026';
+const APP_VERSION='2.20',APP_DATE='07.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -285,6 +285,8 @@ function term(it){const sc=it.schedule;
   if(sc.type==='range')return isClosed(it)?null:sc.end;
   const lm=lastMark(it);let from=sc.since||sc.start;if(lm&&addDays(lm,1)>from)from=addDays(lm,1);
   if(sc.type==='times')return nextQuota(it,from);
+  // повтор без «Переносить, пока не отмечу»: неотмеченный прошлый срок сгорает — ближайший срок не раньше сегодня
+  if(!it.keep){const t=todayStr();if(from<t)from=t;}
   return nextOcc(sc,from);}
 function isClosed(it){const sc=it.schedule;
   if(!sc||sc.type==='none'||sc.type==='week'||sc.type==='range')return Object.values(it.done||{}).includes('done');
@@ -877,6 +879,7 @@ function editItem(it,preset){const isNew=!it;const today=todayStr();
       <span class="l-q" style="flex:1"></span><input type="number" class="f-qd" min="1" max="365" inputmode="numeric" style="width:90px;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:#f7f9fb"><span class="l-qd">дней</span></div>
       <p class="note">В любые дни; отметка — один раз в день.</p></div>
     <label class="fld r-iv"><span>Каждые … дней</span><input type="number" class="f-iv" min="1" max="999" inputmode="numeric"></label>
+    <label class="tgl r-keep"><input type="checkbox" class="f-keep"><span>Переносить, пока не отмечу<small class="note" style="display:block">иначе неотмеченный срок пропускается</small></span></label>
     <div class="row2"><div class="fld r-time"><span>Время</span><div class="row"><input type="time" class="f-time"><button class="clr c-time" aria-label="Без времени">${ic('x')}</button></div></div>
       <label class="fld"><span>Категория</span><select class="f-cat"><option value="">—</option>${cats.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label></div>
     <details class="r-rem"><summary>Напоминание: <b class="rsum"></b></summary>
@@ -904,7 +907,7 @@ function editItem(it,preset){const isNew=!it;const today=todayStr();
       q('.r-end').classList.toggle('hidden',t!=='range');q('.r-wk').classList.toggle('hidden',t!=='week');
       if(t==='week'&&isDate(q('.f-date').value)){const w=weekStartOf(q('.f-date').value);q('.r-wk').textContent=`Неделя ${dm(w)}–${dm(addDays(w,6))}. Не сделанное к концу недели переходит на следующую.`;}
       q('.r-rb').classList.toggle('hidden',qt||t==='week');
-      qa('.r-md').forEach(e=>e.classList.toggle('hidden',t!=='monthly'));q('.r-iv').classList.toggle('hidden',t!=='interval');q('.r-wd').classList.toggle('hidden',t!=='weekly');
+      qa('.r-md').forEach(e=>e.classList.toggle('hidden',t!=='monthly'));q('.r-iv').classList.toggle('hidden',t!=='interval');q('.r-wd').classList.toggle('hidden',t!=='weekly');q('.r-keep').classList.toggle('hidden',!REPEAT.includes(t)||t==='times');
       q('.r-time').classList.toggle('hidden',t==='none');q('.r-rem').classList.toggle('hidden',t==='none');
       wds.querySelectorAll('button').forEach(b=>b.classList.toggle('on',days.includes(+b.dataset.d)));
       const hasT=!!q('.f-time').value;if(rt==='due'&&!hasT)rt='day';
@@ -914,7 +917,7 @@ function editItem(it,preset){const isNew=!it;const today=todayStr();
       q('.n-rt').textContent=rt==='day'?'Лаунчер напомнит в нужный день, без точного часа.':'Точное время передаётся боту; возможна задержка на несколько минут.';
       void rep;};
     q('.f-type').onchange=upd;q('.f-time').oninput=upd;q('.f-date').oninput=upd;q('.f-rb').oninput=upd;q('.f-rt').oninput=upd;
-    q('.f-tg').checked=isNew?tgDefault():src.telegram===true;q('.f-tg').onchange=upd;
+    q('.f-tg').checked=isNew?tgDefault():src.telegram===true;q('.f-keep').checked=!isNew&&src.keep===true;q('.f-tg').onchange=upd;
     if((src.remindBefore|0)>0||rt!=='day')q('.r-rem').open=true;q('.c-time').onclick=()=>{q('.f-time').value='';upd();};
     wds.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=+b.dataset.d;days=days.includes(d)?days.filter(x=>x!==d):[...days,d];upd();};
     qa('.s-rt button').forEach(b=>b.onclick=()=>{rt=b.dataset.v;upd();});
@@ -947,6 +950,7 @@ function editItem(it,preset){const isNew=!it;const today=todayStr();
         ns.since=same&&old.schedule.since?old.schedule.since:today;}
       rec.text=text;rec.note=q('.f-note').value.trim();rec.category=q('.f-cat').value||null;rec.schedule=ns;
       rec.remindBefore=t==='none'?0:rb;rec.remindTime=remindTime;
+      if(REPEAT.includes(t)&&t!=='times'&&q('.f-keep').checked)rec.keep=true;else delete rec.keep;
       // telegram: true — лаунчер передаёт напоминание боту; снятая галочка — false (у дела без даты галочка скрыта, значение сохраняется)
       rec.telegram=t!=='none'?q('.f-tg').checked:(isNew?tgDefault():src.telegram===true);
       if(JSON.stringify(ns)!==oldSc)delete rec.snoozedUntil;
