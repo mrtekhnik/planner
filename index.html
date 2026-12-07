@@ -177,6 +177,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 .wds button{height:44px;border-radius:10px;background:#e8ecf1;font-weight:600;font-size:14px}
 .wds button.on{background:var(--accent);color:#fff}
 .err{color:var(--danger);font-size:14px;min-height:0;margin:6px 0 0}
+.dupw{color:#b45309;font-size:13px;margin:-4px 2px 6px}
 .cl{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 4px 4px 12px;display:flex;align-items:center;gap:2px;margin-bottom:6px;min-height:52px}
 .cl span{flex:1;min-width:0;overflow-wrap:anywhere}
 .cl button{width:44px;height:44px;border-radius:10px;color:var(--muted);display:flex;align-items:center;justify-content:center;flex:none}
@@ -208,7 +209,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.16',APP_DATE='07.12.2026';
+const APP_VERSION='2.17',APP_DATE='07.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -647,7 +648,21 @@ function takeTime(text){const m=text.match(/(^|\s)(?:в\s+)?([01]?\d|2[0-3]):([0
 // показать строку между шапкой и строкой ввода (с учётом клавиатуры)
 function revealRow(row){const r=row.getBoundingClientRect(),top=$('#tabs').getBoundingClientRect().bottom+4,bot=$('#addBar').getBoundingClientRect().top-4;if(document.documentElement.classList.contains('mlock'))return;
   if(r.top<top)scrollList(r.top-top);else if(r.bottom>bot)scrollList(r.bottom-bot);}
-async function quickAdd(){const inp=$('#addInp');let {text,time}=takeTime(inp.value.trim());if(!text){inp.focus();return;}
+/* ---------- одинаковые дела: предупредить перед добавлением ---------- */
+const normText=t=>String(t||'').toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim();
+function dupOf(text,exceptId){const n=normText(text);if(!n)return null;
+  return items.find(it=>it.id!==exceptId&&!it.archived&&!isClosed(it)&&normText(it.text)===n)||null;}
+function dupWhere(it){const today=todayStr(),sc=it.schedule||{type:'none'};if(sc.type==='none')return 'без даты';
+  if(sc.type==='week')return weekLabel(sc.week,today);if(sc.type==='range')return `${dm(sc.start)}–${dm(sc.end)}`;
+  const c=calc(it,today),r=isRepeat(it)?`повтор: ${repeatText(sc)}`:'';
+  return [c.E?fmtDay(c.E,today):'',r].filter(Boolean).join(', ');}
+let addBusy=false;
+async function quickAdd(){if(addBusy)return;addBusy=true;try{await quickAdd0();}finally{addBusy=false;}}
+async function quickAdd0(){const inp=$('#addInp');let {text,time}=takeTime(inp.value.trim());if(!text){inp.focus();return;}
+  const dup=dupOf(text);
+  if(dup){inp.blur();const k=await choose('Такое дело уже есть',`«${dup.text}» — ${dupWhere(dup)}`,[{k:'open',l:'Открыть существующее',cls:'pri'},{k:'add',l:'Добавить ещё одно'}]);
+    if(k==='open'){inp.value='';addTime='';renderAddWhen();editItem(dup);return;}
+    if(k!=='add')return;}
   if(!time&&addTime)time=addTime;
   const w=addWhenNow(),today=todayStr();
   const sc=w==='none'?{type:'none'}:w==='week'?{type:'week',week:weekStartOf(today)}:w==='next'?{type:'week',week:addDays(weekStartOf(today),7)}:{type:'once',date:w==='today'?today:addDays(today,1)};
@@ -837,7 +852,7 @@ function editItem(it,preset){const isNew=!it;const today=todayStr();
     const cats=[...settings.categories];if(src.category&&!cats.includes(src.category))cats.push(src.category);
     box.classList.add('edit');
     box.innerHTML=`<h3>${isNew?'Новое дело':'Дело'}</h3><div class="mscroll">
-    <label class="fld"><span>Что сделать</span><textarea class="f-text" rows="2" maxlength="500"></textarea></label>
+    <label class="fld"><span>Что сделать</span><textarea class="f-text" rows="2" maxlength="500"></textarea></label><p class="dupw hidden"></p>
     <div class="row2"><label class="fld"><span>Когда</span><select class="f-type">${TYPES.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></label>
       <label class="fld r-date"><span class="l-date">Дата</span><input type="date" class="f-date"></label></div>
     <label class="fld r-end"><span>По</span><input type="date" class="f-end"></label>
@@ -890,6 +905,8 @@ function editItem(it,preset){const isNew=!it;const today=todayStr();
     if((src.remindBefore|0)>0||rt!=='day')q('.r-rem').open=true;q('.c-time').onclick=()=>{q('.f-time').value='';upd();};
     wds.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=+b.dataset.d;days=days.includes(d)?days.filter(x=>x!==d):[...days,d];upd();};
     qa('.s-rt button').forEach(b=>b.onclick=()=>{rt=b.dataset.v;upd();});
+    const dupw=()=>{const d=dupOf(q('.f-text').value,it?it.id:null),w=q('.dupw');w.classList.toggle('hidden',!d);if(d)w.textContent=`Такое дело уже есть: ${dupWhere(d)}`;};
+    q('.f-text').addEventListener('input',dupw);dupw();
     upd();if(isNew)setTimeout(()=>q('.f-text').focus(),50);
     q('[data-a=c]').onclick=()=>close(null);
     if(q('[data-a=arc]'))q('[data-a=arc]').onclick=()=>{close(null);doArchive(it);};
