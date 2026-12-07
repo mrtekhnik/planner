@@ -173,6 +173,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg button{min-height:44px;padding:0 12px;border-radius:10px;background:#e8ecf1;font-size:14px;font-weight:600}
 .seg button.on{background:var(--accent);color:#fff}
+.s-tgt{flex-wrap:nowrap}.s-tgt button{flex:1;padding:0 6px;white-space:nowrap}
 .wds{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .wds button{height:44px;border-radius:10px;background:#e8ecf1;font-weight:600;font-size:14px}
 .wds button.on{background:var(--accent);color:#fff}
@@ -209,7 +210,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.17',APP_DATE='07.12.2026';
+const APP_VERSION='2.18',APP_DATE='07.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -555,12 +556,12 @@ function renderToday(){const today=todayStr(),ws=weekStartOf(today),g={od:[],day
   if(g.od.length)h+=secHTML('od','Просрочено',g.od,today,'od');
   h+=secHTML('day',`Сегодня · ${WD[wdOf(today)]}, ${d.getDate()} ${MON[d.getMonth()]}`,g.day,today,'day',
     `<span class="n">${dToday}/${dToday+g.day.length}</span><button class="lnk sm" id="planDay">Спланировать</button>`,'На сегодня дел нет');
-  h+=secHTML('week',`Неделя · ${dm(ws)}–${dm(addDays(ws,6))}`,g.week,today,'week',`<span class="n">${dWeek}/${dWeek+g.week.length}</span>`,'Задач на неделю нет — при добавлении выберите «Неделя»');
+  h+=secHTML('week',`Неделя · ${dm(ws)}–${dm(addDays(ws,6))}`,g.week,today,'week',`<span class="n">${dWeek}/${dWeek+g.week.length}</span><button class="lnk sm" id="planWeek">Спланировать</button>`,'Задач на неделю нет — при добавлении выберите «Неделя»');
   h+=`<div class="grp tg" id="doneTg">${showDone?'▾':'▸'} Выполнено на этой неделе<span class="n">${done.length}</span></div>`;
   if(showDone)h+=done.map(it=>rowHTML(it,today,'done')).join('');
   $('#todayList').innerHTML=h;renderBkLine();
   $('#doneTg').onclick=()=>{showDone=!showDone;lsSet('planner.showDone',showDone?'1':'0');renderToday();};
-  $('#planDay').onclick=()=>planDay();}
+  $('#planDay').onclick=()=>planDay('today');$('#planWeek').onclick=()=>planDay('week');}
 // «План»: всё по датам; прошедшее и сегодняшнее — в «Сегодня»
 function planKey(it,today){const sc=it.schedule||{type:'none'};
   if(sc.type==='none'&&!it.snoozedUntil)return 'z';
@@ -587,7 +588,7 @@ function renderAll(){const today=todayStr(),q=searchQ.trim().toLowerCase();
       if(sc.type==='week'&&!it.snoozedUntil){const w=sc.week<ws?ws:sc.week;(wk[w]||later).push(it);continue;}
       const k=planKey(it,today);if(k==='z'){none.push(it);continue;}
       const d=k.slice(0,10);if(d<end)(day[d]=day[d]||[]).push(it);else later.push(it);}
-    const week=(w0,title)=>{let x=`<div class="grp big"><span>${title} · ${dm(w0)}–${dm(addDays(w0,6))}</span></div>`;
+    const week=(w0,title)=>{let x=`<div class="grp big"><span>${title} · ${dm(w0)}–${dm(addDays(w0,6))}</span><button class="lnk sm pw" data-w="${w0===ws?'week':'nextweek'}">Спланировать</button></div>`;
       if(wk[w0].length)x+=`<div class="dayh wk"><span>На неделю</span><span class="n">${wk[w0].length}</span></div>`+wk[w0].sort(byOrder).map(it=>rowHTML(it,today,'plan')).join('');
       for(let d=w0<today?today:w0;d<addDays(w0,7);d=addDays(d,1)){const l=(day[d]||[]).sort(byDate(today)),n=diffDays(today,d);
         x+=`<button class="dayh${l.length?'':' none'}" data-d="${d}"><span>${n===0?'Сегодня, ':n===1?'Завтра, ':''}${WD[wdOf(d)]} ${dm(d)}</span><span class="plus">+</span></button>`+l.map(it=>rowHTML(it,today,'plan')).join('');}
@@ -597,6 +598,7 @@ function renderAll(){const today=todayStr(),q=searchQ.trim().toLowerCase();
     h+=tg('later','Позже',later)+tg('none','Без даты',none);}
   $('#allList').innerHTML=h;
   $('#allList').querySelectorAll('.dayh[data-d]').forEach(b=>b.onclick=()=>editItem(null,{type:'once',date:b.dataset.d}));
+  $('#allList').querySelectorAll('.pw').forEach(b=>b.onclick=()=>planDay(b.dataset.w));
   $('#allList').querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{planOpen[b.dataset.tg]=!planOpen[b.dataset.tg];renderAll();});}
 // «Выполненные» (меню): история по дням, снять отметку — галочкой
 function renderDone(){const today=todayStr(),l=items.filter(it=>!it.archived&&isTask(it)&&closedDay(it)&&(isOneOff(it)?isClosed(it):true))
@@ -750,29 +752,40 @@ async function itemMenu(it){const today=todayStr(),rep=isRepeat(it)&&!isClosed(i
   const k=await choose(it.text,'',[{k:'e',l:'Изменить'},...(sec?[{k:'*',l:it.star?'Убрать «главная»':'★ Сделать главной'}]:[]),
     ...(isClosed(it)&&!isOneOff(it)?[]:[{k:'m',l:'Перенести…'}]),...(rep?[{k:'k',l:'Пропустить этот срок'}]:[]),{k:'d',l:'Дублировать'},{k:'s',l:'Выбрать несколько…'},{k:'a',l:'В архив'},{k:'x',l:'Удалить',cls:'dng'}]);
   if(k==='s')startSelect(it);else if(k==='x')doDelete(it);else if(k==='e')editItem(it);else if(k==='*')doStar(it);else if(k==='m')doMove(it);else if(k==='k')doSkip(it);else if(k==='d')doDuplicate(it);else if(k==='a')doArchive(it);}
-// «Спланировать день»: взять на сегодня задачи недели, ближайших дней и без даты
-// «Спланировать день»: выбор из всего списка (эта и след. неделя, ближайшие дни, позже, без даты) с поиском
-async function planDay(){const today=todayStr(),ws=weekStartOf(today),lim=addDays(today,7),cand=[],G=['Эта неделя','Следующая неделя','Ближайшие дни','Позже','Без даты'];
+// «Спланировать»: выбор из всего списка с поиском — на сегодня, на эту неделю или на следующую
+const PLAN_T={today:['Сегодня','Взять на сегодня','На сегодня взято'],week:['Эта неделя','На эту неделю','На эту неделю взято'],nextweek:['След. неделя','На следующую неделю','На следующую неделю взято']};
+function planCands(target,today){const ws=weekStartOf(today),nws=addDays(ws,7),lim=addDays(today,7),cand=[],G=['Эта неделя','Следующая неделя','Ближайшие дни','Позже','Без даты'];
+  const [t0,t1]=target==='week'?[ws,addDays(ws,6)]:target==='nextweek'?[nws,addDays(nws,6)]:[null,null];
   for(const it of items){if(it.archived||!isTask(it)||isClosed(it))continue;const s=sectionOf(it,today);if(s==='day'||s==='od')continue;
     const sc=it.schedule||{type:'none'},c=calc(it,today);
-    if(sc.type==='week')cand.push([it,sc.week<=ws?'Эта неделя':sc.week===addDays(ws,7)?'Следующая неделя':'Позже']);
+    if(t0){// на неделю — только разовые, «на неделю» и без даты; повторы и «с … по …» переносятся через «Перенести»
+      if(isRepeat(it)||!['none','once','week'].includes(sc.type))continue;
+      if(sc.type==='week'&&(sc.week<=ws?ws:sc.week)===t0)continue;
+      if(sc.type==='once'&&c.E&&c.E>=t0&&c.E<=t1)continue;}
+    if(sc.type==='week')cand.push([it,sc.week<=ws?'Эта неделя':sc.week===nws?'Следующая неделя':'Позже']);
     else if(!c.E)cand.push([it,'Без даты']);else cand.push([it,c.E<=lim?'Ближайшие дни':'Позже']);}
-  if(!cand.length){alertBox('Спланировать день','Нечего добавить: все задачи уже на сегодня.');return;}
-  cand.sort((a,b)=>G.indexOf(a[1])-G.indexOf(b[1])||((calc(a[0],today).E||'9')<(calc(b[0],today).E||'9')?-1:1));
-  const picked=new Set();
+  cand.sort((a,b)=>G.indexOf(a[1])-G.indexOf(b[1])||((calc(a[0],today).E||'9')<(calc(b[0],today).E||'9')?-1:1));return cand;}
+async function planDay(target){target=PLAN_T[target]?target:'today';const today=todayStr(),picked=new Set();
   const ok=await modal((box,close)=>{box.classList.add('edit');
-    let h=`<h3>Спланировать день</h3><input type="search" class="pq" placeholder="Поиск" style="width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;margin:0 0 6px;background:#f7f9fb;flex:none"><div class="mscroll">`,last='';
-    for(const [it,g] of cand){if(g!==last){h+=`<div class="grp pg">${g}</div>`;last=g;}
-      const c=calc(it,today);h+=`<button class="pick" data-id="${esc(it.id)}" data-t="${esc(it.text.toLowerCase())}"><i></i><span>${esc(it.text)}${c.E&&g!=='Эта неделя'&&g!=='Следующая неделя'?`<small> · ${esc(fmtDay(c.E,today))}</small>`:''}</span></button>`;}
-    h+='</div><div class="mbar"><button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok">Взять на сегодня</button></div>';box.innerHTML=h;
-    box.querySelector('.pq').oninput=e=>{const v=e.target.value.trim().toLowerCase();box.querySelectorAll('.pick').forEach(b=>b.classList.toggle('hidden',!!v&&!b.dataset.t.includes(v)));
+    box.innerHTML=`<h3>Спланировать</h3><div class="seg s-tgt" style="flex:none;margin:0 0 8px">${Object.keys(PLAN_T).map(k=>`<button data-v="${k}">${PLAN_T[k][0]}</button>`).join('')}</div>
+      <input type="search" class="pq" placeholder="Поиск" style="width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;margin:0 0 6px;background:#f7f9fb;flex:none"><div class="mscroll"></div>
+      <div class="mbar"><button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok"></button></div>`;
+    const okb=box.querySelector('[data-a=ok]'),lab=()=>{okb.textContent=PLAN_T[target][1]+(picked.size?` (${picked.size})`:'');};
+    const filt=()=>{const v=box.querySelector('.pq').value.trim().toLowerCase();box.querySelectorAll('.pick').forEach(b=>b.classList.toggle('hidden',!!v&&!b.dataset.t.includes(v)));
       box.querySelectorAll('.pg').forEach(g=>{let n=g.nextElementSibling,any=false;while(n&&!n.classList.contains('pg')){if(!n.classList.contains('hidden'))any=true;n=n.nextElementSibling;}g.classList.toggle('hidden',!any);});};
-    box.querySelectorAll('.pick').forEach(b=>b.onclick=()=>{const id=b.dataset.id;picked.has(id)?picked.delete(id):picked.add(id);b.classList.toggle('on',picked.has(id));
-      box.querySelector('[data-a=ok]').textContent=picked.size?`Взять на сегодня (${picked.size})`:'Взять на сегодня';});
-    box.querySelector('[data-a=c]').onclick=()=>close(false);box.querySelector('[data-a=ok]').onclick=()=>close(true);});
+    const draw=()=>{picked.clear();box.querySelectorAll('.s-tgt button').forEach(b=>b.classList.toggle('on',b.dataset.v===target));
+      const cand=planCands(target,today);let h='',last='';
+      for(const [it,g] of cand){if(g!==last){h+=`<div class="grp pg">${g}</div>`;last=g;}
+        const c=calc(it,today);h+=`<button class="pick" data-id="${esc(it.id)}" data-t="${esc(it.text.toLowerCase())}"><i></i><span>${esc(it.text)}${c.E&&g!=='Эта неделя'&&g!=='Следующая неделя'?`<small> · ${esc(fmtDay(c.E,today))}</small>`:''}</span></button>`;}
+      const m=box.querySelector('.mscroll');m.innerHTML=h||'<p class="note">Нечего добавить — всё уже запланировано.</p>';m.scrollTop=0;
+      m.querySelectorAll('.pick').forEach(b=>b.onclick=()=>{const id=b.dataset.id;picked.has(id)?picked.delete(id):picked.add(id);b.classList.toggle('on',picked.has(id));lab();});
+      lab();filt();};
+    box.querySelectorAll('.s-tgt button').forEach(b=>b.onclick=()=>{if(b.dataset.v!==target){target=b.dataset.v;draw();}});
+    box.querySelector('.pq').oninput=filt;draw();
+    box.querySelector('[data-a=c]').onclick=()=>close(false);okb.onclick=()=>close(true);});
   if(!ok||!picked.size)return;const befores=[];
-  for(const id of picked){const it=byId(id);if(!it)continue;befores.push(clone(it));await moveTo(it,'today');await saveItem(it);}
-  render();showUndo(`На сегодня взято: ${befores.length}`,async()=>{for(const b of befores)await putRaw(b);});}
+  for(const id of picked){const it=byId(id);if(!it)continue;befores.push(clone(it));await moveTo(it,target);await saveItem(it);}
+  render();showUndo(`${PLAN_T[target][2]}: ${befores.length}`,async()=>{for(const b of befores)await putRaw(b);});}
 
 // перетаскивание за ⋮⋮ внутри раздела — свой порядок
 let drag=null;
@@ -907,7 +920,7 @@ function editItem(it,preset){const isNew=!it;const today=todayStr();
     qa('.s-rt button').forEach(b=>b.onclick=()=>{rt=b.dataset.v;upd();});
     const dupw=()=>{const d=dupOf(q('.f-text').value,it?it.id:null),w=q('.dupw');w.classList.toggle('hidden',!d);if(d)w.textContent=`Такое дело уже есть: ${dupWhere(d)}`;};
     q('.f-text').addEventListener('input',dupw);dupw();
-    upd();if(isNew)setTimeout(()=>q('.f-text').focus(),50);
+    upd();if(isNew)setTimeout(()=>{const e=q('.f-text');if(e)e.focus();},50);
     q('[data-a=c]').onclick=()=>close(null);
     if(q('[data-a=arc]'))q('[data-a=arc]').onclick=()=>{close(null);doArchive(it);};
     q('[data-a=ok]').onclick=async()=>{const err=m=>{q('.err').textContent=m;q('.err').scrollIntoView({block:'nearest'});};
