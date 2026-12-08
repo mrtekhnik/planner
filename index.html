@@ -252,7 +252,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.42',APP_DATE='08.12.2026';
+const APP_VERSION='2.43',APP_DATE='08.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -438,11 +438,11 @@ const tgDefault=()=>settings.tgDefault!==false;
 const saveSettings=()=>dbPut('meta',{key:'settings',value:settings}).catch(()=>toast('Ошибка сохранения'));
 const saveBk=()=>dbPut('meta',{key:'backup',value:bkInfo}).catch(()=>{});
 const weekOrder=()=>settings.weekStart===7?[7,1,2,3,4,5,6]:[1,2,3,4,5,6,7];
-async function saveItem(it){stamp(it);const i=items.findIndex(x=>x.id===it.id);if(i<0)items.push(it);else items[i]=it;tgLocal=true;tgSoon();
+async function saveItem(it){stamp(it);const i=items.findIndex(x=>x.id===it.id);if(i<0)items.push(it);else items[i]=it;tgLocal=true;syncDirty=true;tgSoon();
   try{await dbPut('items',it);}catch(e){toast('Ошибка сохранения');}}
 // «Отменить» — тоже изменение: новое время, чтобы синхронизация его увидела
 const putRaw=it=>saveItem(it);
-async function removeItem(id){items=items.filter(x=>x.id!==id);tgLocal=true;tgSoon();try{await dbDel('items',id);}catch(e){}await recordPurge([id]);tgSoon();}
+async function removeItem(id){items=items.filter(x=>x.id!==id);tgLocal=true;syncDirty=true;tgSoon();try{await dbDel('items',id);}catch(e){}await recordPurge([id]);tgSoon();}
 const byId=id=>items.find(x=>x.id===id);
 const clone=o=>JSON.parse(JSON.stringify(o));
 
@@ -1383,7 +1383,7 @@ async function syncNow(){
     busy(false);render();
     const parts=[];if(res.up)parts.push(`отправлено ${res.up}`);if(res.down)parts.push(`получено ${res.down}`);if(res.del)parts.push(`удалено ${res.del}`);if(res.cChanged)parts.push('обновлены категории');
     if(res.conf)alertBox('Синхронизация завершена',(parts.length?'Синхронизировано: '+parts.join(', ')+'.\n\n':'')+`Конфликтов: ${res.conf}. Дело меняли на обоих устройствах: основной осталась более новая версия, другая сохранена копией с пометкой «(другая версия)». Ничего не потеряно — лишнюю копию можно убрать в архив.`);
-    else toast(parts.length?'Синхронизировано: '+parts.join(', '):'Всё уже синхронизировано');syncDot(null);}
+    else toast(parts.length?'Синхронизировано: '+parts.join(', '):'Всё уже синхронизировано');syncDot(null);syncDirty=false;}
   catch(e){busy(false);syncDot(e);alertBox('Синхронизация не удалась',syncErrText(e)+'\n\nДанные на устройстве не изменены.');}
   finally{syncing=false;quietDone=quietDone||!!syncState.lastSync;setTimeout(tgExport,0);}}
 function badData(m){const e=new Error(m);e.code='bad';return e;}
@@ -1503,23 +1503,24 @@ function tgItems(){const today=todayStr(),out=[];
 // доходит и после закрытия. Не удалось — пометка «не отправлено», повтор каждые 30 с и при следующем открытии.
 const tgPending=()=>lsGet('planner.tgPending')==='1';
 // файл для бота — сразу после изменения (0,4 с, чтобы склеить серию правок); при ошибке — повтор сам: 5 с, 15 с, 30 с, 1 мин, далее раз в минуту
-let tgLocal=false,tgRetryT=0,tgRetryN=0;
+let tgLocal=false,tgRetryT=0,tgRetryN=0,syncDirty=false;   // syncDirty — есть изменения этого устройства, ещё не ушедшие в общий файл
 function tgSoon(){if(tgItemsSigChanged())lsSet('planner.tgPending','1');clearTimeout(tgT);tgT=setTimeout(()=>{tgT=0;tgExport();},400);}
 function tgRetry(){clearTimeout(tgRetryT);const d=[5,15,30,60][Math.min(tgRetryN,3)]*1000;tgRetryN++;tgRetryT=setTimeout(()=>{tgRetryT=0;if(tgPending())tgExport();},d);}
 function tgItemsSigChanged(){try{return JSON.stringify(tgItems())!==lsGet('planner.tgSig');}catch(e){return true;}}
 const b64=str=>{const u=new TextEncoder().encode(str);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s);};
 // Тихая синхронизация перед записью файла для бота: устройство сначала получает изменения с других устройств
-// (удалённое на телефоне не вернётся в бот с ПК). Не чаще раза в 20 с; без окон и плашек; конфликт — короткое сообщение
+// (удалённое на телефоне не вернётся в бот с ПК). Не чаще раза в 3 с; без окон и плашек; конфликт — короткое сообщение
 let quietPend=0;
 async function quietSync(cfg){if(syncing||navigator.onLine===false||window.__noQuietSync)return null;   // __noQuietSync — только для автотестов
   // недавно синхронизировались — эту запись делаем из данных устройства, а синхронизацию (и повторную запись) — чуть позже,
   // чтобы изменение (например, удаление) ушло в общий файл и другое устройство его увидело
-  const wait=quietLast+20000-Date.now();if(wait>0){if(!quietPend)quietPend=setTimeout(()=>{quietPend=0;if(autoBlocked()){autoPend=true;return;}tgSoon();},wait+200);return null;}
+  const wait=quietLast+3000-Date.now();if(wait>0){if(!quietPend)quietPend=setTimeout(()=>{quietPend=0;if(autoBlocked()){autoPend=true;return;}tgSoon();},wait+200);return null;}
   quietLast=Date.now();syncing=true;quietSyncOn=true;
+  const dirty0=syncDirty;syncDirty=false;
   try{let res;for(let a=0;a<3;a++){try{res=await syncOnce(cfg);break;}catch(e){if((e.status===422||e.status===409)&&a<2)continue;throw e;}}
     quietDone=true;syncDot(null);if(res&&(res.down||res.del||res.conf||res.cChanged))render();return res;
     if(res&&res.conf)toast(`Синхронизация: конфликтов ${res.conf} — создана «(другая версия)»`);}
-  catch(e){if(navigator.onLine!==false)syncDot(e);/* нет сети или GitHub недоступен — файл для бота пишем из данных устройства */}
+  catch(e){syncDirty=syncDirty||dirty0;if(navigator.onLine!==false)syncDot(e);/* нет сети или GitHub недоступен — файл для бота пишем из данных устройства */}
   finally{syncing=false;quietSyncOn=false;}return null;}
 // Автосинхронизация без изменений на этом устройстве: при возвращении в приложение и (на ПК) раз в 3 минуты, пока оно на экране.
 // Не мешает работе: пока открыто окно, идёт ввод или перетаскивание — ждёт и выполняется сразу после.
@@ -1528,13 +1529,16 @@ let autoPend=false;
 function isPC(){try{return matchMedia('(pointer:fine)').matches&&!matchMedia('(pointer:coarse)').matches;}catch(e){return false;}}
 function syncDot(err){const b=$('#syncBtn');if(!b)return;b.classList.toggle('err',!!err);
   b.setAttribute('aria-label',err?'Синхронизировать — последняя синхронизация не удалась':'Синхронизировать');}
-function autoBlocked(){const a=document.activeElement;return !!(modalClose||drag||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)));}
+// пустая строка «Новое дело» с курсором (на ПК курсор там остаётся после добавления) — не мешает; набранный текст — ждём
+function autoBlocked(){const a=document.activeElement;return !!(modalClose||drag||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&String(a.value||'').trim()!==''));}
 async function autoSync(){const cfg=syncCfg();if(!cfg||document.hidden)return;
   if(autoBlocked()){autoPend=true;return;}autoPend=false;
   const r=await quietSync(cfg);
   if(r&&(r.down||r.del))tgSoon();}   // пришло с другого устройства — файл для бота тоже актуализировать
 document.addEventListener('focusout',()=>{if(autoPend)setTimeout(()=>{if(!autoBlocked())autoSync();},500);});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(autoSync,600);});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(autoSync,600);
+  // уходим из приложения с несинхронизированными изменениями — пробуем успеть (телефон даёт странице несколько секунд)
+  else if(syncDirty&&syncCfg()){quietLast=0;setTimeout(()=>quietSync(syncCfg()),50);}});
 setInterval(()=>{if(isPC()&&!document.hidden&&Date.now()-quietLast>=180000)autoSync();},30000);
 // Порядок: если в этом запуске уже синхронизировались и изменение сделано здесь — сначала пишем файл (сразу), потом синхронизация;
 // иначе (только открыли приложение) — сначала синхронизация, но не дольше 4 с, чтобы не задерживать запись.
