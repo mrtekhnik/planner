@@ -251,7 +251,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.39',APP_DATE='08.12.2026';
+const APP_VERSION='2.40',APP_DATE='08.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -982,9 +982,12 @@ document.addEventListener('pointermove',e=>{if(!drag)return;e.preventDefault();c
   drag.lastY=e.clientY;dragPlace(e.clientY);},{passive:false});
 // прокрутка у края экрана — и когда палец стоит на месте (чем ближе к краю, тем быстрее)
 function dragEdge(y){const top=110,bot=innerHeight-170;return y<top?-Math.min(24,4+(top-y)/4):y>bot?Math.min(24,4+(y-bot)/4):0;}
-function dragPlace(y){if(!drag)return;const {row,sec}=drag;const sibs=[...sec.querySelectorAll('.it')].filter(r=>r!==row);let before=null;
-  for(const r of sibs){const b=r.getBoundingClientRect();if(y<b.top+b.height/2){before=r;break;}}
-  if(before!==row.nextElementSibling)sec.insertBefore(row,before);}
+// перетаскиваемую строку из DOM не вынимаем (иначе телефон теряет касание и отменяет жест) — переставляем соседей
+function dragPlace(y){if(!drag)return;const {row}=drag;
+  for(let g=0;g<50;g++){const prev=row.previousElementSibling,next=row.nextElementSibling;
+    if(next&&next.classList.contains('it')){const b=next.getBoundingClientRect();if(y>b.top+b.height/2){row.before(next);continue;}}
+    if(prev&&prev.classList.contains('it')){const b=prev.getBoundingClientRect();if(y<b.top+b.height/2){row.after(prev);continue;}}
+    break;}}
 setInterval(()=>{if(!drag||drag.lastY==null)return;const v=dragEdge(drag.lastY);if(v){scrollList(v);dragPlace(drag.lastY);drag.moved=true;}},30);
 async function endDrag(){if(!drag)return;const {row,sec,moved}=drag;drag=null;row.classList.remove('drag');document.body.classList.remove('dragging');if(!moved)return;
   const ids=[...sec.querySelectorAll('.it')].map(r=>r.dataset.id);let n=0;
