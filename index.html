@@ -242,7 +242,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.32',APP_DATE='08.12.2026';
+const APP_VERSION='2.33',APP_DATE='08.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -823,7 +823,7 @@ async function quickAdd0(){const inp=$('#addInp');let {text,time}=takeTime(inp.v
     if(k!=='add')return;}
   if(!time&&addTime)time=addTime;
   const w=addWhenNow(),today=todayStr();
-  const sc=w==='none'?{type:'none'}:w==='week'?{type:'week',week:weekStartOf(today)}:w==='next'?{type:'week',week:addDays(weekStartOf(today),7)}:{type:'once',date:w==='today'?today:addDays(today,1)};
+  const sc=addSched();
   if(time&&w!=='none')sc.time=time;
   const now=Date.now(),it={id:uid(),kind:'task',text,note:'',category:null,schedule:sc,remindBefore:0,remindTime:null,telegram:tgDefault(),done:{},archived:false,created:now,updated:now};
   await saveItem(it);inp.value='';addTime='';renderAddWhen();render();
@@ -832,7 +832,18 @@ async function quickAdd0(){const inp=$('#addInp');let {text,time}=takeTime(inp.v
   const where=w==='none'?(tab==='today'?'без даты — во вкладке «План»':'без даты'):w==='today'?'на сегодня':(w==='week'||w==='next')?`на неделю ${dm(wsx)}–${dm(addDays(wsx,6))}`:'на завтра';
   // задача видна в списке — сообщать не о чем; если она ушла в другой раздел — коротко сказать куда
   if(!row||w==='week'||w==='next')toast(`Добавлено ${where}${time&&w!=='none'?', '+time:''}`);}
-$('#addBtn').onclick=quickAdd;
+// «+»: есть текст — быстро добавить; пусто или долгое нажатие — полное окно «Новое дело» (срок и время из строки)
+function addSched(){const w=addWhenNow(),today=todayStr();
+  const sc=w==='none'?{type:'none'}:w==='week'?{type:'week',week:weekStartOf(today)}:w==='next'?{type:'week',week:addDays(weekStartOf(today),7)}:{type:'once',date:w==='today'?today:addDays(today,1)};
+  return sc;}
+async function addFull(){const inp=$('#addInp');let {text,time}=takeTime(inp.value.trim());if(!time&&addTime)time=addTime;
+  const sc=addSched();if(time&&sc.type!=='none')sc.time=time;const n0=items.length;inp.blur();
+  const r=await editItem(null,sc,{text});if(r===true||items.length>n0){inp.value='';addTime='';renderAddWhen();}}
+let addLP=0,addLPFired=false;
+$('#addBtn').addEventListener('pointerdown',()=>{addLPFired=false;clearTimeout(addLP);addLP=setTimeout(()=>{addLPFired=true;addFull();},550);});
+['pointerup','pointerleave','pointercancel'].forEach(ev=>$('#addBtn').addEventListener(ev,()=>clearTimeout(addLP)));
+$('#addBtn').addEventListener('contextmenu',e=>e.preventDefault());
+$('#addBtn').onclick=()=>{if(addLPFired){addLPFired=false;return;}if(!$('#addInp').value.trim())addFull();else quickAdd();};
 $('#addInp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();quickAdd();}});
 
 /* ---------- выбор нескольких задач ---------- */
@@ -1019,7 +1030,7 @@ $('#calBtn').onclick=()=>{calMonth=null;calSel=null;openScreen('cal');};
 const TYPES=[['none','Без даты'],['once','Один раз'],['week','На неделю'],['range','Несколько дней (с … по …)'],['daily','Каждый день'],['weekly','По дням недели'],['monthly','Каждый месяц'],['yearly','Раз в год'],['interval','Каждые N дней'],['tw','N раз в неделю'],['tm','N раз в месяц'],['td','N раз за M дней']];
 function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt||{};
   const src=it?clone(it):{text:'',note:'',category:null,schedule:preset||{type:'none'},remindBefore:0,remindTime:null};
-  if(opt.rem)src.rem=opt.rem;
+  if(opt.rem)src.rem=opt.rem;if(isNew&&opt.text)src.text=opt.text;
   // новое напоминание: по времени — каждый день, до срока — каждый месяц
   if(isNew&&src.rem&&!preset)src.schedule=src.rem==='time'?{type:'daily',start:today}:{type:'monthly',start:today,day:+today.slice(8)};
   let mode=src.rem||null,tms=remTimes(src);if(mode==='time'&&!tms.length&&isTime((src.schedule||{}).time))tms=[src.schedule.time];
