@@ -55,8 +55,8 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .sec{min-height:8px}
 .sec-empty{margin:2px 4px 8px}
 .it.dr{padding-left:0}
-.hdl{width:30px;height:48px;flex:none;display:flex;align-items:center;justify-content:center;color:#b3bcc7;touch-action:none;cursor:grab}
-.hdl svg.i{width:20px;height:20px;fill:currentColor;stroke:none}
+.hdl{width:34px;height:48px;flex:none;display:flex;align-items:center;justify-content:center;color:#7d8a9b;touch-action:none;cursor:grab}
+.hdl svg.i{width:24px;height:24px;fill:currentColor;stroke:none}
 .it.drag{position:relative;z-index:3;box-shadow:0 6px 18px rgba(0,0,0,.18);border-color:var(--accent)}
 .it.star{border-color:#f0b429;background:#fffaf0}
 .it .st{color:#e0a100}
@@ -242,7 +242,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.36',APP_DATE='08.12.2026';
+const APP_VERSION='2.37',APP_DATE='08.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
