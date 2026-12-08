@@ -251,7 +251,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.40',APP_DATE='08.12.2026';
+const APP_VERSION='2.41',APP_DATE='08.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -437,11 +437,11 @@ const tgDefault=()=>settings.tgDefault!==false;
 const saveSettings=()=>dbPut('meta',{key:'settings',value:settings}).catch(()=>toast('Ошибка сохранения'));
 const saveBk=()=>dbPut('meta',{key:'backup',value:bkInfo}).catch(()=>{});
 const weekOrder=()=>settings.weekStart===7?[7,1,2,3,4,5,6]:[1,2,3,4,5,6,7];
-async function saveItem(it){stamp(it);const i=items.findIndex(x=>x.id===it.id);if(i<0)items.push(it);else items[i]=it;tgSoon();
+async function saveItem(it){stamp(it);const i=items.findIndex(x=>x.id===it.id);if(i<0)items.push(it);else items[i]=it;tgLocal=true;tgSoon();
   try{await dbPut('items',it);}catch(e){toast('Ошибка сохранения');}}
 // «Отменить» — тоже изменение: новое время, чтобы синхронизация его увидела
 const putRaw=it=>saveItem(it);
-async function removeItem(id){items=items.filter(x=>x.id!==id);try{await dbDel('items',id);}catch(e){}await recordPurge([id]);tgSoon();}
+async function removeItem(id){items=items.filter(x=>x.id!==id);tgLocal=true;tgSoon();try{await dbDel('items',id);}catch(e){}await recordPurge([id]);tgSoon();}
 const byId=id=>items.find(x=>x.id===id);
 const clone=o=>JSON.parse(JSON.stringify(o));
 
@@ -1501,33 +1501,42 @@ function tgItems(){const today=todayStr(),out=[];
 // (GitHub не даст затереть чужую запись); при уходе из приложения — тот же запрос с keepalive, он
 // доходит и после закрытия. Не удалось — пометка «не отправлено», повтор каждые 30 с и при следующем открытии.
 const tgPending=()=>lsGet('planner.tgPending')==='1';
-function tgSoon(){if(tgItemsSigChanged())lsSet('planner.tgPending','1');clearTimeout(tgT);tgT=setTimeout(()=>{tgT=0;tgExport();},1000);}
+// файл для бота — сразу после изменения (0,4 с, чтобы склеить серию правок); при ошибке — повтор сам: 5 с, 15 с, 30 с, 1 мин, далее раз в минуту
+let tgLocal=false,tgRetryT=0,tgRetryN=0;
+function tgSoon(){if(tgItemsSigChanged())lsSet('planner.tgPending','1');clearTimeout(tgT);tgT=setTimeout(()=>{tgT=0;tgExport();},400);}
+function tgRetry(){clearTimeout(tgRetryT);const d=[5,15,30,60][Math.min(tgRetryN,3)]*1000;tgRetryN++;tgRetryT=setTimeout(()=>{tgRetryT=0;if(tgPending())tgExport();},d);}
 function tgItemsSigChanged(){try{return JSON.stringify(tgItems())!==lsGet('planner.tgSig');}catch(e){return true;}}
 const b64=str=>{const u=new TextEncoder().encode(str);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s);};
 // Тихая синхронизация перед записью файла для бота: устройство сначала получает изменения с других устройств
 // (удалённое на телефоне не вернётся в бот с ПК). Не чаще раза в 20 с; без окон и плашек; конфликт — короткое сообщение
 let quietPend=0;
-async function quietSync(cfg){if(syncing||navigator.onLine===false)return;
+async function quietSync(cfg){if(syncing||navigator.onLine===false||window.__noQuietSync)return null;   // __noQuietSync — только для автотестов
   // недавно синхронизировались — эту запись делаем из данных устройства, а синхронизацию (и повторную запись) — чуть позже,
   // чтобы изменение (например, удаление) ушло в общий файл и другое устройство его увидело
-  const wait=quietLast+20000-Date.now();if(wait>0){if(!quietPend)quietPend=setTimeout(()=>{quietPend=0;tgSoon();},wait+200);return;}
+  const wait=quietLast+20000-Date.now();if(wait>0){if(!quietPend)quietPend=setTimeout(()=>{quietPend=0;tgSoon();},wait+200);return null;}
   quietLast=Date.now();syncing=true;quietSyncOn=true;
   try{let res;for(let a=0;a<3;a++){try{res=await syncOnce(cfg);break;}catch(e){if((e.status===422||e.status===409)&&a<2)continue;throw e;}}
-    quietDone=true;if(res&&(res.down||res.del||res.conf||res.cChanged))render();
+    quietDone=true;if(res&&(res.down||res.del||res.conf||res.cChanged))render();return res;
     if(res&&res.conf)toast(`Синхронизация: конфликтов ${res.conf} — создана «(другая версия)»`);}
   catch(e){/* нет сети или GitHub недоступен — файл для бота пишем из данных устройства */}
-  finally{syncing=false;quietSyncOn=false;}}
+  finally{syncing=false;quietSyncOn=false;}return null;}
+// Порядок: если в этом запуске уже синхронизировались и изменение сделано здесь — сначала пишем файл (сразу), потом синхронизация;
+// иначе (только открыли приложение) — сначала синхронизация, но не дольше 4 с, чтобы не задерживать запись.
+// При уходе из приложения синхронизироваться некогда: пишем, если изменение сделано здесь или синхронизация уже была
 async function tgExport(opt={}){const cfg=syncCfg();if(!cfg)return;if(tgBusy&&!opt.keepalive){tgAgain=true;return;}
-  // при уходе из приложения синхронизироваться некогда: не записывать, если в этом запуске ещё не синхронизировались
-  if(opt.keepalive&&!quietDone)return;
-  if(!opt.keepalive){tgBusy=true;try{await quietSync(cfg);}finally{tgBusy=false;}}
+  if(opt.keepalive&&!quietDone&&!tgLocal)return;
+  const syncFirst=!opt.keepalive&&!(quietDone&&tgLocal);
+  if(syncFirst){tgBusy=true;try{await Promise.race([quietSync(cfg),new Promise(r=>setTimeout(r,4000))]);}finally{tgBusy=false;}}
   const list=tgItems(),sig=JSON.stringify(list);
-  if(sig===lsGet('planner.tgSig')&&!tgPending())return;   // уже отправлено ровно это
+  if(sig===lsGet('planner.tgSig')&&!tgPending()){if(tgAgain){tgAgain=false;tgSoon();}
+    if(!syncFirst&&!opt.keepalive)quietSync(cfg).then(r=>{if(r&&(r.down||r.del))tgSoon();});return;}   // уже отправлено ровно это
   lsSet('planner.tgPending','1');tgBusy=true;
   try{for(let a=0;a<3;a++){try{await tgWrite(cfg,list,opt.keepalive&&a===0);break;}
       catch(e){if(e.status===409||e.status===422){lsSet('planner.tgSha','');if(opt.keepalive)throw e;continue;}throw e;}}
-    lsSet('planner.tgSig',sig);lsSet('planner.tgPending','0');}
-  catch(e){/* нет сети или GitHub недоступен — повтор позже */}
+    lsSet('planner.tgSig',sig);lsSet('planner.tgPending','0');tgRetryN=0;clearTimeout(tgRetryT);tgRetryT=0;
+    // записали сразу — теперь синхронизация; если с другого устройства пришли изменения, файл перепишется
+    if(!syncFirst&&!opt.keepalive)quietSync(cfg).then(r=>{if(r&&(r.down||r.del))tgSoon();});}
+  catch(e){if(!opt.keepalive)tgRetry();}   // нет сети или GitHub недоступен — повтор сам
   finally{tgBusy=false;if(tgAgain){tgAgain=false;tgSoon();}}}
 async function tgWrite(cfg,list,keepalive){
   let sha=lsGet('planner.tgSha')||'';
@@ -1539,8 +1548,8 @@ async function tgWrite(cfg,list,keepalive){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&(tgT||tgPending())){clearTimeout(tgT);tgT=0;tgExport({keepalive:true});}
   else if(document.visibilityState==='visible'&&tgPending())tgSoon();});
 window.addEventListener('pagehide',()=>{if(tgPending()){clearTimeout(tgT);tgExport({keepalive:true});}});
-setInterval(()=>{if(tgPending()&&document.visibilityState==='visible'&&navigator.onLine!==false)tgExport();},30000);
-window.addEventListener('online',()=>{if(lsGet('planner.tgPending')==='1')tgSoon();});
+setInterval(()=>{if(tgPending()&&!tgBusy&&!tgRetryT&&navigator.onLine!==false)tgExport();},60000);
+window.addEventListener('online',()=>{if(lsGet('planner.tgPending')==='1'){tgRetryN=0;tgSoon();}});
 
 /* ---------- меню ---------- */
 $('#menuBtn').onclick=async()=>{const na=items.filter(it=>it.archived).length;
