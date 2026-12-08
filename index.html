@@ -242,7 +242,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.35',APP_DATE='08.12.2026';
+const APP_VERSION='2.36',APP_DATE='08.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -922,11 +922,14 @@ async function itemMenu(it){const today=todayStr(),rep=isRepeat(it)&&!isClosed(i
     ...(isClosed(it)&&!isOneOff(it)?[]:[{k:'m',l:'Перенести…'}]),...(rep?[{k:'k',l:'Пропустить этот срок'}]:[]),{k:'d',l:'Дублировать'},...(it.rem?[{k:'td',l:'Сделать обычным делом'}]:[{k:'r',l:'Сделать напоминанием…'}]),{k:'s',l:'Выбрать несколько…'},{k:'a',l:'В архив'},{k:'x',l:'Удалить',cls:'dng'}]);
   if(k==='s')startSelect(it);else if(k==='x')doDelete(it);else if(k==='e')editItem(it);else if(k==='r')editItem(it,null,{rem:'due'});else if(k==='td')toTask(it);else if(k==='*')doStar(it);else if(k==='m')doMove(it);else if(k==='k')doSkip(it);else if(k==='d')doDuplicate(it);else if(k==='a')doArchive(it);}
 // «Спланировать»: выбор из всего списка с поиском — на сегодня, на эту неделю или на следующую
-const PLAN_T={today:['Сегодня','Взять на сегодня','На сегодня взято'],week:['Эта неделя','На эту неделю','На эту неделю взято'],nextweek:['След. неделя','На следующую неделю','На следующую неделю взято']};
-function planCands(target,today){const ws=weekStartOf(today),nws=addDays(ws,7),lim=addDays(today,7),cand=[],G=['Эта неделя','Следующая неделя','Ближайшие дни','Позже','Без даты'];
+const PLAN_T={today:['Сегодня','Взять на сегодня','На сегодня взято'],tomorrow:['Завтра','На завтра','На завтра взято'],week:['Неделя','На эту неделю','На эту неделю взято'],nextweek:['След. нед.','На следующую неделю','На следующую неделю взято']};
+function planCands(target,today){const ws=weekStartOf(today),nws=addDays(ws,7),lim=addDays(today,7),cand=[],G=['Сегодня','Эта неделя','Следующая неделя','Ближайшие дни','Позже','Без даты'],tm=addDays(today,1);
   const [t0,t1]=target==='week'?[ws,addDays(ws,6)]:target==='nextweek'?[nws,addDays(nws,6)]:[null,null];
-  for(const it of items){if(it.archived||!isPlanTask(it)||isClosed(it))continue;const s=sectionOf(it,today);if(s==='day'||s==='od')continue;
+  for(const it of items){if(it.archived||!isPlanTask(it)||isClosed(it))continue;const s=sectionOf(it,today);
+    // на завтра можно перенести и сегодняшнее (вечером — что не успел); в остальных случаях сегодняшнее не предлагаем
+    if(s==='day'||s==='od'){if(target==='tomorrow')cand.push([it,'Сегодня']);continue;}
     const sc=it.schedule||{type:'none'},c=calc(it,today);
+    if(target==='tomorrow'&&c.E===tm)continue;
     if(t0){// на неделю — только разовые, «на неделю» и без даты; повторы и «с … по …» переносятся через «Перенести»
       if(isRepeat(it)||!['none','once','week'].includes(sc.type))continue;
       if(sc.type==='week'&&(sc.week<=ws?ws:sc.week)===t0)continue;
@@ -945,7 +948,7 @@ async function planDay(target){target=PLAN_T[target]?target:'today';const today=
     const draw=()=>{picked.clear();box.querySelectorAll('.s-tgt button').forEach(b=>b.classList.toggle('on',b.dataset.v===target));
       const cand=planCands(target,today);let h='',last='';
       for(const [it,g] of cand){if(g!==last){h+=`<div class="grp pg">${g}</div>`;last=g;}
-        const c=calc(it,today);h+=`<button class="pick" data-id="${esc(it.id)}" data-t="${esc(it.text.toLowerCase())}"><i></i><span>${esc(it.text)}${c.E&&g!=='Эта неделя'&&g!=='Следующая неделя'?`<small> · ${esc(fmtDay(c.E,today))}</small>`:''}</span></button>`;}
+        const c=calc(it,today);h+=`<button class="pick" data-id="${esc(it.id)}" data-t="${esc(it.text.toLowerCase())}"><i></i><span>${esc(it.text)}${c.E&&c.E!==today&&g!=='Эта неделя'&&g!=='Следующая неделя'?`<small> · ${esc(fmtDay(c.E,today))}</small>`:''}</span></button>`;}
       const m=box.querySelector('.mscroll');m.innerHTML=h||'<p class="note">Нечего добавить — всё уже запланировано.</p>';m.scrollTop=0;
       m.querySelectorAll('.pick').forEach(b=>b.onclick=()=>{const id=b.dataset.id;picked.has(id)?picked.delete(id):picked.add(id);b.classList.toggle('on',picked.has(id));lab();});
       lab();filt();};
