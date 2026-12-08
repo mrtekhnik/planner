@@ -56,6 +56,7 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .sec-empty{margin:2px 4px 8px}
 .it.dr{padding-left:0}
 .ibtn.on{background:rgba(255,255,255,.18);border-radius:10px}
+#syncBtn{position:relative}#syncBtn.err::after{content:'';position:absolute;top:8px;right:8px;width:10px;height:10px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 2px #1e293b}
 .hdl{width:44px;min-height:52px;align-self:stretch;margin-left:-6px;flex:none;display:flex;align-items:center;justify-content:center;color:#7d8a9b;touch-action:none;cursor:grab}
 .hdl svg.i{width:24px;height:24px;fill:currentColor;stroke:none}
 .it.drag{position:relative;z-index:3;box-shadow:0 8px 22px rgba(0,0,0,.25);border-color:var(--accent);background:#eef4ff}
@@ -251,7 +252,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.41',APP_DATE='08.12.2026';
+const APP_VERSION='2.42',APP_DATE='08.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -510,7 +511,7 @@ function modal(build){return new Promise(res=>{const ov=$('#ov'),box=$('#mbox');
   // запись истории для окна: «Назад» закрывает окно. Если сразу за одним окном открывается другое — запись переиспользуется
   pushEntry({m:1});let done=false;
   const close=(v,fromPop)=>{if(done)return;done=true;ov.classList.add('hidden');box.innerHTML='';modalClose=null;resetOverlay();unlockPage();
-    if(!fromPop)dropEntry();res(v===undefined?null:v);};
+    if(!fromPop)dropEntry();res(v===undefined?null:v);if(autoPend)setTimeout(autoSync,400);};
   // палец, отпущенный после долгого нажатия, не должен нажать кнопку только что открытого окна:
   // кнопки срабатывают только после касания, начатого уже в окне
   modalArmed=false;modalClose=close;build(box,close);});}
@@ -989,7 +990,7 @@ function dragPlace(y){if(!drag)return;const {row}=drag;
     if(prev&&prev.classList.contains('it')){const b=prev.getBoundingClientRect();if(y<b.top+b.height/2){row.after(prev);continue;}}
     break;}}
 setInterval(()=>{if(!drag||drag.lastY==null)return;const v=dragEdge(drag.lastY);if(v){scrollList(v);dragPlace(drag.lastY);drag.moved=true;}},30);
-async function endDrag(){if(!drag)return;const {row,sec,moved}=drag;drag=null;row.classList.remove('drag');document.body.classList.remove('dragging');if(!moved)return;
+async function endDrag(){if(!drag)return;const {row,sec,moved}=drag;drag=null;if(autoPend)setTimeout(autoSync,600);row.classList.remove('drag');document.body.classList.remove('dragging');if(!moved)return;
   const ids=[...sec.querySelectorAll('.it')].map(r=>r.dataset.id);let n=0;
   for(const id of ids){const it=byId(id);n+=1000;if(it&&it.order!==n){it.order=n;await saveItem(it);}}render();}
 ['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,endDrag));
@@ -1382,8 +1383,8 @@ async function syncNow(){
     busy(false);render();
     const parts=[];if(res.up)parts.push(`отправлено ${res.up}`);if(res.down)parts.push(`получено ${res.down}`);if(res.del)parts.push(`удалено ${res.del}`);if(res.cChanged)parts.push('обновлены категории');
     if(res.conf)alertBox('Синхронизация завершена',(parts.length?'Синхронизировано: '+parts.join(', ')+'.\n\n':'')+`Конфликтов: ${res.conf}. Дело меняли на обоих устройствах: основной осталась более новая версия, другая сохранена копией с пометкой «(другая версия)». Ничего не потеряно — лишнюю копию можно убрать в архив.`);
-    else toast(parts.length?'Синхронизировано: '+parts.join(', '):'Всё уже синхронизировано');}
-  catch(e){busy(false);alertBox('Синхронизация не удалась',syncErrText(e)+'\n\nДанные на устройстве не изменены.');}
+    else toast(parts.length?'Синхронизировано: '+parts.join(', '):'Всё уже синхронизировано');syncDot(null);}
+  catch(e){busy(false);syncDot(e);alertBox('Синхронизация не удалась',syncErrText(e)+'\n\nДанные на устройстве не изменены.');}
   finally{syncing=false;quietDone=quietDone||!!syncState.lastSync;setTimeout(tgExport,0);}}
 function badData(m){const e=new Error(m);e.code='bad';return e;}
 // запись из репозитория: та же проверка, что для резервной копии
@@ -1513,29 +1514,46 @@ let quietPend=0;
 async function quietSync(cfg){if(syncing||navigator.onLine===false||window.__noQuietSync)return null;   // __noQuietSync — только для автотестов
   // недавно синхронизировались — эту запись делаем из данных устройства, а синхронизацию (и повторную запись) — чуть позже,
   // чтобы изменение (например, удаление) ушло в общий файл и другое устройство его увидело
-  const wait=quietLast+20000-Date.now();if(wait>0){if(!quietPend)quietPend=setTimeout(()=>{quietPend=0;tgSoon();},wait+200);return null;}
+  const wait=quietLast+20000-Date.now();if(wait>0){if(!quietPend)quietPend=setTimeout(()=>{quietPend=0;if(autoBlocked()){autoPend=true;return;}tgSoon();},wait+200);return null;}
   quietLast=Date.now();syncing=true;quietSyncOn=true;
   try{let res;for(let a=0;a<3;a++){try{res=await syncOnce(cfg);break;}catch(e){if((e.status===422||e.status===409)&&a<2)continue;throw e;}}
-    quietDone=true;if(res&&(res.down||res.del||res.conf||res.cChanged))render();return res;
+    quietDone=true;syncDot(null);if(res&&(res.down||res.del||res.conf||res.cChanged))render();return res;
     if(res&&res.conf)toast(`Синхронизация: конфликтов ${res.conf} — создана «(другая версия)»`);}
-  catch(e){/* нет сети или GitHub недоступен — файл для бота пишем из данных устройства */}
+  catch(e){if(navigator.onLine!==false)syncDot(e);/* нет сети или GitHub недоступен — файл для бота пишем из данных устройства */}
   finally{syncing=false;quietSyncOn=false;}return null;}
+// Автосинхронизация без изменений на этом устройстве: при возвращении в приложение и (на ПК) раз в 3 минуты, пока оно на экране.
+// Не мешает работе: пока открыто окно, идёт ввод или перетаскивание — ждёт и выполняется сразу после.
+// Красная точка на ⟳ — последняя синхронизация не удалась (нажатие покажет причину)
+let autoPend=false;
+function isPC(){try{return matchMedia('(pointer:fine)').matches&&!matchMedia('(pointer:coarse)').matches;}catch(e){return false;}}
+function syncDot(err){const b=$('#syncBtn');if(!b)return;b.classList.toggle('err',!!err);
+  b.setAttribute('aria-label',err?'Синхронизировать — последняя синхронизация не удалась':'Синхронизировать');}
+function autoBlocked(){const a=document.activeElement;return !!(modalClose||drag||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)));}
+async function autoSync(){const cfg=syncCfg();if(!cfg||document.hidden)return;
+  if(autoBlocked()){autoPend=true;return;}autoPend=false;
+  const r=await quietSync(cfg);
+  if(r&&(r.down||r.del))tgSoon();}   // пришло с другого устройства — файл для бота тоже актуализировать
+document.addEventListener('focusout',()=>{if(autoPend)setTimeout(()=>{if(!autoBlocked())autoSync();},500);});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(autoSync,600);});
+setInterval(()=>{if(isPC()&&!document.hidden&&Date.now()-quietLast>=180000)autoSync();},30000);
 // Порядок: если в этом запуске уже синхронизировались и изменение сделано здесь — сначала пишем файл (сразу), потом синхронизация;
 // иначе (только открыли приложение) — сначала синхронизация, но не дольше 4 с, чтобы не задерживать запись.
 // При уходе из приложения синхронизироваться некогда: пишем, если изменение сделано здесь или синхронизация уже была
 async function tgExport(opt={}){const cfg=syncCfg();if(!cfg)return;if(tgBusy&&!opt.keepalive){tgAgain=true;return;}
   if(opt.keepalive&&!quietDone&&!tgLocal)return;
-  const syncFirst=!opt.keepalive&&!(quietDone&&tgLocal);
+  // пока открыто окно или идёт ввод — синхронизацию не запускаем (список под окном не меняется), она пройдёт сразу после
+  const blocked=!opt.keepalive&&autoBlocked();if(blocked)autoPend=true;
+  const syncFirst=!opt.keepalive&&!blocked&&!(quietDone&&tgLocal);
   if(syncFirst){tgBusy=true;try{await Promise.race([quietSync(cfg),new Promise(r=>setTimeout(r,4000))]);}finally{tgBusy=false;}}
   const list=tgItems(),sig=JSON.stringify(list);
   if(sig===lsGet('planner.tgSig')&&!tgPending()){if(tgAgain){tgAgain=false;tgSoon();}
-    if(!syncFirst&&!opt.keepalive)quietSync(cfg).then(r=>{if(r&&(r.down||r.del))tgSoon();});return;}   // уже отправлено ровно это
+    if(!syncFirst&&!opt.keepalive&&!blocked)quietSync(cfg).then(r=>{if(r&&(r.down||r.del))tgSoon();});return;}   // уже отправлено ровно это
   lsSet('planner.tgPending','1');tgBusy=true;
   try{for(let a=0;a<3;a++){try{await tgWrite(cfg,list,opt.keepalive&&a===0);break;}
       catch(e){if(e.status===409||e.status===422){lsSet('planner.tgSha','');if(opt.keepalive)throw e;continue;}throw e;}}
     lsSet('planner.tgSig',sig);lsSet('planner.tgPending','0');tgRetryN=0;clearTimeout(tgRetryT);tgRetryT=0;
     // записали сразу — теперь синхронизация; если с другого устройства пришли изменения, файл перепишется
-    if(!syncFirst&&!opt.keepalive)quietSync(cfg).then(r=>{if(r&&(r.down||r.del))tgSoon();});}
+    if(!syncFirst&&!opt.keepalive&&!blocked)quietSync(cfg).then(r=>{if(r&&(r.down||r.del))tgSoon();});}
   catch(e){if(!opt.keepalive)tgRetry();}   // нет сети или GitHub недоступен — повтор сам
   finally{tgBusy=false;if(tgAgain){tgAgain=false;tgSoon();}}}
 async function tgWrite(cfg,list,keepalive){
