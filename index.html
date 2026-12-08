@@ -55,6 +55,7 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .sec{min-height:8px}
 .sec-empty{margin:2px 4px 8px}
 .it.dr{padding-left:0}
+.ibtn.on{background:rgba(255,255,255,.18);border-radius:10px}
 .hdl{width:34px;height:48px;flex:none;display:flex;align-items:center;justify-content:center;color:#7d8a9b;touch-action:none;cursor:grab}
 .hdl svg.i{width:24px;height:24px;fill:currentColor;stroke:none}
 .it.drag{position:relative;z-index:3;box-shadow:0 6px 18px rgba(0,0,0,.18);border-color:var(--accent)}
@@ -220,7 +221,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 </style>
 </head>
 <body>
-<header class="top"><button class="ibtn hidden" id="backBtn" aria-label="Назад"></button><h1 id="title">Задачи</h1><button class="ibtn" id="calBtn" aria-label="Календарь"></button><button class="ibtn" id="syncBtn" aria-label="Синхронизировать"></button><button class="ibtn" id="menuBtn" aria-label="Меню"></button></header>
+<header class="top"><button class="ibtn hidden" id="backBtn" aria-label="Назад"></button><h1 id="title">Задачи</h1><button class="ibtn" id="calBtn" aria-label="Календарь"></button><button class="ibtn" id="syncBtn" aria-label="Синхронизировать"></button><button class="ibtn" id="selBtn" aria-label="Выбрать и упорядочить" title="Выбрать и упорядочить"></button><button class="ibtn" id="menuBtn" aria-label="Меню"></button></header>
 <nav class="tabs" id="tabs"><button data-t="today" class="on">День</button><button data-t="all">План</button><button data-t="rem">Напоминания</button></nav>
 <main id="main">
   <section id="vToday"><div id="bkLine" class="hidden"><span></span><button id="bkNow">Создать</button><button id="bkLater">Позже</button></div><div id="todayList"></div></section>
@@ -242,7 +243,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.37',APP_DATE='08.12.2026';
+const APP_VERSION='2.38',APP_DATE='08.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -255,9 +256,10 @@ const IC={
   grip:'<circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/>',
   move:'<path d="M4 12h12"/><path d="M12 7l5 5-5 5"/><path d="M20 5v14"/>',
   cal:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  sel:'<path d="M11 6h9M11 12h9M11 18h9"/><path d="M3.5 6l1.6 1.6L8 4.7M3.5 12l1.6 1.6L8 10.7M3.5 18l1.6 1.6L8 16.7"/>',
   sync:'<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/>'};
 const ic=k=>`<svg class="i" viewBox="0 0 24 24">${IC[k]}</svg>`;
-$('#backBtn').innerHTML=ic('back');$('#syncBtn').innerHTML=ic('sync');$('#calBtn').innerHTML=ic('cal');$('#menuBtn').innerHTML=ic('dots');$('#addBtn').innerHTML=ic('plus');
+$('#backBtn').innerHTML=ic('back');$('#syncBtn').innerHTML=ic('sync');$('#calBtn').innerHTML=ic('cal');$('#menuBtn').innerHTML=ic('dots');$('#selBtn').innerHTML=ic('sel');$('#addBtn').innerHTML=ic('plus');
 
 /* ---------- даты (строки ГГГГ-ММ-ДД, местное время) ---------- */
 const pad=n=>String(n).padStart(2,'0');
@@ -538,7 +540,7 @@ function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
 function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
 const SCREENS={archive:'Архив',settings:'Настройки',cal:'Календарь',done:'Выполненные',reviews:'Итоги недель'};
 function setScreen(){const main=$('#main'),root=!screen;
-  $('#vToday').classList.toggle('hidden',!(root&&tab==='today'));$('#vAll').classList.toggle('hidden',!(root&&tab==='all'));$('#vRem').classList.toggle('hidden',!(root&&tab==='rem'));
+  $('#vToday').classList.toggle('hidden',!(root&&tab==='today'));$('#vAll').classList.toggle('hidden',!(root&&tab==='all'));$('#vRem').classList.toggle('hidden',!(root&&tab==='rem'));$('#selBtn').classList.toggle('hidden',!root||tab==='rem');
   for(const s of Object.keys(SCREENS))$('#v'+s[0].toUpperCase()+s.slice(1)).classList.toggle('hidden',screen!==s);
   $('#tabs').classList.toggle('hidden',!root);$('#addBar').classList.toggle('hidden',!root||selMode||tab==='rem');$('#selBar').classList.toggle('hidden',!root||!selMode);main.classList.toggle('noadd',!root||tab==='rem');$('#stack').classList.toggle('noadd',!root||tab==='rem');
   $('#backBtn').classList.toggle('hidden',root);for(const b of ['#menuBtn','#syncBtn','#calBtn'])$(b).classList.toggle('hidden',!root);
@@ -546,7 +548,7 @@ function setScreen(){const main=$('#main'),root=!screen;
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
   if(lastTab!==tab){lastTab=tab;addWhen=null;}renderAddWhen();render();}
 let lastTab='today';
-function goTab(t){if(t===tab)return;if(t!=='today'&&tab!=='today'){tab=t;if(ownTop('tab'))history.replaceState({tab:t},'');else{const q=histQ.length?histQ[histQ.length-1]:null;if(q&&q.tab)q.tab=t;}}
+function goTab(t){if(t===tab)return;if(t==='rem'&&selMode)endSelect();if(t!=='today'&&tab!=='today'){tab=t;if(ownTop('tab'))history.replaceState({tab:t},'');else{const q=histQ.length?histQ[histQ.length-1]:null;if(q&&q.tab)q.tab=t;}}
   else if(t!=='today'){tab=t;pushEntry({tab:t});}else{tab='today';const q=histQ.length?histQ[histQ.length-1]:null;if(q&&q.tab)histQ.pop();else safeBack('tab');}setScreen();}
 function openScreen(s){screen=s;pushEntry({scr:s});window.scrollTo(0,0);setScreen();}
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>goTab(b.dataset.t));
@@ -602,7 +604,7 @@ function rowHTML(it,today,ctx){// ctx: day | week | od | plan | done
   if(it.note)parts.push('<span>✎</span>');
   const ck=ckList(it),ckN=ck.filter(x=>x.d).length,ckO=ck.length&&ckOpen.has(it.id);
   if(ck.length)parts.unshift(`<button class="ckc${ckN===ck.length?' full':''}" aria-label="Чек-лист">☑ ${ckN}/${ck.length} ${ckO?'▴':'▾'}</button>`);
-  const star=it.star&&!closed,drag=['day','week','od'].includes(ctx);
+  const star=it.star&&!closed,drag=selMode&&['day','week','od'].includes(ctx);   // ⋮⋮ — только в режиме «Выбрать и упорядочить»
   const mv=!(closed&&!isOneOff(it));
   return `<div class="it${ckO?' wrap':''}${closed?' closed':''}${star?' star':''}${drag?' dr':''}${selMode&&sel.has(it.id)?' sel':''}" data-id="${esc(it.id)}">${drag?`<span class="hdl" aria-label="Перетащить">${ic('grip')}</span>`:''}<button class="chk" aria-label="${closed?'Вернуть в работу':'Готово'}"><i>${closed?ic('check'):''}</i></button>
     <div class="body"><div class="tx">${star?'<b class="st">★</b> ':''}${esc(it.text)}</div>${parts.length?`<div class="mt">${parts.join('')}</div>`:''}</div>
@@ -851,9 +853,11 @@ let selMode=false;const sel=new Set();
 function startSelect(it){selMode=true;sel.clear();if(it)sel.add(it.id);pushEntry({sel:1});selUI();render();}
 function endSelect(fromPop){if(!selMode)return;selMode=false;sel.clear();selUI();render();if(!fromPop)safeBack('sel');}
 function toggleSel(id){sel.has(id)?sel.delete(id):sel.add(id);selUI();render();}
-function selUI(){$('#selBar').classList.toggle('hidden',!selMode);$('#addBar').classList.toggle('hidden',selMode||!!screen);$('#selN').textContent=`Выбрано: ${sel.size}`;
+function selUI(){$('#selBar').classList.toggle('hidden',!selMode);$('#selBtn').classList.toggle('on',selMode);$('#addBar').classList.toggle('hidden',selMode||!!screen);$('#selN').textContent=`Выбрано: ${sel.size}`;
   document.querySelectorAll('#selBar .sb2 .btn').forEach(b=>b.disabled=!sel.size);}
 $('#selX').onclick=()=>endSelect();
+// кнопка в шапке: массовые действия и перетаскивание ⋮⋮ (в обычном режиме значков перетаскивания нет)
+$('#selBtn').onclick=()=>{if(selMode)endSelect();else startSelect(null);};
 $('#selAll').onclick=()=>{document.querySelectorAll('#todayList .it,#allList .it').forEach(r=>{if(r.offsetParent)sel.add(r.dataset.id);});selUI();render();};
 document.querySelectorAll('#selBar .sb2 .btn').forEach(b=>b.onclick=()=>bulk(b.dataset.s));
 async function bulk(kind){const list=[...sel].map(byId).filter(Boolean);if(!list.length)return;const today=todayStr(),befores=list.map(clone);
@@ -961,7 +965,7 @@ async function planDay(target){target=PLAN_T[target]?target:'today';const today=
 
 // перетаскивание за ⋮⋮ внутри раздела — свой порядок
 let drag=null;
-document.addEventListener('pointerdown',e=>{const h=e.target.closest('#todayList .hdl');if(!h||selMode)return;e.preventDefault();
+document.addEventListener('pointerdown',e=>{const h=e.target.closest('#todayList .hdl');if(!h||!selMode)return;e.preventDefault();
   const row=h.closest('.it'),sec=row.parentElement;drag={row,sec,id:row.dataset.id,y:e.clientY,moved:false};row.classList.add('drag');
   try{h.setPointerCapture(e.pointerId);}catch(_){}});
 document.addEventListener('pointermove',e=>{if(!drag)return;e.preventDefault();const {row,sec}=drag;
