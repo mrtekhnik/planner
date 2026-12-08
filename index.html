@@ -56,9 +56,11 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .sec-empty{margin:2px 4px 8px}
 .it.dr{padding-left:0}
 .ibtn.on{background:rgba(255,255,255,.18);border-radius:10px}
-.hdl{width:34px;height:48px;flex:none;display:flex;align-items:center;justify-content:center;color:#7d8a9b;touch-action:none;cursor:grab}
+.hdl{width:44px;min-height:52px;align-self:stretch;margin-left:-6px;flex:none;display:flex;align-items:center;justify-content:center;color:#7d8a9b;touch-action:none;cursor:grab}
 .hdl svg.i{width:24px;height:24px;fill:currentColor;stroke:none}
-.it.drag{position:relative;z-index:3;box-shadow:0 6px 18px rgba(0,0,0,.18);border-color:var(--accent)}
+.it.drag{position:relative;z-index:3;box-shadow:0 8px 22px rgba(0,0,0,.25);border-color:var(--accent);background:#eef4ff}
+body.dragging{user-select:none;-webkit-user-select:none}
+body.dragging .it:not(.drag){opacity:.85}
 .it.star{border-color:#f0b429;background:#fffaf0}
 .it .st{color:#e0a100}
 .it.star .tx{font-weight:600}
@@ -87,6 +89,12 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .cd .rp{width:7px;height:7px;border-radius:50%;background:#9aa5b3}
 .cd .dn{font-style:normal;font-size:12px;color:var(--ok)}
 .cd.out{opacity:.45}
+.calgrid .wd.we{color:#c2410c;font-weight:600}
+.cd.we{background:#fff4ec}.cd.we span{color:#c2410c}
+.nodue .cd .dot,.norp .cd .rp,.nodn .cd .dn{display:none}
+.calmk{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0 2px;font-size:14px;color:var(--muted)}
+.calmk .chip{min-height:34px;padding:0 12px;border-radius:17px;border:1px solid var(--line);background:var(--card);font-size:14px}
+.calmk .chip.on{background:#dbe7fd;border-color:var(--accent);color:var(--accent);font-weight:600}
 .cd.today{border:2px solid var(--accent)}
 .cd.sel{background:#dbe7fd}
 .calit{cursor:pointer}
@@ -243,7 +251,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.38',APP_DATE='08.12.2026';
+const APP_VERSION='2.39',APP_DATE='08.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -966,15 +974,19 @@ async function planDay(target){target=PLAN_T[target]?target:'today';const today=
 // перетаскивание за ⋮⋮ внутри раздела — свой порядок
 let drag=null;
 document.addEventListener('pointerdown',e=>{const h=e.target.closest('#todayList .hdl');if(!h||!selMode)return;e.preventDefault();
-  const row=h.closest('.it'),sec=row.parentElement;drag={row,sec,id:row.dataset.id,y:e.clientY,moved:false};row.classList.add('drag');
+  const row=h.closest('.it'),sec=row.parentElement;drag={row,sec,id:row.dataset.id,y:e.clientY,moved:false};row.classList.add('drag');document.body.classList.add('dragging');
+  try{navigator.vibrate&&navigator.vibrate(15);}catch(_){}
   try{h.setPointerCapture(e.pointerId);}catch(_){}});
 document.addEventListener('pointermove',e=>{if(!drag)return;e.preventDefault();const {row,sec}=drag;
-  if(Math.abs(e.clientY-drag.y)>4)drag.moved=true;
-  const sibs=[...sec.querySelectorAll('.it')].filter(r=>r!==row);let before=null;
-  for(const r of sibs){const b=r.getBoundingClientRect();if(e.clientY<b.top+b.height/2){before=r;break;}}
-  if(before!==row.nextElementSibling)sec.insertBefore(row,before);
-  if(e.clientY<90)scrollList(-12);else if(e.clientY>innerHeight-150)scrollList(12);},{passive:false});
-async function endDrag(){if(!drag)return;const {row,sec,moved}=drag;drag=null;row.classList.remove('drag');if(!moved)return;
+  if(Math.abs(e.clientY-drag.y)>4)drag.moved=true;void row;void sec;
+  drag.lastY=e.clientY;dragPlace(e.clientY);},{passive:false});
+// прокрутка у края экрана — и когда палец стоит на месте (чем ближе к краю, тем быстрее)
+function dragEdge(y){const top=110,bot=innerHeight-170;return y<top?-Math.min(24,4+(top-y)/4):y>bot?Math.min(24,4+(y-bot)/4):0;}
+function dragPlace(y){if(!drag)return;const {row,sec}=drag;const sibs=[...sec.querySelectorAll('.it')].filter(r=>r!==row);let before=null;
+  for(const r of sibs){const b=r.getBoundingClientRect();if(y<b.top+b.height/2){before=r;break;}}
+  if(before!==row.nextElementSibling)sec.insertBefore(row,before);}
+setInterval(()=>{if(!drag||drag.lastY==null)return;const v=dragEdge(drag.lastY);if(v){scrollList(v);dragPlace(drag.lastY);drag.moved=true;}},30);
+async function endDrag(){if(!drag)return;const {row,sec,moved}=drag;drag=null;row.classList.remove('drag');document.body.classList.remove('dragging');if(!moved)return;
   const ids=[...sec.querySelectorAll('.it')].map(r=>r.dataset.id);let n=0;
   for(const id of ids){const it=byId(id);n+=1000;if(it&&it.order!==n){it.order=n;await saveItem(it);}}render();}
 ['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,endDrag));
@@ -1010,6 +1022,7 @@ function datesOf(it,a,b){const out={},sc=it.schedule||{type:'none'};
     for(let g=0;o&&o<=b&&g<62;g++){if(o>=a&&(!T||o>=T))out[o]=out[o]||'due';o=nextOcc(sc,addDays(o,1));}
     if(it.snoozedUntil&&it.snoozedUntil>=a&&it.snoozedUntil<=b)out[it.snoozedUntil]='due';}
   return out;}
+const calMk=new Set((()=>{const v=lsGet('planner.calMk');return v==null?['due','rp','dn']:v==='-'?[]:v.split(',');})());
 function renderCal(){const today=todayStr();if(!calMonth)calMonth=today.slice(0,7);if(!calSel)calSel=today;
   const y=+calMonth.slice(0,4),m=+calMonth.slice(5,7),first=calMonth+'-01',last=`${calMonth}-${pad(dim(y,m))}`;
   const gs=weekStartOf(first),ge=addDays(weekStartOf(last),6),map={};
@@ -1017,16 +1030,19 @@ function renderCal(){const today=todayStr();if(!calMonth)calMonth=today.slice(0,
   // цифра — разовые дела дня; серая точка — повторы (кроме ежедневных и «N раз за период», чтобы не пестрило)
   const quiet=it=>['daily','times'].includes((it.schedule||{}).type);
   let h=`<div class="calnav"><button class="ibtn2" id="calPrev" aria-label="Предыдущий месяц">‹</button><b>${['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'][m-1]} ${y}</b><button class="ibtn2" id="calNext" aria-label="Следующий месяц">›</button></div>
-    <div class="calgrid">${weekOrder().map(d=>`<span class="wd">${WD[d]}</span>`).join('')}`;
+    <div class="calgrid${calMk.has('due')?'':' nodue'}${calMk.has('rp')?'':' norp'}${calMk.has('dn')?'':' nodn'}">${weekOrder().map(d=>`<span class="wd${d>=6?' we':''}">${WD[d]}</span>`).join('')}`;
   for(let d=gs;d<=ge;d=addDays(d,1)){const l=map[d]||[],due=l.filter(x=>x[1]==='due'&&isOneOff(x[0])).length,rp=l.some(x=>x[1]==='due'&&isRepeat(x[0])&&!quiet(x[0])),dn=l.filter(x=>x[1]==='done'&&!quiet(x[0])).length;
-    h+=`<button class="cd${d.slice(0,7)!==calMonth?' out':''}${d===today?' today':''}${d===calSel?' sel':''}" data-d="${d}"><span>${+d.slice(8)}</span><small>${due?`<i class="dot">${due}</i>`:''}${rp?'<i class="rp"></i>':''}${dn?'<i class="dn">✓</i>':''}</small></button>`;}
+    h+=`<button class="cd${wdOf(d)>=6?' we':''}${d.slice(0,7)!==calMonth?' out':''}${d===today?' today':''}${d===calSel?' sel':''}" data-d="${d}"><span>${+d.slice(8)}</span><small>${due?`<i class="dot">${due}</i>`:''}${rp?'<i class="rp"></i>':''}${dn?'<i class="dn">✓</i>':''}</small></button>`;}
   h+='</div>';
+  // метки на днях — каждую можно убрать (запоминается на этом устройстве)
+  h+=`<div class="calmk"><span>Метки:</span>${[['due','Дела'],['rp','Повторы'],['dn','Сделано']].map(([k,l])=>`<button class="chip${calMk.has(k)?' on':''}" data-mk="${k}">${l}</button>`).join('')}</div>`;
   const l=(map[calSel]||[]).sort((a,b)=>((a[0].schedule||{}).time||'99')<((b[0].schedule||{}).time||'99')?-1:1);
   h+=`<div class="grp"><span>${esc(planTitle(calSel+'d',today))}</span><span class="n">${l.length}</span></div>`;
   h+=l.map(([it,st])=>`<div class="cl calit${st!=='due'?' cdone':''}" data-id="${esc(it.id)}"><span>${st==='done'?'✓ ':st==='skipped'?'– ':''}${esc(it.text)}<br><small class="note">${[isTime((it.schedule||{}).time)?it.schedule.time:'',isRepeat(it)?'↻ '+repeatText(it.schedule):'',st==='skipped'?'пропущено':'',it.category||''].filter(Boolean).map(esc).join(' · ')}</small></span></div>`).join('')||'<p class="note">Дел нет.</p>';
   h+=`<button class="btn block" id="calAdd">+ Дело на ${esc(fmtDay(calSel,today))}</button>`;
   const v=$('#vCal');v.innerHTML=h;
   const shift=k=>{let yy=y,mm=m+k;if(mm<1){mm=12;yy--;}if(mm>12){mm=1;yy++;}calMonth=`${yy}-${pad(mm)}`;renderCal();};
+  v.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>{const k=b.dataset.mk;calMk.has(k)?calMk.delete(k):calMk.add(k);lsSet('planner.calMk',[...calMk].join(',')||'-');renderCal();});
   $('#calPrev').onclick=()=>shift(-1);$('#calNext').onclick=()=>shift(1);
   v.querySelectorAll('.cd').forEach(b=>b.onclick=()=>{calSel=b.dataset.d;if(calSel.slice(0,7)!==calMonth)calMonth=calSel.slice(0,7);renderCal();});
   v.querySelectorAll('.calit').forEach(r=>r.onclick=()=>{const it=byId(r.dataset.id);if(it)editItem(it);});
