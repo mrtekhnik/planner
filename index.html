@@ -242,7 +242,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.33',APP_DATE='08.12.2026';
+const APP_VERSION='2.34',APP_DATE='08.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -832,7 +832,7 @@ async function quickAdd0(){const inp=$('#addInp');let {text,time}=takeTime(inp.v
   const where=w==='none'?(tab==='today'?'без даты — во вкладке «План»':'без даты'):w==='today'?'на сегодня':(w==='week'||w==='next')?`на неделю ${dm(wsx)}–${dm(addDays(wsx,6))}`:'на завтра';
   // задача видна в списке — сообщать не о чем; если она ушла в другой раздел — коротко сказать куда
   if(!row||w==='week'||w==='next')toast(`Добавлено ${where}${time&&w!=='none'?', '+time:''}`);}
-// «+»: есть текст — быстро добавить; пусто или долгое нажатие — полное окно «Новое дело» (срок и время из строки)
+// «+»: коротко — быстро добавить; удержание — всегда полное окно «Новое дело» (текст, срок и время из строки)
 function addSched(){const w=addWhenNow(),today=todayStr();
   const sc=w==='none'?{type:'none'}:w==='week'?{type:'week',week:weekStartOf(today)}:w==='next'?{type:'week',week:addDays(weekStartOf(today),7)}:{type:'once',date:w==='today'?today:addDays(today,1)};
   return sc;}
@@ -843,7 +843,7 @@ let addLP=0,addLPFired=false;
 $('#addBtn').addEventListener('pointerdown',()=>{addLPFired=false;clearTimeout(addLP);addLP=setTimeout(()=>{addLPFired=true;addFull();},550);});
 ['pointerup','pointerleave','pointercancel'].forEach(ev=>$('#addBtn').addEventListener(ev,()=>clearTimeout(addLP)));
 $('#addBtn').addEventListener('contextmenu',e=>e.preventDefault());
-$('#addBtn').onclick=()=>{if(addLPFired){addLPFired=false;return;}if(!$('#addInp').value.trim())addFull();else quickAdd();};
+$('#addBtn').onclick=()=>{if(addLPFired){addLPFired=false;return;}quickAdd();};   // коротко — быстрое сохранение (пусто — курсор в строку)
 $('#addInp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();quickAdd();}});
 
 /* ---------- выбор нескольких задач ---------- */
