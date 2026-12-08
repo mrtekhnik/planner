@@ -252,7 +252,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.43',APP_DATE='08.12.2026';
+const APP_VERSION='2.44',APP_DATE='08.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1228,7 +1228,9 @@ function renderSettings(){const v=$('#vSettings'),cs=settings.categories;
     <div class="sect"><label class="fld"><span>Новые задачи: напоминать в Telegram</span><select id="sTg"><option value="1">Да</option><option value="0">Нет</option></select></label>
     <p class="note">Задаёт галочку «Напоминать в Telegram» у новой задачи. У существующих задач галочка не меняется.</p></div>
     <div class="grp" id="syncSect">Синхронизация через GitHub</div>
-    <div class="sect"><p class="note">Телефон и компьютер обмениваются делами через ваш <b>приватный</b> репозиторий — по кнопке ⟳ в шапке. Подключение общее для всех ваших приложений на mrtekhnik.github.io.</p>
+    <div class="sect"><p class="note">Телефон и компьютер обмениваются делами через ваш <b>приватный</b> репозиторий — сами (при открытии, после изменений, при возвращении в приложение) и по кнопке ⟳ в шапке. Подключение общее для всех ваших приложений на mrtekhnik.github.io.</p>
+    <label class="fld"><span>Проверять изменения с других устройств (пока приложение на экране)</span><select id="sEvery"><option value="30">Каждые 30 секунд</option><option value="60">Раз в минуту</option><option value="300">Раз в 5 минут</option><option value="0">Только при открытии и возвращении</option></select></label>
+    <p class="note">Проверка — один маленький запрос; изменения подтягиваются, только если они есть. В фоне проверок нет. Настройка — для этого устройства.</p>
     <label class="fld"><span>Репозиторий (имя/репозиторий)</span><input class="inp2" id="syRepo" placeholder="mrtekhnik/sync" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <label class="fld"><span>Токен доступа</span><input class="inp2" id="syTok" placeholder="github_pat_…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore></label>
     <div class="mbtns" style="margin-top:4px"><button class="btn pri" id="sy1">Сохранить и проверить</button><button class="btn" id="sy0">Отключить</button></div>
@@ -1239,6 +1241,7 @@ function renderSettings(){const v=$('#vSettings'),cs=settings.categories;
   $('#sRv').value=reviewMode();const rvh=()=>$('.r-rvh').classList.toggle('hidden',reviewMode()!=='end');rvh();
   $('#sRv').onchange=e=>{lsSet('planner.reviewMode',e.target.value);rvh();toast('Сохранено');};
   $('#sRvH').value=String(reviewHour());$('#sRvH').onchange=e=>{lsSet('planner.reviewHour',e.target.value);toast('Сохранено');};
+  $('#sEvery').value=String(syncEvery());$('#sEvery').onchange=e=>{lsSet('planner.syncEvery',e.target.value);toast('Сохранено');};
   $('#sTg').value=tgDefault()?'1':'0';$('#sTg').onchange=e=>{settings.tgDefault=e.target.value==='1';saveSettings();toast('Сохранено');};
   $('#sWeek').onchange=async e=>{settings.weekStart=+e.target.value;await saveSettings();for(const it of items.filter(x=>isQuota(x)&&x.schedule.per==='week'))await saveItem(it);};
   $('#catAdd').onclick=async()=>{const n=await askText('Новая категория','','Например, Дача');if(!n)return;if(cs.includes(n)){toast('Такая категория уже есть');return;}cs.push(n);catTouch(n);await saveSettings();renderSettings();};
@@ -1435,7 +1438,7 @@ async function syncOnce(cfg){
   if(after!==before){busy(true,'Синхронизация… запись');
     const t=await gh(cfg,'/git/trees',{method:'POST',body:{base_tree:commit.tree.sha,tree:[{path:`${SYNC_DIR}/index.json`,mode:'100644',type:'blob',content:after}]}});
     const c=await gh(cfg,'/git/commits',{method:'POST',body:{message:`Задачи ${APP_VERSION}: синхронизация (${devName()})`,tree:t.sha,parents:[head]}});
-    await gh(cfg,'/git/refs/heads/main',{method:'PATCH',body:{sha:c.sha,force:false}});}
+    await gh(cfg,'/git/refs/heads/main',{method:'PATCH',body:{sha:c.sha,force:false}});lastHead=c.sha;}else lastHead=head;
   // только после успешной записи в GitHub — применяем на устройстве, одной транзакцией
   const ns={...settings,categories:order,catMeta:Object.fromEntries(order.map(n=>[n,meta[n]])),catTomb:tomb,catOrderMod:R.catOrder.mod};
   const st={known,lastSync:Date.now()};
@@ -1539,7 +1542,17 @@ document.addEventListener('focusout',()=>{if(autoPend)setTimeout(()=>{if(!autoBl
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(autoSync,600);
   // уходим из приложения с несинхронизированными изменениями — пробуем успеть (телефон даёт странице несколько секунд)
   else if(syncDirty&&syncCfg()){quietLast=0;setTimeout(()=>quietSync(syncCfg()),50);}});
-setInterval(()=>{if(isPC()&&!document.hidden&&Date.now()-quietLast>=180000)autoSync();},30000);
+// Лёгкая проверка: один маленький запрос «изменилась ли ветка» (sha последнего коммита); полная синхронизация — только если да.
+// Интервал — в настройках (на этом устройстве): ПК по умолчанию 30 с, телефон — раз в минуту; 0 — только при открытии и возвращении
+let lastHead=null,lastCheck=0,checking=false;
+function syncEvery(){const v=lsGet('planner.syncEvery');if(v!=null&&['0','30','60','300'].includes(v))return +v;return isPC()?30:60;}
+async function lightCheck(){const cfg=syncCfg();if(!cfg||checking||syncing||document.hidden||navigator.onLine===false)return;
+  if(autoBlocked()){autoPend=true;return;}checking=true;lastCheck=Date.now();
+  try{const ref=await gh(cfg,'/git/ref/heads/main',{allow404:true});const h=ref&&ref.object&&ref.object.sha;
+    if(h&&h!==lastHead){quietLast=0;await autoSync();}else syncDot(null);}
+  catch(e){if(navigator.onLine!==false)syncDot(e);}
+  finally{checking=false;}}
+setInterval(()=>{const ev=syncEvery();if(!ev||document.hidden||!syncCfg())return;if(Date.now()-Math.max(lastCheck,quietLast)>=ev*1000)lightCheck();},5000);
 // Порядок: если в этом запуске уже синхронизировались и изменение сделано здесь — сначала пишем файл (сразу), потом синхронизация;
 // иначе (только открыли приложение) — сначала синхронизация, но не дольше 4 с, чтобы не задерживать запись.
 // При уходе из приложения синхронизироваться некогда: пишем, если изменение сделано здесь или синхронизация уже была
@@ -1565,7 +1578,7 @@ async function tgWrite(cfg,list,keepalive){
   if(!sha&&!keepalive){const info=await gh(cfg,`/contents/${TG_PATH}`,{allow404:true});sha=info&&info.sha||'';}
   const body=JSON.stringify({version:1,generated:isoLocal(new Date()),items:list},null,1);
   const r=await gh(cfg,`/contents/${TG_PATH}`,{method:'PUT',keepalive,body:{message:`Задачи ${APP_VERSION}: напоминания для бота (${devName()})`,content:b64(body),...(sha?{sha}:{})}});
-  lsSet('planner.tgSha',r&&r.content&&r.content.sha||'');}
+  lsSet('planner.tgSha',r&&r.content&&r.content.sha||'');if(r&&r.commit&&r.commit.sha)lastHead=r.commit.sha;}
 // уходим из приложения (закрыли, свернули, переключили вкладку лаунчера) — отправить сразу
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&(tgT||tgPending())){clearTimeout(tgT);tgT=0;tgExport({keepalive:true});}
   else if(document.visibilityState==='visible'&&tgPending())tgSoon();});
