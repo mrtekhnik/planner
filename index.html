@@ -252,7 +252,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.44',APP_DATE='08.12.2026';
+const APP_VERSION='2.45',APP_DATE='09.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1229,7 +1229,7 @@ function renderSettings(){const v=$('#vSettings'),cs=settings.categories;
     <p class="note">Задаёт галочку «Напоминать в Telegram» у новой задачи. У существующих задач галочка не меняется.</p></div>
     <div class="grp" id="syncSect">Синхронизация через GitHub</div>
     <div class="sect"><p class="note">Телефон и компьютер обмениваются делами через ваш <b>приватный</b> репозиторий — сами (при открытии, после изменений, при возвращении в приложение) и по кнопке ⟳ в шапке. Подключение общее для всех ваших приложений на mrtekhnik.github.io.</p>
-    <label class="fld"><span>Проверять изменения с других устройств (пока приложение на экране)</span><select id="sEvery"><option value="30">Каждые 30 секунд</option><option value="60">Раз в минуту</option><option value="300">Раз в 5 минут</option><option value="0">Только при открытии и возвращении</option></select></label>
+    <label class="fld"><span>Проверять изменения с других устройств (пока приложение на экране)</span><select id="sEvery"><option value="30">Каждые 30 секунд</option><option value="60">Раз в минуту</option><option value="180">Раз в 3 минуты</option><option value="300">Раз в 5 минут</option><option value="0">Только при открытии и возвращении</option></select></label>
     <p class="note">Проверка — один маленький запрос; изменения подтягиваются, только если они есть. В фоне проверок нет. Настройка — для этого устройства.</p>
     <label class="fld"><span>Репозиторий (имя/репозиторий)</span><input class="inp2" id="syRepo" placeholder="mrtekhnik/sync" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <label class="fld"><span>Токен доступа</span><input class="inp2" id="syTok" placeholder="github_pat_…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore></label>
@@ -1492,7 +1492,8 @@ function tgItems(){const today=todayStr(),out=[];
     // разовое дело, не сделанное в срок: при настройке «переносится без пометки» уходит боту как сегодняшнее
     // (без «просрочено»), как и в приложении; повторы с «Переносить, пока не отмечу» и «до срока» — с настоящим сроком (контроль)
     const carry=c.E<today&&overdueMode()==='carry'&&!isRepeat(it)&&!it.rem;
-    const due=carry?today:c.E,from=c.A&&c.A<due?c.A:due,key=due;
+    // перенесённое — целиком сегодняшнее: и срок, и «напоминать с» (иначе бот покажет его «в течение срока»)
+    const due=carry?today:c.E,from=carry?today:c.A&&c.A<due?c.A:due,key=due;
     const x={id:`planner:${it.id}:${key}`,source:'planner',title:'Задачи',text:it.text,due,remindFrom:from};
     // время напоминания: своё время, иначе время дела; нет ни того, ни другого — поля time нет (утренняя сводка)
     // перенесённое с прошлых дней разовое дело — без времени: строкой в утренней сводке, а не сообщением каждый день
@@ -1545,7 +1546,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 // Лёгкая проверка: один маленький запрос «изменилась ли ветка» (sha последнего коммита); полная синхронизация — только если да.
 // Интервал — в настройках (на этом устройстве): ПК по умолчанию 30 с, телефон — раз в минуту; 0 — только при открытии и возвращении
 let lastHead=null,lastCheck=0,checking=false;
-function syncEvery(){const v=lsGet('planner.syncEvery');if(v!=null&&['0','30','60','300'].includes(v))return +v;return isPC()?30:60;}
+function syncEvery(){const v=lsGet('planner.syncEvery');if(v!=null&&['0','30','60','180','300'].includes(v))return +v;return isPC()?30:60;}
 async function lightCheck(){const cfg=syncCfg();if(!cfg||checking||syncing||document.hidden||navigator.onLine===false)return;
   if(autoBlocked()){autoPend=true;return;}checking=true;lastCheck=Date.now();
   try{const ref=await gh(cfg,'/git/ref/heads/main',{allow404:true});const h=ref&&ref.object&&ref.object.sha;
