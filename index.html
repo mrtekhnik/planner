@@ -213,6 +213,21 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 .r-mm{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .r-mm .rad{display:flex;align-items:center;gap:8px;min-height:40px;font-size:16px}.r-mm .rad input{width:20px;height:20px}
 #ov:has(#mbox.edit){align-items:flex-start}
+/* окно «Дело»/«Напоминание» — компактно, чтобы помещалось на экране телефона */
+#mbox.edit{padding-top:12px}
+#mbox.edit h3{font-size:18px;margin:0 0 2px}
+#mbox.edit .fld{margin:4px 0}
+#mbox.edit .fld>span{font-size:12px;margin-bottom:2px}
+#mbox.edit .fld input,#mbox.edit .fld select,#mbox.edit .fld textarea,#mbox.edit .f-time,#mbox.edit .f-rt{min-height:40px;padding:6px 10px}
+#mbox.edit .f-text{min-height:40px;max-height:96px;resize:none;overflow-y:auto}
+#mbox.edit .c-time{width:40px;height:40px;min-height:40px}
+#mbox.edit .seg button{min-height:38px}
+#mbox.edit .rcust{padding:6px 8px;margin:0 0 4px}
+#mbox.edit .rcust input[type=number],#mbox.edit .rcust select,#mbox.edit .r-endk select,#mbox.edit .r-endk input{min-height:38px}
+#mbox.edit .r-rem{margin:6px 0}#mbox.edit .r-rem summary{min-height:40px}
+#mbox.edit .tgl{min-height:38px;margin:0 0 2px}
+#mbox.edit .ck-add{min-height:34px}
+#mbox.edit .mbar{padding-top:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}#mbox.edit .mbar .btn{min-height:42px}
 .rs b{margin-right:6px}.rs.past:not(.on) span{color:var(--muted)}
 .rr{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:6px;font-size:16px}
 .rr small{display:block;color:var(--muted);margin-top:3px;font-size:13px}
@@ -271,7 +286,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.55',APP_DATE='11.12.2026';
+const APP_VERSION='2.56',APP_DATE='11.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -535,7 +550,13 @@ function setKbMode(on,visBottom){const r=document.documentElement,m=$('#main'),w
   else{const y=m.scrollTop;r.classList.remove('kbopen');window.scrollTo(0,y);}}
 const scroller=()=>document.documentElement.classList.contains('kbopen')?$('#main'):null;
 function scrollList(dy){const sc=scroller();if(sc)sc.scrollTop+=dy;else window.scrollBy(0,dy);}
-function vvSync(e){if(vvRaf)return;vvRaf=requestAnimationFrame(()=>{vvRaf=0;const a=visArea();
+// пока открыт системный выбор (список, дата, время), окно не двигаем: клавиатура, закрываясь под ним, сдвигала бы окно,
+// и Android сразу закрывал выбор («дёргается» с первого раза). После выбора — подстраиваемся
+const pickerOpen=()=>{const a=document.activeElement;return !!(a&&$('#mbox').contains(a)&&(a.tagName==='SELECT'||a.tagName==='INPUT'&&!KB_INP.test(a.type)&&a.type!=='checkbox'&&a.type!=='radio'));};
+let vvDeferred=false;
+$('#mbox').addEventListener('focusout',()=>{if(vvDeferred){vvDeferred=false;setTimeout(()=>vvSync({type:'resize'}),50);}});
+$('#mbox').addEventListener('change',e=>{if(vvDeferred&&e.target&&e.target.tagName!=='TEXTAREA'){vvDeferred=false;setTimeout(()=>vvSync({type:'resize'}),50);}});
+function vvSync(e){if(pickerOpen()){vvDeferred=true;return;}if(vvRaf)return;vvRaf=requestAnimationFrame(()=>{vvRaf=0;const a=visArea();
   if(!e||e.type==='resize'){const kb=Math.max(0,Math.round(innerHeight-a.bottom));if(Math.abs(kb-lastKb)>2){lastKb=kb;document.documentElement.style.setProperty('--kb',kb+'px');setKbMode(kb>60,a.bottom);}}
   fitOverlay();});}
 {const vv=hostVV();if(vv){vv.addEventListener('resize',vvSync);vv.addEventListener('scroll',vvSync);}}
@@ -825,7 +846,8 @@ document.querySelectorAll('#addWhen button,#addTimeBtn,#addBtn').forEach(b=>b.ad
 document.querySelectorAll('#addWhen button').forEach(b=>b.onclick=()=>{addWhen=b.dataset.w;renderAddWhen();});
 // время новой задачи — в своём окне: скрытое поле времени на Android во фрейме лаунчера срабатывало через раз
 $('#addTimeBtn').onclick=async()=>{const a=document.activeElement;if(a&&a.blur)a.blur();  // клавиатура закрывается до окна, а не во время касания
-  const v=await askTime(addTime);if(v===null)return;addTime=v;renderAddWhen();};
+  const v=await askTime(addTime);if(v===null)return;addTime=v;renderAddWhen();
+  if(addTime&&!$('#addInp').value.trim())setTimeout(()=>$('#addInp').focus(),0);};   // время выбрано — сразу вводить текст (клавиатура)
 function askTime(value){return modal((box,close)=>{const q=['08:00','09:00','12:00','15:00','18:00','20:00'];
   box.innerHTML=`<h3>Время задачи</h3><div class="tq">${q.map(t=>`<button class="btn" data-t="${t}">${t}</button>`).join('')}</div>
     <label class="fld"><span>Или своё время</span><input type="time" class="inp" style="width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:#f7f9fb"></label>
@@ -835,7 +857,7 @@ function askTime(value){return modal((box,close)=>{const q=['08:00','09:00','12:
   box.querySelectorAll('.tq button').forEach(b=>b.onclick=()=>close(b.dataset.t));
   box.querySelector('[data-a=c]').onclick=()=>close(null);box.querySelector('[data-a=none]').onclick=()=>close('');
   box.querySelector('[data-a=ok]').onclick=()=>close(isTime(i.value)?i.value:'');});}
-$('#addTime').addEventListener('change',e=>{if(isTime(e.target.value)){addTime=e.target.value;renderAddWhen();}});
+$('#addTime').addEventListener('change',e=>{if(isTime(e.target.value)){addTime=e.target.value;renderAddWhen();if(!$('#addInp').value.trim())setTimeout(()=>$('#addInp').focus(),0);}});
 // время прямо в тексте: «Позвонить 18:00», «в 9:30»
 function takeTime(text){const m=text.match(/(^|\s)(?:в\s+)?([01]?\d|2[0-3]):([0-5]\d)(?=\s|$)/i);
   if(!m)return {text,time:null};return {text:(text.slice(0,m.index)+m[1]+text.slice(m.index+m[0].length)).replace(/\s{2,}/g,' ').trim(),time:pad(+m[2])+':'+m[3]};}
@@ -1194,7 +1216,7 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
     const cats=[...settings.categories];if(src.category&&!cats.includes(src.category))cats.push(src.category);
     box.classList.add('edit');
     box.innerHTML=`<h3>${mode?(isNew?'Новое напоминание':'Напоминание'):isNew?'Новое дело':'Дело'}</h3><div class="mscroll">
-    <label class="fld"><span>${mode?'Текст напоминания':'Что сделать'}</span><textarea class="f-text" rows="2" maxlength="500"></textarea></label><p class="dupw hidden"></p>
+    <label class="fld"><span>${mode?'Текст напоминания':'Что сделать'}</span><textarea class="f-text" rows="1" maxlength="500"></textarea></label><p class="dupw hidden"></p>
     <div class="fld r-mode"><span>Вид</span><div class="seg s-mode"><button data-v="due">До срока</button><button data-v="time">По времени</button></div><p class="note n-mode"></p></div>
     <div class="row2 r-when"><label class="fld r-kind"><span>Когда</span><select class="f-kind"><option value="day">День</option><option value="week">На неделю</option><option value="range">С … по …</option><option value="none">Без даты</option></select></label>
       <label class="fld r-date"><span class="l-date">Дата</span><input type="date" class="f-date"></label></div>
@@ -1225,6 +1247,9 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
     <div class="mbar">${isNew?'':`<button class="btn arcb" data-a="arc" aria-label="В архив" title="В архив">${ic('arch')}</button>`}<button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok">Сохранить</button></div>`;
     const q=s=>box.querySelector(s),qa=s=>box.querySelectorAll(s);
     q('.r-mode').classList.toggle('hidden',!mode);
+    {const t=q('.f-text'),g=()=>{t.style.height='auto';t.style.height=Math.min(96,t.scrollHeight+2)+'px';};t.addEventListener('input',g);requestAnimationFrame(g);}
+    // у напоминания «Первый раз» и «Повтор» — в одну строку (поля «Когда» у него нет)
+    if(mode)q('.r-when').appendChild(q('.r-rep'));
     // «Когда» и «Повтор» — по образцу Google Календаря: дата (первый раз) + повтор; «Другое…» — каждые N, дни, «вторая среда»
     const WDP=['','понедельникам','вторникам','средам','четвергам','пятницам','субботам','воскресеньям'];
     const dOf=()=>{const v=q('.f-date').value;return isDate(v)?v:today;};
@@ -1298,10 +1323,10 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
       else{q('.s-rt').parentElement.classList.remove('hidden');q('.s-rt').classList.remove('hidden');q('.n-rt').classList.remove('hidden');q('.r-ck').classList.remove('hidden');}
       if(mode==='due')q('.r-keep').classList.add('hidden');
       qa('.s-mode button').forEach(b=>b.classList.toggle('on',b.dataset.v===mode));
-      q('.n-mode').textContent=mode==='time'?'В нужное время бот пришлёт сообщение. Пропущенное время сгорает, в «День» не попадает.':'Оплаты, подписки, пополнения: напомнить заранее, висит в «Дне» и в боте, пока не отмечено «Готово».';
+      q('.n-mode').classList.toggle('hidden',!isNew);q('.n-mode').textContent=mode==='time'?'В нужное время бот пришлёт сообщение. Пропущенное время сгорает, в «День» не попадает.':'Оплаты, подписки, пополнения: напомнить заранее, висит в «Дне» и в боте, пока не отмечено «Готово».';
       void rep;};
     qa('.s-mode button').forEach(b=>b.onclick=()=>{mode=b.dataset.v;if(isNew)q('.f-rep').value=mode==='due'?'monthly':'daily';fillRep();if(mode==='due')q('.r-rem').open=true;upd();});
-    if(mode==='due')q('.r-rem').open=true;
+    if(mode==='due'&&isNew)q('.r-rem').open=true;
     q('.f-kind').onchange=upd;q('.f-rep').onchange=()=>{curRep=q('.f-rep').value;if(curRep==='custom'&&!days.length)days=[wdOf(dOf())];upd();};q('.f-unit').onchange=upd;q('.f-ev').oninput=upd;q('.f-endk').onchange=upd;q('.f-qper').onchange=upd;
     q('.f-date').addEventListener('change',()=>{if(q('.f-rep').value!=='custom')days=[wdOf(dOf())];upd();});
     qa('[name=mm]').forEach(r=>r.onchange=upd);
