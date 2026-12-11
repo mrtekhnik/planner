@@ -73,6 +73,7 @@ body.dragging .it:not(.drag){opacity:.85}
 .dnr{display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:6px;min-height:52px;color:var(--muted)}
 .dnr .dn-take{width:44px;height:52px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--muted)}
 .dnr .dn-t{flex:1;min-width:0;padding:6px 0 6px 14px;font-size:16px;color:var(--text,#1e293b);cursor:pointer}
+.dn-info{margin:0 0 10px}.dn-info .note{display:block;margin-top:4px}
 .dbg{display:table;margin-top:3px;padding:1px 7px;border-radius:6px;background:#e7f6ec;color:#1f7a3d;font-size:12px;font-style:normal;font-weight:500;line-height:18px}
 .dnr .dn-e,.dnr .dn-x{width:40px;height:52px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--muted)}.dnr svg{width:18px;height:18px}
 .pw{display:flex;align-items:center;border-bottom:1px solid var(--line)}.pw .pick{border-bottom:0;flex:1;min-width:0}
@@ -270,7 +271,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.51',APP_DATE='11.12.2026';
+const APP_VERSION='2.52',APP_DATE='11.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -733,8 +734,37 @@ async function renameStock(it,v){v=(v||'').trim();if(!v||v===it.text)return;for(
 // × на складе: выполненное — убрать из списка (история не меняется); невыполненное — удалить (можно вернуть)
 async function dropStock(it){if(isDoneSugg(it)){const l=sameDone(it);for(const x of l){x.noSuggest=true;await saveItem(x);}return async()=>{for(const x of l){delete x.noSuggest;await saveItem(x);}};}
   const before=clone(it);await removeItem(it.id);return async()=>{await unpurge([before.id]);await putRaw(before);};}
+// окно «Дело» для выполненного ранее: текст, категория, чек-лист, примечание — для нового дела; «Когда» — взять ещё раз.
+// Текст меняется у всех выполненных с этим текстом; отметки о выполнении не меняются
+function editDone(it){const today=todayStr(),cd=closedDay(it);
+  return modal((box,close)=>{const cats=[...settings.categories];if(it.category&&!cats.includes(it.category))cats.push(it.category);
+    box.classList.add('edit');
+    box.innerHTML=`<h3>Дело</h3><div class="mscroll">
+    <p class="dn-info"><em class="dbg">✓ сделано ${esc(fmtDay(cd,today))}</em><small class="note">Изменения войдут в новое дело, когда возьмёте его</small></p>
+    <label class="fld"><span>Что сделать</span><textarea class="f-text" rows="2" maxlength="500"></textarea></label>
+    <label class="fld"><span>Когда</span><select class="f-take"><option value="">Не брать — оставить в списке</option><option value="today">Взять на сегодня</option><option value="tomorrow">Взять на завтра</option><option value="week">Взять на эту неделю</option><option value="nextweek">Взять на следующую неделю</option><option value="none">Взять без даты</option></select></label>
+    <label class="fld"><span>Категория</span><select class="f-cat"><option value="">—</option>${cats.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label>
+    <div class="fld r-ck"><span>Чек-лист</span><div class="ckl"></div><button type="button" class="lnk sm ck-add"><b class="ck1">+ Чек-лист</b><b class="ck2">+ пункт</b></button></div>
+    <label class="fld"><span>Примечание</span><textarea class="f-note" rows="1" maxlength="5000"></textarea></label></div>
+    <div class="mbar"><button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok">Сохранить</button></div>`;
+    const q=x=>box.querySelector(x);q('.f-text').value=it.text;q('.f-note').value=it.note||'';q('.f-cat').value=it.category||'';
+    const ckl=q('.ckl'),ckRow=(x,after)=>{const r=document.createElement('div');r.className='ckr';
+      r.innerHTML=`<input class="ckt" maxlength="200" placeholder="Пункт"><button type="button" class="clr ckx" aria-label="Удалить пункт">${ic('x')}</button>`;
+      r.querySelector('.ckt').value=x.t;r.querySelector('.ckx').onclick=()=>r.remove();
+      r.querySelector('.ckt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();ckRow({t:''},r).querySelector('.ckt').focus();}});
+      if(after)after.after(r);else ckl.appendChild(r);return r;};
+    for(const x of (Array.isArray(it.check)?it.check:[]))ckRow(x);
+    q('.ck-add').onclick=()=>ckRow({t:''}).querySelector('.ckt').focus();
+    const okb=q('[data-a=ok]');q('.f-take').onchange=()=>{okb.textContent=q('.f-take').value?'Взять':'Сохранить';};
+    q('[data-a=c]').onclick=()=>close(null);
+    okb.onclick=async()=>{const v=q('.f-text').value.trim();if(!v){q('.f-text').focus();return;}
+      await renameStock(it,v);
+      const ck=[...ckl.querySelectorAll('.ckt')].map(e=>e.value.trim()).filter(Boolean).map(t=>({t,d:true}));
+      it.category=q('.f-cat').value||null;it.note=q('.f-note').value.trim();if(ck.length)it.check=ck;else delete it.check;await saveItem(it);
+      const k=q('.f-take').value;close(true);
+      if(k){const n=await copyDone(it,k);render();showUndo('Добавлено: '+TAKE_L[k],()=>removeItem(n.id));}else render();};});}
 function bindDoneRows(root){root.querySelectorAll('.dnr').forEach(r=>{const it=byId(r.dataset.id);if(!it)return;
-  const ed=async()=>{if(!isDoneSugg(it)){editItem(it);return;}const v=await askText('Изменить текст',it.text);await renameStock(it,v);render();};
+  const ed=()=>isDoneSugg(it)?editDone(it):editItem(it);
   r.querySelector('.dn-take').onclick=()=>takeStock(it);r.querySelector('.dn-t').onclick=ed;r.querySelector('.dn-e').onclick=ed;
   r.querySelector('.dn-x').onclick=async()=>{const dn=isDoneSugg(it),undo=await dropStock(it);render();showUndo(dn?'Убрано из списка':'Задача удалена',async()=>{await undo();render();});};});}
 // «Выполненные» (меню): история по дням, снять отметку — галочкой
