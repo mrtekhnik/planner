@@ -71,8 +71,9 @@ body.dragging .it:not(.drag){opacity:.85}
 .pick{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;text-align:left;border-bottom:1px solid var(--line);padding:4px 2px}
 .pick i{width:24px;height:24px;border:2px solid #9aa5b3;border-radius:6px;flex:none}
 .dnr{display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:6px;min-height:52px;color:var(--muted)}
-.dnr .dn-take{width:44px;height:52px;flex:none;font-size:22px;color:var(--accent)}
-.dnr .dn-t{flex:1;min-width:0;padding:6px 0;font-size:16px;color:#475569;cursor:pointer}.dnr .dn-t small{display:block;font-size:12px;color:var(--muted)}
+.dnr .dn-take{width:44px;height:52px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.dnr .dn-t{flex:1;min-width:0;padding:6px 0 6px 14px;font-size:16px;color:var(--text,#1e293b);cursor:pointer}
+.dbg{display:table;margin-top:3px;padding:1px 7px;border-radius:6px;background:#e7f6ec;color:#1f7a3d;font-size:12px;font-style:normal;font-weight:500;line-height:18px}
 .dnr .dn-e,.dnr .dn-x{width:40px;height:52px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--muted)}.dnr svg{width:18px;height:18px}
 .pw{display:flex;align-items:center;border-bottom:1px solid var(--line)}.pw .pick{border-bottom:0;flex:1;min-width:0}
 .pw .pe,.pw .px{width:40px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--muted)}
@@ -269,7 +270,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.49',APP_DATE='11.12.2026';
+const APP_VERSION='2.50',APP_DATE='11.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -712,16 +713,16 @@ function renderAll(){const today=todayStr(),q=searchQ.trim().toLowerCase();
     // «Без даты»: невыполненные без срока, ниже — выполненные ранее (взять ещё раз, изменить текст, убрать из списка)
     const ds=doneSuggest();
     h+=tg('later','Позже',later);
-    if(none.length||ds.length){h+=`<div class="grp tg" data-tg="none">${planOpen.none?'▾':'▸'} Без даты<span class="n">${none.length}${ds.length?` + ${ds.length} ✓`:''}</span></div>`;
-      if(planOpen.none)h+=none.sort(byOrder).map(it=>rowHTML(it,today,'plan')).join('')+(ds.length?`<div class="dayh wk"><span>Выполненные ранее — взять ещё раз</span></div>`+ds.map(it=>doneRowHTML(it,today)).join(''):'');}}
+    if(none.length||ds.length){h+=`<div class="grp tg" data-tg="none">${planOpen.none?'▾':'▸'} Без даты<span class="n">${none.length+ds.length}</span></div>`;
+      if(planOpen.none)h+=none.sort(byOrder).map(it=>rowHTML(it,today,'plan')).join('')+ds.map(it=>doneRowHTML(it,today)).join('');}}
   if(q){const ds=doneSuggest(200).filter(it=>(it.text+' '+(it.note||'')).toLowerCase().includes(q)&&(!catQ||(catQ==='-'?!it.category:it.category===catQ)));
-    if(ds.length)h=(list.length?h:'')+`<div class="grp"><span>Выполненные ранее</span><span class="n">${ds.length}</span></div>`+ds.map(it=>doneRowHTML(it,today)).join('');}
+    if(ds.length)h=(list.length?h:'')+ds.map(it=>doneRowHTML(it,today)).join('');}
   $('#allList').innerHTML=h;
   $('#allList').querySelectorAll('.dayh[data-d]').forEach(b=>b.onclick=()=>editItem(null,{type:'once',date:b.dataset.d}));
   $('#allList').querySelectorAll('.pw').forEach(b=>b.onclick=()=>planDay(b.dataset.w));
   $('#allList').querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{planOpen[b.dataset.tg]=!planOpen[b.dataset.tg];renderAll();});
   bindDoneRows($('#allList'));}
-function doneRowHTML(it,today){const cd=closedDay(it);return `<div class="dnr" data-id="${esc(it.id)}"><button class="dn-take" aria-label="Взять ещё раз">↺</button><span class="dn-t">${esc(it.text)}<small>сделано ${esc(fmtDay(cd,today))}</small></span><button class="dn-e" aria-label="Изменить текст">${ic('edit')}</button><button class="dn-x" aria-label="Убрать из списка">${ic('x')}</button></div>`;}
+function doneRowHTML(it,today){const cd=closedDay(it);return `<div class="dnr" data-id="${esc(it.id)}"><span class="dn-t">${esc(it.text)}<em class="dbg">✓ сделано ${esc(fmtDay(cd,today))}</em></span><button class="dn-e" aria-label="Изменить текст">${ic('edit')}</button><button class="dn-x" aria-label="Убрать из списка">${ic('x')}</button><button class="dn-take" aria-label="Взять ещё раз">${ic('move')}</button></div>`;}
 function bindDoneRows(root){root.querySelectorAll('.dnr').forEach(r=>{const it=byId(r.dataset.id);if(!it)return;
   const take=async()=>{const k=await choose('Взять ещё раз',`«${it.text}»`,[{k:'today',l:'На сегодня',cls:'pri'},{k:'tomorrow',l:'На завтра'},{k:'week',l:'На эту неделю'},{k:'nextweek',l:'На следующую неделю'},{k:'none',l:'Без даты'}]);
     if(!k)return;const n=await copyDone(it,k);render();showUndo('Добавлено: '+({today:'на сегодня',tomorrow:'на завтра',week:'на эту неделю',nextweek:'на следующую неделю',none:'без даты'}[k]),()=>removeItem(n.id));};
@@ -1025,7 +1026,7 @@ async function planDay(target){target=PLAN_T[target]?target:'today';const today=
       const cand=planCands(target,today);let h='',last='';
       for(const [it,g] of cand){if(g!==last){h+=`<div class="grp pg">${g}</div>`;last=g;}
         const c=calc(it,today),cd=isDoneSugg(it)?closedDay(it):null;
-        if(cd){h+=`<div class="pw" data-t="${esc(it.text.toLowerCase())}"><button class="pick${picked.has(it.id)?' on':''}" data-id="${esc(it.id)}" data-copy="1"><i></i><span>${esc(it.text)}<small> · сделано ${esc(fmtDay(cd,today))}</small></span></button><button class="pe" data-id="${esc(it.id)}" aria-label="Изменить текст">${ic('edit')}</button><button class="px" data-id="${esc(it.id)}" aria-label="Убрать из списка">${ic('x')}</button></div>`;continue;}
+        if(cd){h+=`<div class="pw" data-t="${esc(it.text.toLowerCase())}"><button class="pick${picked.has(it.id)?' on':''}" data-id="${esc(it.id)}" data-copy="1"><i></i><span>${esc(it.text)}<em class="dbg">✓ сделано ${esc(fmtDay(cd,today))}</em></span></button><button class="pe" data-id="${esc(it.id)}" aria-label="Изменить текст">${ic('edit')}</button><button class="px" data-id="${esc(it.id)}" aria-label="Убрать из списка">${ic('x')}</button></div>`;continue;}
         h+=`<button class="pick" data-id="${esc(it.id)}" data-t="${esc(it.text.toLowerCase())}"><i></i><span>${esc(it.text)}${cd?`<small> · сделано ${esc(fmtDay(cd,today))}</small>`:c.E&&c.E!==today&&g!=='Эта неделя'&&g!=='Следующая неделя'?`<small> · ${esc(fmtDay(c.E,today))}</small>`:''}</span></button>`;}
       const m=box.querySelector('.mscroll');m.innerHTML=h||'<p class="note">Нечего добавить — всё уже запланировано.</p>';m.scrollTop=0;
       m.querySelectorAll('.pick').forEach(b=>b.onclick=()=>{const id=b.dataset.id;picked.has(id)?picked.delete(id):picked.add(id);b.classList.toggle('on',picked.has(id));lab();});
