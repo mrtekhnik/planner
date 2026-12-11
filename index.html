@@ -70,6 +70,12 @@ body.dragging .it:not(.drag){opacity:.85}
 .mv svg.i{width:22px;height:22px}
 .pick{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;text-align:left;border-bottom:1px solid var(--line);padding:4px 2px}
 .pick i{width:24px;height:24px;border:2px solid #9aa5b3;border-radius:6px;flex:none}
+.pw{display:flex;align-items:center;border-bottom:1px solid var(--line)}.pw .pick{border-bottom:0;flex:1;min-width:0}
+.pw .pe,.pw .px{width:40px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.pw .pe svg,.pw .px svg{width:18px;height:18px}
+.pw .pei{flex:1;min-width:0;min-height:44px;border:1px solid var(--accent);border-radius:10px;padding:0 10px;font-size:16px;margin:2px 0}
+.pw .pe.ok{color:var(--accent);font-size:20px;font-weight:700}
+.pw.gone{justify-content:space-between;color:var(--muted);font-size:14px;min-height:44px;padding:0 2px}
 .pick.on i{background:var(--ok);border-color:var(--ok);box-shadow:inset 0 0 0 3px #fff}
 .pick small{color:var(--muted)}
 #catSel{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 8px;background:var(--card);max-width:42%}
@@ -259,7 +265,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.47',APP_DATE='11.12.2026';
+const APP_VERSION='2.48',APP_DATE='11.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -977,7 +983,8 @@ function planCands(target,today){const ws=weekStartOf(today),nws=addDays(ws,7),l
   // тексты, которые уже есть среди невыполненных, не предлагаем
   const open=new Set(items.filter(it=>!it.archived&&isPlanTask(it)&&!isClosed(it)).map(it=>normText(it.text))),seen=new Set();
   const done=items.filter(it=>isPlanTask(it)&&!isRepeat(it)&&isClosed(it)).sort((a,b)=>(closedDay(b)||'')<(closedDay(a)||'')?-1:1);
-  for(const it of done){const n=normText(it.text);if(!n||open.has(n)||seen.has(n))continue;seen.add(n);cand.push([it,'Выполненные ранее']);if(seen.size>=60)break;}
+  const hid=new Set(done.filter(it=>it.noSuggest).map(it=>normText(it.text)));   // «убрано из списка» — по тексту
+  for(const it of done){const n=normText(it.text);if(!n||open.has(n)||seen.has(n)||hid.has(n))continue;seen.add(n);cand.push([it,'Выполненные ранее']);if(seen.size>=60)break;}
   return cand;}
 async function planDay(target){target=PLAN_T[target]?target:'today';const today=todayStr(),picked=new Set();
   const ok=await modal((box,close)=>{box.classList.add('edit');
@@ -985,15 +992,28 @@ async function planDay(target){target=PLAN_T[target]?target:'today';const today=
       <input type="search" class="pq" placeholder="Поиск" style="width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;margin:0 0 6px;background:#f7f9fb;flex:none"><div class="mscroll"></div>
       <div class="mbar"><button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok"></button></div>`;
     const okb=box.querySelector('[data-a=ok]'),lab=()=>{okb.textContent=PLAN_T[target][1]+(picked.size?` (${picked.size})`:'');};
-    const filt=()=>{const v=box.querySelector('.pq').value.trim().toLowerCase();box.querySelectorAll('.pick').forEach(b=>b.classList.toggle('hidden',!!v&&!b.dataset.t.includes(v)));
+    const filt=()=>{const v=box.querySelector('.pq').value.trim().toLowerCase();box.querySelectorAll('.mscroll [data-t]').forEach(b=>b.classList.toggle('hidden',!!v&&!b.dataset.t.includes(v)));
       box.querySelectorAll('.pg').forEach(g=>{let n=g.nextElementSibling,any=false;while(n&&!n.classList.contains('pg')){if(!n.classList.contains('hidden'))any=true;n=n.nextElementSibling;}g.classList.toggle('hidden',!any);});};
-    const draw=()=>{picked.clear();box.querySelectorAll('.s-tgt button').forEach(b=>b.classList.toggle('on',b.dataset.v===target));
+    const draw=keep=>{if(!keep)picked.clear();box.querySelectorAll('.s-tgt button').forEach(b=>b.classList.toggle('on',b.dataset.v===target));
       const cand=planCands(target,today);let h='',last='';
       for(const [it,g] of cand){if(g!==last){h+=`<div class="grp pg">${g}</div>`;last=g;}
         const c=calc(it,today),cd=g==='Выполненные ранее'?closedDay(it):null;
-        h+=`<button class="pick" data-id="${esc(it.id)}"${cd?' data-copy="1"':''} data-t="${esc(it.text.toLowerCase())}"><i></i><span>${esc(it.text)}${cd?`<small> · сделано ${esc(fmtDay(cd,today))}</small>`:c.E&&c.E!==today&&g!=='Эта неделя'&&g!=='Следующая неделя'?`<small> · ${esc(fmtDay(c.E,today))}</small>`:''}</span></button>`;}
+        if(cd){h+=`<div class="pw" data-t="${esc(it.text.toLowerCase())}"><button class="pick${picked.has(it.id)?' on':''}" data-id="${esc(it.id)}" data-copy="1"><i></i><span>${esc(it.text)}<small> · сделано ${esc(fmtDay(cd,today))}</small></span></button><button class="pe" data-id="${esc(it.id)}" aria-label="Изменить текст">${ic('edit')}</button><button class="px" data-id="${esc(it.id)}" aria-label="Убрать из списка">${ic('x')}</button></div>`;continue;}
+        h+=`<button class="pick" data-id="${esc(it.id)}" data-t="${esc(it.text.toLowerCase())}"><i></i><span>${esc(it.text)}${cd?`<small> · сделано ${esc(fmtDay(cd,today))}</small>`:c.E&&c.E!==today&&g!=='Эта неделя'&&g!=='Следующая неделя'?`<small> · ${esc(fmtDay(c.E,today))}</small>`:''}</span></button>`;}
       const m=box.querySelector('.mscroll');m.innerHTML=h||'<p class="note">Нечего добавить — всё уже запланировано.</p>';m.scrollTop=0;
       m.querySelectorAll('.pick').forEach(b=>b.onclick=()=>{const id=b.dataset.id;picked.has(id)?picked.delete(id):picked.add(id);b.classList.toggle('on',picked.has(id));lab();});
+      // выполненные ранее: ✎ — изменить текст (у всех выполненных с этим текстом), × — убрать из списка (история «Выполненных» не меняется)
+      const sameDone=it=>{const n=normText(it.text);return items.filter(x=>isPlanTask(x)&&!isRepeat(x)&&isClosed(x)&&normText(x.text)===n);};
+      m.querySelectorAll('.pe').forEach(b=>b.onclick=()=>{const it=byId(b.dataset.id);if(!it)return;const w=b.closest('.pw');
+        w.innerHTML=`<input class="pei" maxlength="500"><button class="pe ok" aria-label="Сохранить">✓</button>`;const inp=w.querySelector('.pei');inp.value=it.text;inp.focus();inp.select();
+        let doneE=false;const fin=async ok=>{if(doneE)return;doneE=true;const v=inp.value.trim();
+          if(ok&&v&&v!==it.text){for(const x of sameDone(it)){x.text=v;await saveItem(x);}}draw(true);};
+        inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();fin(true);}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();fin(false);}});
+        w.querySelector('.ok').onpointerdown=e=>{e.preventDefault();fin(true);};inp.addEventListener('blur',()=>fin(true));});
+      m.querySelectorAll('.px').forEach(b=>b.onclick=async()=>{const it=byId(b.dataset.id);if(!it)return;const l=sameDone(it),w=b.closest('.pw');picked.delete(it.id);lab();
+        for(const x of l){x.noSuggest=true;await saveItem(x);}
+        w.removeAttribute('data-t');w.className='pw gone';w.innerHTML=`<span>«${esc(it.text)}» убрано из списка</span><button class="lnk sm">Вернуть</button>`;
+        w.querySelector('button').onclick=async()=>{for(const x of l){delete x.noSuggest;await saveItem(x);}draw(true);};});
       lab();filt();};
     box.querySelectorAll('.s-tgt button').forEach(b=>b.onclick=()=>{if(b.dataset.v!==target){target=b.dataset.v;draw();}});
     box.querySelector('.pq').oninput=filt;draw();
