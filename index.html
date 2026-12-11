@@ -57,7 +57,7 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .it.dr{padding-left:0}
 .ibtn.on{background:rgba(255,255,255,.18);border-radius:10px}
 #syncBtn{position:relative}#syncBtn.err::after{content:'';position:absolute;top:8px;right:8px;width:10px;height:10px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 2px #1e293b}
-.hdl{width:44px;min-height:52px;align-self:stretch;margin-left:-6px;flex:none;display:flex;align-items:center;justify-content:center;color:#7d8a9b;touch-action:none;cursor:grab}
+.hdl{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;width:44px;min-height:52px;align-self:stretch;margin-left:-6px;flex:none;display:flex;align-items:center;justify-content:center;color:#7d8a9b;touch-action:none;cursor:grab}
 .hdl svg.i{width:24px;height:24px;fill:currentColor;stroke:none}
 .it.drag{position:relative;z-index:3;box-shadow:0 8px 22px rgba(0,0,0,.25);border-color:var(--accent);background:#eef4ff}
 body.dragging{user-select:none;-webkit-user-select:none}
@@ -286,7 +286,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.60',APP_DATE='11.12.2026';
+const APP_VERSION='2.61',APP_DATE='11.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -633,7 +633,9 @@ window.addEventListener('popstate',()=>{
 
 /* ---------- отрисовка ---------- */
 let lastToday=todayStr();
-function render(){lastToday=todayStr();
+// во время перетаскивания список не перерисовываем (иначе строка «выпадает» из пальца) — отложим до отпускания
+let renderLater=false,drag=null;
+function render(){if(drag){renderLater=true;return;}renderLater=false;lastToday=todayStr();
   if(!screen&&tab==='today')renderToday();else if(!screen&&tab==='all')renderAll();else if(!screen&&tab==='rem')renderRem();
   else if(screen==='archive')renderArchive();else if(screen==='settings')renderSettings();else if(screen==='cal')renderCal();else if(screen==='done')renderDone();else if(screen==='reviews')renderReviews();}
 const isTask=it=>!it.kind||it.kind==='task';
@@ -1115,7 +1117,6 @@ async function planDay(target){target=PLAN_T[target]?target:'today';const today=
   render();showUndo(`${PLAN_T[target][2]}: ${befores.length+made.length}`,async()=>{for(const b of befores)await putRaw(b);for(const id of made)await removeItem(id);});}
 
 // перетаскивание за ⋮⋮ внутри раздела — свой порядок
-let drag=null;
 document.addEventListener('pointerdown',e=>{const h=e.target.closest('#todayList .hdl,#allList .hdl');if(!h||!selMode)return;e.preventDefault();
   const row=h.closest('.it'),sec=row.parentElement;drag={row,sec,id:row.dataset.id,y:e.clientY,moved:false};row.classList.add('drag');document.body.classList.add('dragging');
   try{navigator.vibrate&&navigator.vibrate(15);}catch(_){}
@@ -1144,7 +1145,7 @@ async function planDrop(it,t){const today=todayStr(),sc=it.schedule||{type:'none
   if(t.k==='none'){if(sc.type==='none')return 'same';await moveTo(it,'none');return 'ok';}
   return 'same';}
 setInterval(()=>{if(!drag||drag.lastY==null)return;const v=dragEdge(drag.lastY);if(v){scrollList(v);dragPlace(drag.lastY);drag.moved=true;}},30);
-async function endDrag(){if(!drag)return;const {row,sec,moved}=drag;drag=null;if(autoPend)setTimeout(autoSync,600);row.classList.remove('drag');document.body.classList.remove('dragging');if(!moved)return;
+async function endDrag(){if(!drag)return;const {row,sec,moved}=drag;drag=null;if(autoPend)setTimeout(autoSync,600);row.classList.remove('drag');document.body.classList.remove('dragging');if(!moved){if(renderLater)render();return;}
   if(sec.id==='allList'){const it=byId(row.dataset.id);if(it){const before=clone(it),r=await planDrop(it,planDropTarget(row));
     if(r==='no'){toast('Повторяющееся — только на другой день');render();return;}
     if(r==='ok'){await saveItem(it);const d=planDropTarget(row);
@@ -1152,6 +1153,8 @@ async function endDrag(){if(!drag)return;const {row,sec,moved}=drag;drag=null;if
   const ids=[...sec.querySelectorAll('.it')].map(r=>r.dataset.id);let n=0;
   for(const id of ids){const it=byId(id);n+=1000;if(it&&it.order!==n){it.order=n;await saveItem(it);}}render();}
 ['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,endDrag));
+// на телефоне пока тянем — страница не прокручивается и браузер не забирает жест себе
+document.addEventListener('touchmove',e=>{if(drag&&e.cancelable)e.preventDefault();},{passive:false});
 
 // касание — изменить; долгое нажатие / правая кнопка — меню
 let lpT=0,lpFired=false,lpX=0,lpY=0;
@@ -1169,7 +1172,8 @@ document.addEventListener('pointerdown',e=>{lpFired=false;const row=listEl(e);if
   lpX=e.clientX;lpY=e.clientY;clearTimeout(lpT);lpT=setTimeout(()=>{lpFired=true;openMenuOnce(row.dataset.id);},550);});
 document.addEventListener('pointermove',e=>{if(lpT&&Math.hypot(e.clientX-lpX,e.clientY-lpY)>10){clearTimeout(lpT);lpT=0;}});
 ['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,()=>{clearTimeout(lpT);lpT=0;}));
-document.addEventListener('contextmenu',e=>{const row=listEl(e);if(!row)return;e.preventDefault();clearTimeout(lpT);lpFired=true;openMenuOnce(row.dataset.id);});
+document.addEventListener('contextmenu',e=>{if(drag||e.target.closest&&e.target.closest('.hdl')){e.preventDefault();return;}   // удержание за ⋮⋮ — это перетаскивание, не меню/выбор
+  const row=listEl(e);if(!row)return;e.preventDefault();clearTimeout(lpT);lpFired=true;openMenuOnce(row.dataset.id);});
 document.addEventListener('click',e=>{const row=listEl(e);if(!row||e.target.closest('.hdl'))return;const it=byId(row.dataset.id);if(!it)return;
   if(lpFired){lpFired=false;return;}
   if(notATap(e))return;
