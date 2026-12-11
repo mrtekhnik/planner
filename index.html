@@ -192,7 +192,14 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 #remAdd{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:20;width:56px;height:56px;border-radius:14px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 #vRem{padding-bottom:76px}
 .row2.wrapw{flex-wrap:wrap}.row2.wrapw>.fld:first-child{flex-basis:100%}
-.u-add{display:block;margin:4px 0 0 auto;white-space:nowrap;font-size:14px;text-align:right}
+.rcust{border:1px solid var(--line);border-radius:12px;padding:10px;margin:-2px 0 10px;background:#f7f9fb}
+.rcust .row,.r-q .row,.r-endk .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rcust input[type=number],.r-q input[type=number],.r-endk input[type=number]{width:76px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:#fff;font-size:16px}
+.rcust select,.r-q select,.r-endk select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:#fff;font-size:16px;flex:1;min-width:120px}
+.r-endk input[type=date]{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:#fff;font-size:16px;flex:1}
+.rcust .wds{margin-top:8px}
+.r-mm{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.r-mm .rad{display:flex;align-items:center;gap:8px;min-height:40px;font-size:16px}.r-mm .rad input{width:20px;height:20px}
 #ov:has(#mbox.edit){align-items:flex-start}
 .rs b{margin-right:6px}.rs.past:not(.on) span{color:var(--muted)}
 .rr{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:6px;font-size:16px}
@@ -252,7 +259,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.46',APP_DATE='11.12.2026';
+const APP_VERSION='2.47',APP_DATE='11.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -293,20 +300,29 @@ function plural(n,a,b,c){const m10=n%10,m100=n%100;return m10===1&&m100!==11?a:(
 /* ---------- расписание ---------- */
 const REPEAT=['daily','weekly','monthly','yearly','interval','times'];
 // первая дата повтора, не раньше from (и не раньше start)
-// повтор с датой окончания (sc.until, у напоминаний «с … по …»): после неё сроков нет
-function nextOcc(sc,from){const r=nextOcc0(sc,from);return r&&sc&&isDate(sc.until)&&r>sc.until?null:r;}
+// Окончание повтора: sc.until — до даты включительно; sc.count — после N повторов (считая с первой даты sc.start)
+function nextOcc(sc,from){const r=nextOcc0(sc,from);if(!r||!sc)return r;if(isDate(sc.until)&&r>sc.until)return null;
+  if(Number.isInteger(sc.count)&&sc.count>0){let d=nextOcc0(sc,sc.start),k=0;while(d&&d<r&&k<sc.count){k++;d=nextOcc0(sc,addDays(d,1));}if(k>=sc.count)return null;}
+  return r;}
+const monIdx=d=>+d.slice(0,4)*12+(+d.slice(5,7))-1;
+const weekIdx=d=>Math.round(diffDays('2000-01-03',weekStartOf(d))/7);
+// n-й день недели wd в месяце (nth 1..4; -1 — последний); null, если такого нет
+function nthWd(y,m,nth,wd){if(nth===-1){const last=`${y}-${pad(m)}-${pad(dim(y,m))}`;return addDays(last,-((wdOf(last)-wd+7)%7));}
+  const first=`${y}-${pad(m)}-01`,d=addDays(first,(wd-wdOf(first)+7)%7+(nth-1)*7);return d.slice(0,7)===first.slice(0,7)?d:null;}
 function nextOcc0(sc,from){
   if(!sc||!isDate(sc.start))return null;
   const f=from<sc.start?sc.start:from;
   switch(sc.type){
     case 'daily':return f;
-    case 'weekly':{const days=sc.days||[];if(!days.length)return null;
-      for(let i=0;i<7;i++){const d=addDays(f,i);if(days.includes(wdOf(d)))return d;}return null;}
+    case 'weekly':{const days=sc.days||[],ev=Math.max(1,sc.every|0),w0=weekIdx(sc.start);if(!days.length)return null;
+      // каждые N недель: только недели, кратные N от недели первой даты
+      for(let i=0;i<7*ev+7;i++){const d=addDays(f,i);if(days.includes(wdOf(d))&&(weekIdx(d)-w0)%ev===0)return d;}return null;}
     case 'interval':{const n=Math.max(1,sc.every|0);const k=Math.ceil(diffDays(sc.start,f)/n);return addDays(sc.start,k*n);}
-    case 'monthly':{let y=+f.slice(0,4),m=+f.slice(5,7);
-      for(let i=0;i<14;i++){const c=`${y}-${pad(m)}-${pad(Math.min(sc.day,dim(y,m)))}`;if(c>=f)return c;if(++m>12){m=1;y++;}}return null;}
-    case 'yearly':{let y=+f.slice(0,4);
-      for(let i=0;i<3;i++,y++){const c=`${y}-${pad(sc.month)}-${pad(Math.min(sc.day,dim(y,sc.month)))}`;if(c>=f)return c;}return null;}
+    case 'monthly':{let y=+f.slice(0,4),m=+f.slice(5,7);const ev=Math.max(1,sc.every|0),m0=monIdx(sc.start);
+      // «10-е число» (day) или «вторая среда» (nth + wd); каждые N месяцев от месяца первой даты
+      for(let i=0;i<14*ev+2;i++){if((y*12+m-1-m0)%ev===0){const c=sc.nth?nthWd(y,m,sc.nth,sc.wd):`${y}-${pad(m)}-${pad(Math.min(sc.day,dim(y,m)))}`;if(c&&c>=f)return c;}if(++m>12){m=1;y++;}}return null;}
+    case 'yearly':{let y=+f.slice(0,4);const ev=Math.max(1,sc.every|0),y0=+sc.start.slice(0,4);
+      for(let i=0;i<3*ev+2;i++,y++){if((y-y0)%ev)continue;const c=`${y}-${pad(sc.month)}-${pad(Math.min(sc.day,dim(y,sc.month)))}`;if(c>=f)return c;}return null;}
   }
   return null;}
 // «N раз в неделю / в месяц / за M дней»: период, в который попадает день d
@@ -373,7 +389,7 @@ async function remSweep(){const today=todayStr();let n=0;
   for(const it of items)if(isTimeRem(it)&&!it.archived&&!remNext(it,today)){it.archived=Date.now();await saveItem(it);n++;}
   if(n)render();}
 function remWhen(it){const sc=it.schedule||{type:'none'},ts=remTimes(it);
-  const w=sc.type==='once'?fmtDay(sc.date,todayStr()):repeatText(sc)+(isDate(sc.until)?` · по ${dm(sc.until)}`:'');
+  const w=sc.type==='once'?fmtDay(sc.date,todayStr()):repeatText(sc);
   return (ts.length?ts.join(', ')+' · ':'')+w;}
 function stamp(it){if(isTimeRem(it)){const n=remNext(it,todayStr());it.nextDue=n;it.nextRemind=n;it.nextRemindAt=null;it.updated=Date.now();return it;}
   const c=calc(it);it.nextDue=c.E;it.nextRemind=c.A;it.nextRemindAt=c.A?remindAtOf(it):null;it.updated=Date.now();return it;}
@@ -395,11 +411,16 @@ function reopen(it){const sc=it.schedule||{type:'none'};it.done={...(it.done||{}
 // день, когда дело выполнено (для «Выполнено» и статистики)
 function closedDay(it){if(isOneOff(it))return isClosed(it)?(it.closedOn||ymd(new Date(it.updated||Date.now()))):null;
   return it.lastClose&&it.lastClose.on||null;}
-function repeatText(sc){if(!sc)return '';
+const NTH=['','первый','второй','третий','четвёртый'],NTHF=['','первая','вторая','третья','четвёртая'];
+const WDLONG=['','понедельник','вторник','среда','четверг','пятница','суббота','воскресенье'];
+function nthText(nth,wd){const f=[3,5,6].includes(wd);return `${nth===-1?(f?'последняя':'последний'):(f?NTHF[nth]:NTH[nth])} ${WDLONG[wd]}`;}
+function endText(sc){return isDate(sc.until)?` · до ${dm(sc.until)}`:Number.isInteger(sc.count)?` · ${sc.count} ${plural(sc.count,'раз','раза','раз')}`:'';}
+function repeatText(sc){if(!sc)return '';const r=repeatText0(sc);return r&&sc.type!=='times'?r+endText(sc):r;}
+function repeatText0(sc){const ev=Math.max(1,sc.every|0);
   switch(sc.type){case 'daily':return 'каждый день';
-    case 'weekly':{const o=weekOrder();return (sc.days||[]).slice().sort((a,b)=>o.indexOf(a)-o.indexOf(b)).map(d=>WD[d]).join(', ');}
-    case 'monthly':return `${sc.day}-е число`;
-    case 'yearly':return `каждый год ${sc.day} ${MONF[sc.month-1]}`;
+    case 'weekly':{const o=weekOrder(),l=(sc.days||[]).slice().sort((a,b)=>o.indexOf(a)-o.indexOf(b)).map(d=>WD[d]).join(', ');return ev>1?`каждые ${ev} ${plural(ev,'неделю','недели','недель')}: ${l}`:l;}
+    case 'monthly':{const w=sc.nth?nthText(sc.nth,sc.wd):`${sc.day}-е число`;return ev>1?`каждые ${ev} ${plural(ev,'месяц','месяца','месяцев')}, ${w}`:w;}
+    case 'yearly':return ev>1?`каждые ${ev} ${plural(ev,'год','года','лет')} ${sc.day} ${MONF[sc.month-1]}`:`каждый год ${sc.day} ${MONF[sc.month-1]}`;
     case 'interval':return `каждые ${sc.every} ${plural(sc.every,'день','дня','дней')}`;
     case 'times':{const r=`${sc.times} ${plural(sc.times,'раз','раза','раз')}`;return sc.per==='week'?r+' в неделю':sc.per==='month'?r+' в месяц':`${r} за ${sc.days} ${plural(sc.days,'день','дня','дней')}`;}}
   return '';}
@@ -1077,7 +1098,7 @@ function renderCal(){const today=todayStr();if(!calMonth)calMonth=today.slice(0,
 $('#calBtn').onclick=()=>{calMonth=null;calSel=null;openScreen('cal');};
 
 /* ---------- окно дела ---------- */
-const TYPES=[['none','Без даты'],['once','Один раз'],['week','На неделю'],['range','Несколько дней (с … по …)'],['daily','Каждый день'],['weekly','По дням недели'],['monthly','Каждый месяц'],['yearly','Раз в год'],['interval','Каждые N дней'],['tw','N раз в неделю'],['tm','N раз в месяц'],['td','N раз за M дней']];
+const TYPES_OLD=[['none','Без даты'],['once','Один раз'],['week','На неделю'],['range','Несколько дней (с … по …)'],['daily','Каждый день'],['weekly','По дням недели'],['monthly','Каждый месяц'],['yearly','Раз в год'],['interval','Каждые N дней'],['tw','N раз в неделю'],['tm','N раз в месяц'],['td','N раз за M дней']];
 function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt||{};
   const src=it?clone(it):{text:'',note:'',category:null,schedule:preset||{type:'none'},remindBefore:0,remindTime:null};
   if(opt.rem)src.rem=opt.rem;if(isNew&&opt.text)src.text=opt.text;
@@ -1092,18 +1113,19 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
     box.innerHTML=`<h3>${mode?(isNew?'Новое напоминание':'Напоминание'):isNew?'Новое дело':'Дело'}</h3><div class="mscroll">
     <label class="fld"><span>${mode?'Текст напоминания':'Что сделать'}</span><textarea class="f-text" rows="2" maxlength="500"></textarea></label><p class="dupw hidden"></p>
     <div class="fld r-mode"><span>Вид</span><div class="seg s-mode"><button data-v="due">До срока</button><button data-v="time">По времени</button></div><p class="note n-mode"></p></div>
-    <div class="row2"><label class="fld"><span>Когда</span><select class="f-type">${TYPES.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></label>
-      <label class="fld r-date"><span class="l-date">Дата</span><input type="date" class="f-date"><button type="button" class="lnk sm u-add">+ дата окончания</button></label>
-      <div class="fld r-until"><span>По</span><div class="row"><input type="date" class="f-until" aria-label="По"><button type="button" class="clr c-until" aria-label="Без даты окончания">${ic('x')}</button></div></div></div>
+    <div class="row2 r-when"><label class="fld r-kind"><span>Когда</span><select class="f-kind"><option value="day">День</option><option value="week">На неделю</option><option value="range">С … по …</option><option value="none">Без даты</option></select></label>
+      <label class="fld r-date"><span class="l-date">Дата</span><input type="date" class="f-date"></label></div>
     <label class="fld r-end"><span>По</span><input type="date" class="f-end"></label>
     <p class="note r-wk"></p>
-    <div class="fld r-wd"><span>Дни недели</span><div class="wds"></div></div>
-    <label class="fld r-md"><span>Число месяца (1–31)</span><input type="number" class="f-md" min="1" max="31" inputmode="numeric"></label>
-    <p class="note r-md">Если в месяце меньше дней — в последний день месяца.</p>
-    <div class="fld r-q"><span>Сколько раз</span><div class="row"><input type="number" class="f-qn" min="1" max="31" inputmode="numeric" style="width:90px;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:#f7f9fb">
-      <span class="l-q" style="flex:1"></span><input type="number" class="f-qd" min="1" max="365" inputmode="numeric" style="width:90px;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:#f7f9fb"><span class="l-qd">дней</span></div>
+    <label class="fld r-rep"><span>Повтор</span><select class="f-rep"></select></label>
+    <div class="rcust">
+      <div class="row rc-ev"><span>Каждые</span><input type="number" class="f-ev" min="1" max="999" inputmode="numeric"><select class="f-unit"></select></div>
+      <div class="wds r-wd"></div>
+      <div class="r-mm"><label class="rad"><input type="radio" name="mm" value="day"><span class="l-mday"></span></label><label class="rad"><input type="radio" name="mm" value="nth"><span class="l-mnth"></span></label></div>
+    </div>
+    <div class="fld r-q"><span>Сколько раз</span><div class="row"><input type="number" class="f-qn" min="1" max="31" inputmode="numeric"><select class="f-qper"><option value="week">раз в неделю</option><option value="month">раз в месяц</option><option value="days">раз за … дней</option></select><input type="number" class="f-qd" min="1" max="365" inputmode="numeric"></div>
       <p class="note">В любые дни; отметка — один раз в день.</p></div>
-    <label class="fld r-iv"><span>Каждые … дней</span><input type="number" class="f-iv" min="1" max="999" inputmode="numeric"></label>
+    <div class="fld r-endk"><span>Окончание</span><div class="row"><select class="f-endk"><option value="never">Никогда</option><option value="date">До даты</option><option value="count">После … повторов</option></select><input type="date" class="f-until"><input type="number" class="f-cnt" min="1" max="999" inputmode="numeric"></div></div>
     <div class="fld r-tms"><span>Время</span><div class="tms"></div><p class="note">Можно несколько: каждое время — отдельное сообщение бота. Без времени — в утренней сводке.</p></div>
     <label class="tgl r-keep"><input type="checkbox" class="f-keep"><span>Переносить, пока не отмечу<small class="note" style="display:block">иначе неотмеченный срок пропускается</small></span></label>
     <div class="row2"><div class="fld r-time"><span>Время</span><div class="row"><input type="time" class="f-time"><button class="clr c-time" aria-label="Без времени">${ic('x')}</button></div></div>
@@ -1119,35 +1141,60 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
     <p class="err"></p></div>
     <div class="mbar">${isNew?'':`<button class="btn arcb" data-a="arc" aria-label="В архив" title="В архив">${ic('arch')}</button>`}<button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok">Сохранить</button></div>`;
     const q=s=>box.querySelector(s),qa=s=>box.querySelectorAll(s);
-    q('.r-mode').classList.toggle('hidden',!mode);q('.f-until').value=isDate(sc.until)?sc.until:'';let untilOn=isDate(sc.until);
-    q('.c-until').onclick=()=>{q('.f-until').value='';untilOn=false;upd();};
-    q('.u-add').onclick=e=>{e.preventDefault();untilOn=true;if(!q('.f-until').value){const d=q('.f-date').value;q('.f-until').value=isDate(d)?addDays(d,6):addDays(today,6);}upd();
-      const u=q('.f-until');try{u.focus();u.showPicker&&u.showPicker();}catch(_){}};
-    // виды «Когда» для напоминаний
-    const ALLOW={time:['once','daily','weekly','monthly','yearly','interval'],due:['once','daily','weekly','monthly','yearly','interval']};
-    const fillTypes=()=>{const sel=q('.f-type'),v=sel.value,al=mode?ALLOW[mode]:null;sel.innerHTML=TYPES.filter(([k])=>!al||al.includes(k)).map(([k,l])=>`<option value="${k}">${l}</option>`).join('');
-      if([...sel.options].some(o=>o.value===v))sel.value=v;else sel.value=mode==='due'?'monthly':'daily';};
+    q('.r-mode').classList.toggle('hidden',!mode);
+    // «Когда» и «Повтор» — по образцу Google Календаря: дата (первый раз) + повтор; «Другое…» — каждые N, дни, «вторая среда»
+    const WDP=['','понедельникам','вторникам','средам','четвергам','пятницам','субботам','воскресеньям'];
+    const dOf=()=>{const v=q('.f-date').value;return isDate(v)?v:today;};
+    const UNITS=n=>[['day',plural(n,'день','дня','дней')],['week',plural(n,'неделю','недели','недель')],['month',plural(n,'месяц','месяца','месяцев')],['year',plural(n,'год','года','лет')]];
+    const fillRep=()=>{const d=dOf(),sel=q('.f-rep'),v=sel.value||curRep,o=[['none','Не повторяется'],['daily','Каждый день'],['weekly',`Каждую неделю по ${WDP[wdOf(d)]}`],['monthly',`Каждый месяц ${+d.slice(8)}-го`],['yearly',`Каждый год ${+d.slice(8)} ${MONF[+d.slice(5,7)-1]}`]];
+      if(mode!=='time'&&mode!=='due')o.push(['times','Несколько раз за неделю, месяц…']);o.push(['custom','Другое…']);
+      sel.innerHTML=o.map(([k,l])=>`<option value="${k}">${l}</option>`).join('');sel.value=o.some(x=>x[0]===v)?v:(mode==='due'?'monthly':mode==='time'?'daily':'none');
+      const n=Math.max(1,+q('.f-ev').value||1),u=q('.f-unit'),uv=u.value||cust.unit;u.innerHTML=UNITS(n).map(([k,l])=>`<option value="${k}">${l}</option>`).join('');u.value=uv;
+      const nth=Math.ceil(+d.slice(8)/7),last=+d.slice(8)+7>dim(+d.slice(0,4),+d.slice(5,7));
+      q('.l-mday').textContent=`${+d.slice(8)}-е число`;q('.l-mnth').textContent=nthText(last&&nth>=4?-1:nth,wdOf(d));};
+    // разбор сохранённого расписания в поля окна
+    let curRep='none',cust={unit:'day',ev:1,mm:'day'},kind=sc.type==='none'?'none':sc.type==='week'?'week':sc.type==='range'?'range':'day';
+    let date0=sc.type==='once'?sc.date:sc.type==='week'?sc.week:sc.type==='range'?sc.start:(sc.start||today);
+    if(REPEAT.includes(sc.type)&&it){const T=term(it);if(T&&sc.type!=='times'&&!sc.count)date0=T;}
+    {const t=sc.type,ev=Math.max(1,sc.every|0),dd=date0;
+      if(t==='once'||t==='none'||t==='week'||t==='range')curRep='none';
+      else if(t==='daily')curRep='daily';
+      else if(t==='interval'){curRep='custom';cust={unit:'day',ev:sc.every,mm:'day'};}
+      else if(t==='weekly'){const one=(sc.days||[]).length===1&&sc.days[0]===wdOf(dd);curRep=one&&ev===1?'weekly':'custom';cust={unit:'week',ev,mm:'day'};}
+      else if(t==='monthly'){const pre=!sc.nth&&sc.day===+dd.slice(8)&&ev===1;curRep=pre?'monthly':'custom';cust={unit:'month',ev,mm:sc.nth?'nth':'day'};}
+      else if(t==='yearly'){curRep=ev===1?'yearly':'custom';cust={unit:'year',ev,mm:'day'};}
+      else if(t==='times')curRep='times';}
+    if(isNew&&src.rem&&!preset)curRep=src.rem==='time'?'daily':'monthly';
+    if(sc.type!=='weekly')days=[wdOf(date0)];
+    q('.f-kind').value=kind;q('.f-date').value=date0;q('.f-ev').value=cust.ev;
+    q('.f-endk').value=isDate(sc.until)?'date':Number.isInteger(sc.count)?'count':'never';q('.f-until').value=isDate(sc.until)?sc.until:addDays(date0,30);q('.f-cnt').value=Number.isInteger(sc.count)?sc.count:10;
+    qa('[name=mm]').forEach(r=>r.checked=r.value===cust.mm);
+    q('.f-qn').value=sc.type==='times'?sc.times:3;q('.f-qper').value=sc.type==='times'?sc.per:'week';q('.f-qd').value=sc.type==='times'&&sc.per==='days'?sc.days:14;
+    fillRep();q('.f-rep').value=curRep;
     const drawTms=()=>{const w=q('.tms');w.innerHTML=tms.map((t,i)=>`<span class="tm">${t}<button type="button" data-i="${i}" aria-label="Убрать ${t}">${ic('x')}</button></span>`).join('')+'<input type="time" class="f-tm" aria-label="Добавить время"><button type="button" class="lnk sm tm-add">+ время</button>';
       w.querySelectorAll('.tm button').forEach(b=>b.onclick=()=>{tms.splice(+b.dataset.i,1);drawTms();});
       const add=()=>{const v=w.querySelector('.f-tm').value;if(isTime(v)&&!tms.includes(v)){tms.push(v);tms.sort();drawTms();}};
       w.querySelector('.tm-add').onclick=add;w.querySelector('.f-tm').onchange=add;};
     drawTms();
-    fillTypes();q('.f-text').value=src.text;q('.f-note').value=src.note||'';q('.f-cat').value=src.category||'';q('.f-type').value=sc.type==='times'?{week:'tw',month:'tm',days:'td'}[sc.per]:sc.type;
-    q('.f-qn').value=sc.type==='times'?sc.times:3;q('.f-qd').value=sc.type==='times'&&sc.per==='days'?sc.days:14;
-    q('.f-date').value=sc.type==='once'?sc.date:sc.type==='week'?sc.week:(sc.start||today);
-    q('.f-end').value=sc.type==='range'?sc.end:addDays(sc.start||today,2);
-    q('.f-md').value=sc.type==='monthly'?sc.day:+((sc.start||today).slice(8));q('.f-iv').value=sc.type==='interval'?sc.every:2;
+    q('.f-text').value=src.text;q('.f-note').value=src.note||'';q('.f-cat').value=src.category||'';
+    q('.f-end').value=sc.type==='range'?sc.end:addDays(date0,2);
     q('.f-time').value=isTime(sc.time)?sc.time:'';q('.f-rb').value=src.remindBefore|0;q('.f-rt').value=isTime(src.remindTime)?src.remindTime:'09:00';
-    const wds=q('.wds');wds.innerHTML=weekOrder().map(d=>`<button data-d="${d}">${WD[d]}</button>`).join('');
-    const upd=()=>{const t=q('.f-type').value,rep=REPEAT.includes(t),qt=['tw','tm','td'].includes(t);
-      q('.r-q').classList.toggle('hidden',!qt);q('.f-qd').classList.toggle('hidden',t!=='td');q('.l-qd').classList.toggle('hidden',t!=='td');
-      q('.l-q').textContent=t==='tw'?'раз в неделю':t==='tm'?'раз в месяц':'раз за';q('.r-rb').classList.toggle('hidden',qt);
-      q('.r-date').classList.toggle('hidden',t==='none');
-      q('.l-date').textContent=t==='once'?'Дата':t==='yearly'?'Дата (повторять каждый год)':t==='week'?'Любой день нужной недели':t==='range'?'С':'Начиная с';
-      q('.r-end').classList.toggle('hidden',t!=='range');q('.r-wk').classList.toggle('hidden',t!=='week');
-      if(t==='week'&&isDate(q('.f-date').value)){const w=weekStartOf(q('.f-date').value);q('.r-wk').textContent=`Неделя ${dm(w)}–${dm(addDays(w,6))}. Не сделанное к концу недели переходит на следующую.`;}
+    const wds=q('.r-wd');wds.innerHTML=weekOrder().map(d=>`<button type="button" data-d="${d}">${WD[d]}</button>`).join('');
+    // текущий тип расписания по полям окна (как в сохранённой записи)
+    const curType=()=>{const k=q('.f-kind').value,r=q('.f-rep').value;if(k!=='day')return k==='none'?'none':k;
+      if(r==='none')return 'once';if(r==='custom'){const u=q('.f-unit').value,n=+q('.f-ev').value||1;return u==='day'?(n>1?'interval':'daily'):u==='week'?'weekly':u==='month'?'monthly':'yearly';}return r;};
+    const upd=()=>{const k=q('.f-kind').value,r=q('.f-rep').value,t=curType(),rep=REPEAT.includes(t),qt=t==='times',cu=k==='day'&&r==='custom',u=q('.f-unit').value;
+      fillRep();
+      q('.r-kind').classList.toggle('hidden',!!mode);q('.r-date').classList.toggle('hidden',k==='none');
+      q('.l-date').textContent=k==='week'?'Любой день недели':k==='range'?'С':rep?'Первый раз':'Дата';
+      q('.r-end').classList.toggle('hidden',k!=='range');q('.r-wk').classList.toggle('hidden',k!=='week');
+      if(k==='week'&&isDate(q('.f-date').value)){const w=weekStartOf(q('.f-date').value);q('.r-wk').textContent=`Неделя ${dm(w)}–${dm(addDays(w,6))}. Не сделанное к концу недели переходит на следующую.`;}
+      q('.r-rep').classList.toggle('hidden',k!=='day');q('.rcust').classList.toggle('hidden',!cu);
+      q('.r-wd').classList.toggle('hidden',!(cu&&u==='week'));q('.r-mm').classList.toggle('hidden',!(cu&&u==='month'));
+      q('.r-q').classList.toggle('hidden',!qt);q('.f-qd').classList.toggle('hidden',q('.f-qper').value!=='days');
+      const ek=q('.f-endk').value;q('.r-endk').classList.toggle('hidden',!rep||qt);q('.f-until').classList.toggle('hidden',ek!=='date');q('.f-cnt').classList.toggle('hidden',ek!=='count');
       q('.r-rb').classList.toggle('hidden',qt||t==='week');
-      qa('.r-md').forEach(e=>e.classList.toggle('hidden',t!=='monthly'));q('.r-iv').classList.toggle('hidden',t!=='interval');q('.r-wd').classList.toggle('hidden',t!=='weekly');q('.r-keep').classList.toggle('hidden',!REPEAT.includes(t)||t==='times');
+      q('.r-keep').classList.toggle('hidden',!rep||qt);
       q('.r-time').classList.toggle('hidden',t==='none');q('.r-rem').classList.toggle('hidden',t==='none');
       wds.querySelectorAll('button').forEach(b=>b.classList.toggle('on',days.includes(+b.dataset.d)));
       const hasT=!!q('.f-time').value;if(rt==='due'&&!hasT)rt='day';
@@ -1155,8 +1202,7 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
       q('.f-rt').classList.toggle('hidden',rt!=='own');
       {const rb=+q('.f-rb').value||0,tt=q('.f-rt').value;q('.rsum').textContent=(rb&&!qt&&t!=='week'?`за ${rb} ${plural(rb,'день','дня','дней')}`:'в день срока')+(rt==='due'?', во время дела':rt==='own'?`, в ${tt}`:'')+(q('.f-tg').checked?', Telegram':'');}
       q('.n-rt').textContent=rt==='day'?'Лаунчер напомнит в нужный день, без точного часа.':'Точное время передаётся боту; возможна задержка на несколько минут.';
-      const tm=mode==='time',showU=tm&&REPEAT.includes(t);q('.r-tms').classList.toggle('hidden',!tm);
-      q('.r-until').classList.toggle('hidden',!(showU&&untilOn));q('.u-add').classList.toggle('hidden',!(showU&&!untilOn));q('.r-date').parentElement.classList.toggle('wrapw',showU&&untilOn);
+      const tm=mode==='time';q('.r-tms').classList.toggle('hidden',!tm);
       if(tm){q('.r-time').classList.add('hidden');q('.r-keep').classList.add('hidden');q('.r-ck').classList.add('hidden');q('.r-rb').classList.add('hidden');
         qa('.s-rt,.f-rt,.n-rt').forEach(e=>e.classList.add('hidden'));q('.s-rt').parentElement.classList.add('hidden');q('.rsum').textContent=q('.f-tg').checked?'Telegram':'без Telegram';}
       else{q('.s-rt').parentElement.classList.remove('hidden');q('.s-rt').classList.remove('hidden');q('.n-rt').classList.remove('hidden');q('.r-ck').classList.remove('hidden');}
@@ -1164,9 +1210,12 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
       qa('.s-mode button').forEach(b=>b.classList.toggle('on',b.dataset.v===mode));
       q('.n-mode').textContent=mode==='time'?'В нужное время бот пришлёт сообщение. Пропущенное время сгорает, в «День» не попадает.':'Оплаты, подписки, пополнения: напомнить заранее, висит в «Дне» и в боте, пока не отмечено «Готово».';
       void rep;};
-    qa('.s-mode button').forEach(b=>b.onclick=()=>{mode=b.dataset.v;fillTypes();if(isNew)q('.f-type').value=mode==='due'?'monthly':'daily';if(mode==='due')q('.r-rem').open=true;upd();});
+    qa('.s-mode button').forEach(b=>b.onclick=()=>{mode=b.dataset.v;if(isNew)q('.f-rep').value=mode==='due'?'monthly':'daily';fillRep();if(mode==='due')q('.r-rem').open=true;upd();});
     if(mode==='due')q('.r-rem').open=true;
-    q('.f-type').onchange=upd;q('.f-time').oninput=upd;q('.f-date').oninput=upd;q('.f-rb').oninput=upd;q('.f-rt').oninput=upd;
+    q('.f-kind').onchange=upd;q('.f-rep').onchange=()=>{curRep=q('.f-rep').value;if(curRep==='custom'&&!days.length)days=[wdOf(dOf())];upd();};q('.f-unit').onchange=upd;q('.f-ev').oninput=upd;q('.f-endk').onchange=upd;q('.f-qper').onchange=upd;
+    q('.f-date').addEventListener('change',()=>{if(q('.f-rep').value!=='custom')days=[wdOf(dOf())];upd();});
+    qa('[name=mm]').forEach(r=>r.onchange=upd);
+    q('.f-time').oninput=upd;q('.f-date').oninput=upd;q('.f-rb').oninput=upd;q('.f-rt').oninput=upd;
     q('.f-tg').checked=isNew?tgDefault():src.telegram===true;q('.f-keep').checked=!isNew&&src.keep===true;q('.f-tg').onchange=upd;
     if((src.remindBefore|0)>0||rt!=='day')q('.r-rem').open=true;q('.c-time').onclick=()=>{q('.f-time').value='';upd();};
     wds.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=+b.dataset.d;days=days.includes(d)?days.filter(x=>x!==d):[...days,d];upd();};
@@ -1186,20 +1235,23 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
     if(q('[data-a=arc]'))q('[data-a=arc]').onclick=()=>{close(null);doArchive(it);};
     q('[data-a=ok]').onclick=async()=>{const err=m=>{q('.err').textContent=m;q('.err').scrollIntoView({block:'nearest'});};
       const text=q('.f-text').value.trim();if(!text)return err('Напишите, что сделать');
-      const tsel=q('.f-type').value,qt=['tw','tm','td'].includes(tsel),t=qt?'times':tsel,date=q('.f-date').value,time=q('.f-time').value;let ns={type:t};
+      const t=curType(),date=q('.f-date').value,time=q('.f-time').value,qt=t==='times';let ns={type:t};
       if(t!=='none'){if(!isDate(date))return err('Укажите дату');if(mode!=='time'){if(time&&!isTime(time))return err('Неверное время');if(isTime(time))ns.time=time;}}
       if(t==='once')ns.date=date;
       else if(t==='week')ns.week=weekStartOf(date);
       else if(t==='range'){const end=q('.f-end').value;if(!isDate(end))return err('Укажите, по какой день');if(end<date)return err('«По» не может быть раньше «С»');ns.start=date;ns.end=end;}
-      else if(REPEAT.includes(t)){ns.start=date;
-        if(t==='weekly'){if(!days.length)return err('Выберите хотя бы один день недели');ns.days=[...days].sort((a,b)=>a-b);}
-        if(t==='monthly'){const d=+q('.f-md').value;if(!(d>=1&&d<=31&&Number.isInteger(d)))return err('Число месяца — от 1 до 31');ns.day=d;}
-        if(t==='yearly'){ns.month=+date.slice(5,7);ns.day=+date.slice(8);}
-        if(t==='times'){const n=+q('.f-qn').value,per={tw:'week',tm:'month',td:'days'}[tsel],max=per==='week'?7:per==='month'?31:+q('.f-qd').value;ns.times=n;ns.per=per;
+      else if(REPEAT.includes(t)){ns.start=date;const cu=q('.f-rep').value==='custom',n=+q('.f-ev').value||1;
+        if(cu&&!(n>=1&&n<=999&&Number.isInteger(n)))return err('«Каждые» — от 1 до 999');
+        if(t==='interval')ns.every=n;
+        if(t==='weekly'){ns.days=cu?[...days].sort((a,b)=>a-b):[wdOf(date)];if(!ns.days.length)return err('Выберите хотя бы один день недели');if(cu&&n>1)ns.every=n;}
+        if(t==='monthly'){if(cu&&q('[name=mm]:checked')&&q('[name=mm]:checked').value==='nth'){const nth=Math.ceil(+date.slice(8)/7),last=+date.slice(8)+7>dim(+date.slice(0,4),+date.slice(5,7));ns.nth=last&&nth>=4?-1:nth;ns.wd=wdOf(date);}else ns.day=+date.slice(8);if(cu&&n>1)ns.every=n;}
+        if(t==='yearly'){ns.month=+date.slice(5,7);ns.day=+date.slice(8);if(cu&&n>1)ns.every=n;}
+        if(t==='times'){const qn=+q('.f-qn').value,per=q('.f-qper').value,max=per==='week'?7:per==='month'?31:+q('.f-qd').value;ns.times=qn;ns.per=per;
           if(per==='days'){if(!(max>=1&&max<=365&&Number.isInteger(max)))return err('Период — от 1 до 365 дней');ns.days=max;}
-          if(!(n>=1&&n<=max&&Number.isInteger(n)))return err(`Сколько раз — от 1 до ${max}`);}
-        if(t==='interval'){const n=+q('.f-iv').value;if(!(n>=1&&n<=999&&Number.isInteger(n)))return err('Интервал — от 1 до 999 дней');ns.every=n;}}
-      if(mode==='time'&&REPEAT.includes(t)&&untilOn){const u=q('.f-until').value;if(u){if(!isDate(u))return err('Неверная дата окончания');if(u<date)return err('«По» не может быть раньше начала');ns.until=u;}}
+          if(!(qn>=1&&qn<=max&&Number.isInteger(qn)))return err(`Сколько раз — от 1 до ${max}`);}
+        if(t!=='times'){const ek=q('.f-endk').value;
+          if(ek==='date'){const u=q('.f-until').value;if(!isDate(u))return err('Укажите дату окончания');if(u<date)return err('Окончание не может быть раньше первого раза');ns.until=u;}
+          if(ek==='count'){const c=+q('.f-cnt').value;if(!(c>=1&&c<=999&&Number.isInteger(c)))return err('Повторов — от 1 до 999');ns.count=c;}}}
       if(mode==='time'){const pend=q('.f-tm')&&q('.f-tm').value;if(isTime(pend)&&!tms.includes(pend)){tms.push(pend);tms.sort();}}
       const rb=t==='times'||t==='week'||mode==='time'?0:+q('.f-rb').value;if(t!=='none'&&!(rb>=0&&rb<=365&&Number.isInteger(rb)))return err('«Напомнить заранее» — от 0 до 365 дней');
       let remindTime=null;if(t!=='none'&&mode!=='time'){if(rt==='due'&&isTime(time))remindTime='due';else if(rt==='own'){const v=q('.f-rt').value;if(!isTime(v))return err('Укажите время напоминания');remindTime=v;}}
@@ -1313,7 +1365,9 @@ function validSched(s){if(!s||typeof s!=='object')return false;const t=s.type;
   if(t==='range')return isDate(s.start)&&isDate(s.end)&&s.end>=s.start;
   if(!REPEAT.includes(t)||!isDate(s.start)||(s.since!=null&&!isDate(s.since)))return false;
   if(t==='weekly')return Array.isArray(s.days)&&s.days.length>0&&s.days.every(d=>Number.isInteger(d)&&d>=1&&d<=7);
-  if(t==='monthly')return Number.isInteger(s.day)&&s.day>=1&&s.day<=31;
+  if(s.every!=null&&!(Number.isInteger(s.every)&&s.every>=1&&s.every<=999))return false;
+  if(s.until!=null&&!isDate(s.until))return false;if(s.count!=null&&!(Number.isInteger(s.count)&&s.count>=1))return false;
+  if(t==='monthly')return s.nth!=null?([1,2,3,4,-1].includes(s.nth)&&Number.isInteger(s.wd)&&s.wd>=1&&s.wd<=7):(Number.isInteger(s.day)&&s.day>=1&&s.day<=31);
   if(t==='yearly')return Number.isInteger(s.month)&&s.month>=1&&s.month<=12&&Number.isInteger(s.day)&&s.day>=1&&s.day<=31;
   if(t==='interval')return Number.isInteger(s.every)&&s.every>=1;
   if(t==='times'){if(!['week','month','days'].includes(s.per)||!Number.isInteger(s.times)||s.times<1)return false;
@@ -1405,7 +1459,7 @@ function busy(on,text){if(quietSyncOn)return;const b=$('#busy');b.classList.togg
 async function syncNow(){
   const cfg=syncCfg();if(!cfg){toast('Сначала подключите GitHub: Настройки → Синхронизация');if(screen!=='settings')openScreen('settings');setTimeout(()=>{const e=$('#syncSect');if(e)e.scrollIntoView();},50);return;}
   if(syncing)return;syncing=true;busy(true,'Синхронизация…');
-  try{let res;for(let a=0;a<3;a++){try{res=await syncOnce(cfg);break;}catch(e){if((e.status===422||e.status===409)&&a<2)continue;throw e;}}
+  try{let res;for(let a=0;a<6;a++){try{res=await syncOnce(cfg);break;}catch(e){if((e.status===422||e.status===409)&&a<5){await new Promise(r=>setTimeout(r,150+Math.random()*450*(a+1)));continue;}throw e;}}   // одновременная запись с другого устройства или файла для бота — повтор с паузой
     busy(false);render();
     const parts=[];if(res.up)parts.push(`отправлено ${res.up}`);if(res.down)parts.push(`получено ${res.down}`);if(res.del)parts.push(`удалено ${res.del}`);if(res.cChanged)parts.push('обновлены категории');
     if(res.conf)alertBox('Синхронизация завершена',(parts.length?'Синхронизировано: '+parts.join(', ')+'.\n\n':'')+`Конфликтов: ${res.conf}. Дело меняли на обоих устройствах: основной осталась более новая версия, другая сохранена копией с пометкой «(другая версия)». Ничего не потеряно — лишнюю копию можно убрать в архив.`);
@@ -1544,7 +1598,7 @@ async function quietSync(cfg){if(syncing||navigator.onLine===false||window.__noQ
   const wait=quietLast+3000-Date.now();if(wait>0){if(!quietPend)quietPend=setTimeout(()=>{quietPend=0;if(autoBlocked()){autoPend=true;return;}tgSoon();},wait+200);return null;}
   quietLast=Date.now();syncing=true;quietSyncOn=true;
   const dirty0=syncDirty;syncDirty=false;
-  try{let res;for(let a=0;a<3;a++){try{res=await syncOnce(cfg);break;}catch(e){if((e.status===422||e.status===409)&&a<2)continue;throw e;}}
+  try{let res;for(let a=0;a<6;a++){try{res=await syncOnce(cfg);break;}catch(e){if((e.status===422||e.status===409)&&a<5){await new Promise(r=>setTimeout(r,150+Math.random()*450*(a+1)));continue;}throw e;}}   // одновременная запись с другого устройства или файла для бота — повтор с паузой
     quietDone=true;syncDot(null);if(res&&(res.down||res.del||res.conf||res.cChanged))render();return res;
     if(res&&res.conf)toast(`Синхронизация: конфликтов ${res.conf} — создана «(другая версия)»`);}
   catch(e){syncDirty=syncDirty||dirty0;if(navigator.onLine!==false)syncDot(e);/* нет сети или GitHub недоступен — файл для бота пишем из данных устройства */}
