@@ -270,7 +270,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.50',APP_DATE='11.12.2026';
+const APP_VERSION='2.51',APP_DATE='11.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -714,7 +714,7 @@ function renderAll(){const today=todayStr(),q=searchQ.trim().toLowerCase();
     const ds=doneSuggest();
     h+=tg('later','Позже',later);
     if(none.length||ds.length){h+=`<div class="grp tg" data-tg="none">${planOpen.none?'▾':'▸'} Без даты<span class="n">${none.length+ds.length}</span></div>`;
-      if(planOpen.none)h+=none.sort(byOrder).map(it=>rowHTML(it,today,'plan')).join('')+ds.map(it=>doneRowHTML(it,today)).join('');}}
+      if(planOpen.none)h+=none.sort(byOrder).map(it=>selMode?rowHTML(it,today,'plan'):doneRowHTML(it,today)).join('')+ds.map(it=>doneRowHTML(it,today)).join('');}}
   if(q){const ds=doneSuggest(200).filter(it=>(it.text+' '+(it.note||'')).toLowerCase().includes(q)&&(!catQ||(catQ==='-'?!it.category:it.category===catQ)));
     if(ds.length)h=(list.length?h:'')+ds.map(it=>doneRowHTML(it,today)).join('');}
   $('#allList').innerHTML=h;
@@ -722,14 +722,21 @@ function renderAll(){const today=todayStr(),q=searchQ.trim().toLowerCase();
   $('#allList').querySelectorAll('.pw').forEach(b=>b.onclick=()=>planDay(b.dataset.w));
   $('#allList').querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{planOpen[b.dataset.tg]=!planOpen[b.dataset.tg];renderAll();});
   bindDoneRows($('#allList'));}
-function doneRowHTML(it,today){const cd=closedDay(it);return `<div class="dnr" data-id="${esc(it.id)}"><span class="dn-t">${esc(it.text)}<em class="dbg">✓ сделано ${esc(fmtDay(cd,today))}</em></span><button class="dn-e" aria-label="Изменить текст">${ic('edit')}</button><button class="dn-x" aria-label="Убрать из списка">${ic('x')}</button><button class="dn-take" aria-label="Взять ещё раз">${ic('move')}</button></div>`;}
+// «Без даты» — склад записей: невыполненные без срока и выполненные ранее, у всех одинаково: ✎ × и стрелка «Запланировать»
+function doneRowHTML(it,today){const cd=isDoneSugg(it)?closedDay(it):null;return `<div class="dnr${cd?'':' open'}" data-id="${esc(it.id)}"><span class="dn-t">${esc(it.text)}${cd?`<em class="dbg">✓ сделано ${esc(fmtDay(cd,today))}</em>`:(it.moves|0)>=5?`<small class="od" title="Сколько раз переносили"> ⇥${it.moves}</small>`:''}</span><button class="dn-e" aria-label="Изменить текст">${ic('edit')}</button><button class="dn-x" aria-label="Убрать из списка">${ic('x')}</button><button class="dn-take" aria-label="Запланировать">${ic('move')}</button></div>`;}
+const TAKE_L={today:'на сегодня',tomorrow:'на завтра',week:'на эту неделю',nextweek:'на следующую неделю',none:'без даты'};
+// одно меню для склада: выполненное — новое дело с тем же текстом; невыполненное — переносится само
+async function takeStock(it){const dn=isDoneSugg(it),k=await choose('Запланировать',`«${it.text}»`,[{k:'today',l:'На сегодня',cls:'pri'},{k:'tomorrow',l:'На завтра'},{k:'week',l:'На эту неделю'},{k:'nextweek',l:'На следующую неделю'},...(dn?[{k:'none',l:'Без даты'}]:[])]);
+  if(!k)return;if(dn){const n=await copyDone(it,k);render();showUndo('Добавлено: '+TAKE_L[k],()=>removeItem(n.id));return;}
+  const before=clone(it);await moveTo(it,k);await saveItem(it);render();showUndo('Запланировано: '+TAKE_L[k],()=>putRaw(before));}
+async function renameStock(it,v){v=(v||'').trim();if(!v||v===it.text)return;for(const x of isDoneSugg(it)?sameDone(it):[it]){x.text=v;await saveItem(x);}}
+// × на складе: выполненное — убрать из списка (история не меняется); невыполненное — удалить (можно вернуть)
+async function dropStock(it){if(isDoneSugg(it)){const l=sameDone(it);for(const x of l){x.noSuggest=true;await saveItem(x);}return async()=>{for(const x of l){delete x.noSuggest;await saveItem(x);}};}
+  const before=clone(it);await removeItem(it.id);return async()=>{await unpurge([before.id]);await putRaw(before);};}
 function bindDoneRows(root){root.querySelectorAll('.dnr').forEach(r=>{const it=byId(r.dataset.id);if(!it)return;
-  const take=async()=>{const k=await choose('Взять ещё раз',`«${it.text}»`,[{k:'today',l:'На сегодня',cls:'pri'},{k:'tomorrow',l:'На завтра'},{k:'week',l:'На эту неделю'},{k:'nextweek',l:'На следующую неделю'},{k:'none',l:'Без даты'}]);
-    if(!k)return;const n=await copyDone(it,k);render();showUndo('Добавлено: '+({today:'на сегодня',tomorrow:'на завтра',week:'на эту неделю',nextweek:'на следующую неделю',none:'без даты'}[k]),()=>removeItem(n.id));};
-  r.querySelector('.dn-take').onclick=take;r.querySelector('.dn-t').onclick=take;
-  r.querySelector('.dn-e').onclick=async()=>{const v=await askText('Изменить текст',it.text);if(!v||v===it.text)return;for(const x of sameDone(it)){x.text=v;await saveItem(x);}render();};
-  r.querySelector('.dn-x').onclick=async()=>{const l=sameDone(it);for(const x of l){x.noSuggest=true;await saveItem(x);}render();
-    showUndo('Убрано из списка',async()=>{for(const x of l){delete x.noSuggest;await saveItem(x);}render();});};});}
+  const ed=async()=>{if(!isDoneSugg(it)){editItem(it);return;}const v=await askText('Изменить текст',it.text);await renameStock(it,v);render();};
+  r.querySelector('.dn-take').onclick=()=>takeStock(it);r.querySelector('.dn-t').onclick=ed;r.querySelector('.dn-e').onclick=ed;
+  r.querySelector('.dn-x').onclick=async()=>{const dn=isDoneSugg(it),undo=await dropStock(it);render();showUndo(dn?'Убрано из списка':'Задача удалена',async()=>{await undo();render();});};});}
 // «Выполненные» (меню): история по дням, снять отметку — галочкой
 function renderRem(){const today=todayStr(),act=items.filter(it=>!it.archived&&it.rem&&isTask(it));
   const tr=act.filter(isTimeRem),dr=act.filter(isDueRem),slots=[];
@@ -1026,21 +1033,20 @@ async function planDay(target){target=PLAN_T[target]?target:'today';const today=
       const cand=planCands(target,today);let h='',last='';
       for(const [it,g] of cand){if(g!==last){h+=`<div class="grp pg">${g}</div>`;last=g;}
         const c=calc(it,today),cd=isDoneSugg(it)?closedDay(it):null;
-        if(cd){h+=`<div class="pw" data-t="${esc(it.text.toLowerCase())}"><button class="pick${picked.has(it.id)?' on':''}" data-id="${esc(it.id)}" data-copy="1"><i></i><span>${esc(it.text)}<em class="dbg">✓ сделано ${esc(fmtDay(cd,today))}</em></span></button><button class="pe" data-id="${esc(it.id)}" aria-label="Изменить текст">${ic('edit')}</button><button class="px" data-id="${esc(it.id)}" aria-label="Убрать из списка">${ic('x')}</button></div>`;continue;}
+        if(cd||g==='Без даты'){h+=`<div class="pw" data-t="${esc(it.text.toLowerCase())}"><button class="pick${picked.has(it.id)?' on':''}" data-id="${esc(it.id)}"${cd?' data-copy="1"':''}><i></i><span>${esc(it.text)}${cd?`<em class="dbg">✓ сделано ${esc(fmtDay(cd,today))}</em>`:''}</span></button><button class="pe" data-id="${esc(it.id)}" aria-label="Изменить текст">${ic('edit')}</button><button class="px" data-id="${esc(it.id)}" aria-label="Убрать из списка">${ic('x')}</button></div>`;continue;}
         h+=`<button class="pick" data-id="${esc(it.id)}" data-t="${esc(it.text.toLowerCase())}"><i></i><span>${esc(it.text)}${cd?`<small> · сделано ${esc(fmtDay(cd,today))}</small>`:c.E&&c.E!==today&&g!=='Эта неделя'&&g!=='Следующая неделя'?`<small> · ${esc(fmtDay(c.E,today))}</small>`:''}</span></button>`;}
       const m=box.querySelector('.mscroll');m.innerHTML=h||'<p class="note">Нечего добавить — всё уже запланировано.</p>';m.scrollTop=0;
       m.querySelectorAll('.pick').forEach(b=>b.onclick=()=>{const id=b.dataset.id;picked.has(id)?picked.delete(id):picked.add(id);b.classList.toggle('on',picked.has(id));lab();});
       // выполненные ранее: ✎ — изменить текст (у всех выполненных с этим текстом), × — убрать из списка (история «Выполненных» не меняется)
       m.querySelectorAll('.pe').forEach(b=>b.onclick=()=>{const it=byId(b.dataset.id);if(!it)return;const w=b.closest('.pw');
         w.innerHTML=`<input class="pei" maxlength="500"><button class="pe ok" aria-label="Сохранить">✓</button>`;const inp=w.querySelector('.pei');inp.value=it.text;inp.focus();inp.select();
-        let doneE=false;const fin=async ok=>{if(doneE)return;doneE=true;const v=inp.value.trim();
-          if(ok&&v&&v!==it.text){for(const x of sameDone(it)){x.text=v;await saveItem(x);}}draw(true);};
+        let doneE=false;const fin=async ok=>{if(doneE)return;doneE=true;if(ok)await renameStock(it,inp.value);draw(true);};
         inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();fin(true);}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();fin(false);}});
         w.querySelector('.ok').onpointerdown=e=>{e.preventDefault();fin(true);};inp.addEventListener('blur',()=>fin(true));});
-      m.querySelectorAll('.px').forEach(b=>b.onclick=async()=>{const it=byId(b.dataset.id);if(!it)return;const l=sameDone(it),w=b.closest('.pw');picked.delete(it.id);lab();
-        for(const x of l){x.noSuggest=true;await saveItem(x);}
-        w.removeAttribute('data-t');w.className='pw gone';w.innerHTML=`<span>«${esc(it.text)}» убрано из списка</span><button class="lnk sm">Вернуть</button>`;
-        w.querySelector('button').onclick=async()=>{for(const x of l){delete x.noSuggest;await saveItem(x);}draw(true);};});
+      m.querySelectorAll('.px').forEach(b=>b.onclick=async()=>{const it=byId(b.dataset.id);if(!it)return;const dn=isDoneSugg(it),w=b.closest('.pw');picked.delete(it.id);lab();
+        const undo=await dropStock(it);render();
+        w.removeAttribute('data-t');w.className='pw gone';w.innerHTML=`<span>«${esc(it.text)}» ${dn?'убрано из списка':'удалено'}</span><button class="lnk sm">Вернуть</button>`;
+        w.querySelector('button').onclick=async()=>{await undo();render();draw(true);};});
       lab();filt();};
     box.querySelectorAll('.s-tgt button').forEach(b=>b.onclick=()=>{if(b.dataset.v!==target){target=b.dataset.v;draw();}});
     box.querySelector('.pq').oninput=filt;draw();
