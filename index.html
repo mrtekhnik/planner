@@ -286,7 +286,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.56',APP_DATE='11.12.2026';
+const APP_VERSION='2.57',APP_DATE='11.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -554,9 +554,9 @@ function scrollList(dy){const sc=scroller();if(sc)sc.scrollTop+=dy;else window.s
 // и Android сразу закрывал выбор («дёргается» с первого раза). После выбора — подстраиваемся
 const pickerOpen=()=>{const a=document.activeElement;return !!(a&&$('#mbox').contains(a)&&(a.tagName==='SELECT'||a.tagName==='INPUT'&&!KB_INP.test(a.type)&&a.type!=='checkbox'&&a.type!=='radio'));};
 let vvDeferred=false;
-$('#mbox').addEventListener('focusout',()=>{if(vvDeferred){vvDeferred=false;setTimeout(()=>vvSync({type:'resize'}),50);}});
-$('#mbox').addEventListener('change',e=>{if(vvDeferred&&e.target&&e.target.tagName!=='TEXTAREA'){vvDeferred=false;setTimeout(()=>vvSync({type:'resize'}),50);}});
-function vvSync(e){if(pickerOpen()){vvDeferred=true;return;}if(vvRaf)return;vvRaf=requestAnimationFrame(()=>{vvRaf=0;const a=visArea();
+$('#mbox').addEventListener('focusout',()=>{if(vvDeferred){vvDeferred=false;setTimeout(()=>vvSync({type:'resize'},true),50);}});
+$('#mbox').addEventListener('change',e=>{if(vvDeferred&&e.target&&e.target.tagName!=='TEXTAREA'){vvDeferred=false;setTimeout(()=>vvSync({type:'resize'},true),50);}});
+function vvSync(e,force){if(!force&&pickerOpen()){vvDeferred=true;return;}if(vvRaf)return;vvRaf=requestAnimationFrame(()=>{vvRaf=0;const a=visArea();
   if(!e||e.type==='resize'){const kb=Math.max(0,Math.round(innerHeight-a.bottom));if(Math.abs(kb-lastKb)>2){lastKb=kb;document.documentElement.style.setProperty('--kb',kb+'px');setKbMode(kb>60,a.bottom);}}
   fitOverlay();});}
 {const vv=hostVV();if(vv){vv.addEventListener('resize',vvSync);vv.addEventListener('scroll',vvSync);}}
@@ -1217,7 +1217,7 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
     box.classList.add('edit');
     box.innerHTML=`<h3>${mode?(isNew?'Новое напоминание':'Напоминание'):isNew?'Новое дело':'Дело'}</h3><div class="mscroll">
     <label class="fld"><span>${mode?'Текст напоминания':'Что сделать'}</span><textarea class="f-text" rows="1" maxlength="500"></textarea></label><p class="dupw hidden"></p>
-    <div class="fld r-mode"><span>Вид</span><div class="seg s-mode"><button data-v="due">До срока</button><button data-v="time">По времени</button></div><p class="note n-mode"></p></div>
+    <div class="fld r-mode"><span>Вид</span><div class="seg s-mode"><button data-v="due">До срока</button><button data-v="time">По времени</button></div></div>
     <div class="row2 r-when"><label class="fld r-kind"><span>Когда</span><select class="f-kind"><option value="day">День</option><option value="week">На неделю</option><option value="range">С … по …</option><option value="none">Без даты</option></select></label>
       <label class="fld r-date"><span class="l-date">Дата</span><input type="date" class="f-date"></label></div>
     <label class="fld r-end"><span>По</span><input type="date" class="f-end"></label>
@@ -1229,17 +1229,16 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
       <div class="r-mm"><label class="rad"><input type="radio" name="mm" value="day"><span class="l-mday"></span></label><label class="rad"><input type="radio" name="mm" value="nth"><span class="l-mnth"></span></label></div>
     </div>
     <div class="fld r-q"><span>Сколько раз</span><div class="row"><input type="number" class="f-qn" min="1" max="31" inputmode="numeric"><select class="f-qper"><option value="week">раз в неделю</option><option value="month">раз в месяц</option><option value="days">раз за … дней</option></select><input type="number" class="f-qd" min="1" max="365" inputmode="numeric"></div>
-      <p class="note">В любые дни; отметка — один раз в день.</p></div>
-    <div class="fld r-endk"><span>Окончание</span><div class="row"><select class="f-endk"><option value="never">Никогда</option><option value="date">До даты</option><option value="count">После … повторов</option></select><input type="date" class="f-until"><input type="number" class="f-cnt" min="1" max="999" inputmode="numeric"></div></div>
-    <div class="fld r-tms"><span>Время</span><div class="tms"></div><p class="note">Можно несколько: каждое время — отдельное сообщение бота. Без времени — в утренней сводке.</p></div>
-    <label class="tgl r-keep"><input type="checkbox" class="f-keep"><span>Переносить, пока не отмечу<small class="note" style="display:block">иначе неотмеченный срок пропускается</small></span></label>
+</div>
+    <div class="fld r-tms"><span>Время</span><div class="tms"></div></div>
     <div class="row2"><div class="fld r-time"><span>Время</span><div class="row"><input type="time" class="f-time"><button class="clr c-time" aria-label="Без времени">${ic('x')}</button></div></div>
       <label class="fld"><span>Категория</span><select class="f-cat"><option value="">—</option>${cats.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label></div>
-    <details class="r-rem"><summary>Напоминание: <b class="rsum"></b></summary>
+    <details class="r-rem"><summary>Ещё: <b class="rsum"></b></summary>
+    <div class="fld r-endk"><span>Окончание</span><div class="row"><select class="f-endk"><option value="never">Никогда</option><option value="date">До даты</option><option value="count">После … повторов</option></select><input type="date" class="f-until"><input type="number" class="f-cnt" min="1" max="999" inputmode="numeric"></div></div>
+    <label class="tgl r-keep"><input type="checkbox" class="f-keep"><span>Переносить, пока не отмечу</span></label>
       <label class="fld r-rb"><span>Напомнить заранее, дней (0 — в сам день)</span><input type="number" class="f-rb" min="0" max="365" inputmode="numeric"></label>
       <div class="fld"><span>Во сколько напомнить</span><div class="seg s-rt"><button data-v="day">В этот день</button><button data-v="due">Во время дела</button><button data-v="own">В своё время</button></div>
       <input type="time" class="f-rt" style="margin-top:6px"></div>
-      <p class="note n-rt"></p>
       <label class="tgl"><input type="checkbox" class="f-tg"><span>Напоминать в Telegram</span></label></details>
     <div class="fld r-ck"><span>Чек-лист</span><div class="ckl"></div><button type="button" class="lnk sm ck-add"><b class="ck1">+ Чек-лист</b><b class="ck2">+ пункт</b></button></div>
     <label class="fld"><span>Примечание</span><textarea class="f-note" rows="1" maxlength="5000"></textarea></label>
@@ -1298,12 +1297,15 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
     // текущий тип расписания по полям окна (как в сохранённой записи)
     const curType=()=>{const k=q('.f-kind').value,r=q('.f-rep').value;if(k!=='day')return k==='none'?'none':k;
       if(r==='none')return 'once';if(r==='custom'){const u=q('.f-unit').value,n=+q('.f-ev').value||1;return u==='day'?(n>1?'interval':'daily'):u==='week'?'weekly':u==='month'?'monthly':'yearly';}return r;};
+    const extraSum=()=>{const e=q('.r-endk');let r='';if(e&&!e.classList.contains('hidden')){const k=q('.f-endk').value;
+        if(k==='date'&&isDate(q('.f-until').value))r+=', до '+dm(q('.f-until').value);if(k==='count'&&+q('.f-cnt').value)r+=', '+q('.f-cnt').value+' раз';}
+      if(!q('.r-keep').classList.contains('hidden')&&q('.f-keep').checked)r+=', переносить';return r;};
     const upd=()=>{const k=q('.f-kind').value,r=q('.f-rep').value,t=curType(),rep=REPEAT.includes(t),qt=t==='times',cu=k==='day'&&r==='custom',u=q('.f-unit').value;
       fillRep();
       q('.r-kind').classList.toggle('hidden',!!mode);q('.r-date').classList.toggle('hidden',k==='none');
       q('.l-date').textContent=k==='week'?'Любой день недели':k==='range'?'С':rep?'Первый раз':'Дата';
       q('.r-end').classList.toggle('hidden',k!=='range');q('.r-wk').classList.toggle('hidden',k!=='week');
-      if(k==='week'&&isDate(q('.f-date').value)){const w=weekStartOf(q('.f-date').value);q('.r-wk').textContent=`Неделя ${dm(w)}–${dm(addDays(w,6))}. Не сделанное к концу недели переходит на следующую.`;}
+      if(k==='week'&&isDate(q('.f-date').value)){const w=weekStartOf(q('.f-date').value);q('.r-wk').textContent=`Неделя ${dm(w)}–${dm(addDays(w,6))}`;}
       q('.r-rep').classList.toggle('hidden',k!=='day');q('.rcust').classList.toggle('hidden',!cu);
       q('.r-wd').classList.toggle('hidden',!(cu&&u==='week'));q('.r-mm').classList.toggle('hidden',!(cu&&u==='month'));
       q('.r-q').classList.toggle('hidden',!qt);q('.f-qd').classList.toggle('hidden',q('.f-qper').value!=='days');
@@ -1315,19 +1317,16 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
       const hasT=!!q('.f-time').value;if(rt==='due'&&!hasT)rt='day';
       qa('.s-rt button').forEach(b=>{b.classList.toggle('on',b.dataset.v===rt);if(b.dataset.v==='due')b.disabled=!hasT;});
       q('.f-rt').classList.toggle('hidden',rt!=='own');
-      {const rb=+q('.f-rb').value||0,tt=q('.f-rt').value;q('.rsum').textContent=(rb&&!qt&&t!=='week'?`за ${rb} ${plural(rb,'день','дня','дней')}`:'в день срока')+(rt==='due'?', во время дела':rt==='own'?`, в ${tt}`:'')+(q('.f-tg').checked?', Telegram':'');}
-      q('.n-rt').textContent=rt==='day'?'Лаунчер напомнит в нужный день, без точного часа.':'Точное время передаётся боту; возможна задержка на несколько минут.';
+      {const rb=+q('.f-rb').value||0,tt=q('.f-rt').value;q('.rsum').textContent=(rb&&!qt&&t!=='week'?`за ${rb} ${plural(rb,'день','дня','дней')}`:'в день срока')+(rt==='due'?', во время дела':rt==='own'?`, в ${tt}`:'')+(q('.f-tg').checked?', Telegram':'')+extraSum();}
       const tm=mode==='time';q('.r-tms').classList.toggle('hidden',!tm);
       if(tm){q('.r-time').classList.add('hidden');q('.r-keep').classList.add('hidden');q('.r-ck').classList.add('hidden');q('.r-rb').classList.add('hidden');
-        qa('.s-rt,.f-rt,.n-rt').forEach(e=>e.classList.add('hidden'));q('.s-rt').parentElement.classList.add('hidden');q('.rsum').textContent=q('.f-tg').checked?'Telegram':'без Telegram';}
-      else{q('.s-rt').parentElement.classList.remove('hidden');q('.s-rt').classList.remove('hidden');q('.n-rt').classList.remove('hidden');q('.r-ck').classList.remove('hidden');}
+        qa('.s-rt,.f-rt').forEach(e=>e.classList.add('hidden'));q('.s-rt').parentElement.classList.add('hidden');q('.rsum').textContent=(q('.f-tg').checked?'Telegram':'без Telegram')+extraSum();}
+      else{q('.s-rt').parentElement.classList.remove('hidden');q('.s-rt').classList.remove('hidden');q('.r-ck').classList.remove('hidden');}
       if(mode==='due')q('.r-keep').classList.add('hidden');
       qa('.s-mode button').forEach(b=>b.classList.toggle('on',b.dataset.v===mode));
-      q('.n-mode').classList.toggle('hidden',!isNew);q('.n-mode').textContent=mode==='time'?'В нужное время бот пришлёт сообщение. Пропущенное время сгорает, в «День» не попадает.':'Оплаты, подписки, пополнения: напомнить заранее, висит в «Дне» и в боте, пока не отмечено «Готово».';
       void rep;};
-    qa('.s-mode button').forEach(b=>b.onclick=()=>{mode=b.dataset.v;if(isNew)q('.f-rep').value=mode==='due'?'monthly':'daily';fillRep();if(mode==='due')q('.r-rem').open=true;upd();});
-    if(mode==='due'&&isNew)q('.r-rem').open=true;
-    q('.f-kind').onchange=upd;q('.f-rep').onchange=()=>{curRep=q('.f-rep').value;if(curRep==='custom'&&!days.length)days=[wdOf(dOf())];upd();};q('.f-unit').onchange=upd;q('.f-ev').oninput=upd;q('.f-endk').onchange=upd;q('.f-qper').onchange=upd;
+    qa('.s-mode button').forEach(b=>b.onclick=()=>{mode=b.dataset.v;if(isNew)q('.f-rep').value=mode==='due'?'monthly':'daily';fillRep();upd();});
+    q('.f-kind').onchange=upd;q('.f-rep').onchange=()=>{curRep=q('.f-rep').value;if(curRep==='custom'&&!days.length)days=[wdOf(dOf())];upd();};q('.f-unit').onchange=upd;q('.f-ev').oninput=upd;q('.f-endk').onchange=upd;q('.f-until').addEventListener('change',upd);q('.f-cnt').addEventListener('input',upd);q('.f-keep').addEventListener('change',upd);q('.f-qper').onchange=upd;
     q('.f-date').addEventListener('change',()=>{if(q('.f-rep').value!=='custom')days=[wdOf(dOf())];upd();});
     qa('[name=mm]').forEach(r=>r.onchange=upd);
     q('.f-time').oninput=upd;q('.f-date').oninput=upd;q('.f-rb').oninput=upd;q('.f-rt').oninput=upd;
