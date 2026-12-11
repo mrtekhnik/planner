@@ -271,7 +271,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.53',APP_DATE='11.12.2026';
+const APP_VERSION='2.54',APP_DATE='11.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1650,11 +1650,13 @@ function tgItems(){const today=todayStr(),out=[];
     // (без «просрочено»), как и в приложении; повторы с «Переносить, пока не отмечу» и «до срока» — с настоящим сроком (контроль)
     const carry=c.E<today&&overdueMode()==='carry'&&!isRepeat(it)&&!it.rem;
     // перенесённое — целиком сегодняшнее: и срок, и «напоминать с» (иначе бот покажет его «в течение срока»)
-    const due=carry?today:c.E,from=carry?today:c.A&&c.A<due?c.A:due,key=due;
-    const x={id:`planner:${it.id}:${key}`,source:'planner',title:'Задачи',text:it.text,due,remindFrom:from};
+    const due=carry?today:c.E,from=carry?today:c.A&&c.A<due?c.A:due;
     // время напоминания: своё время, иначе время дела; нет ни того, ни другого — поля time нет (утренняя сводка)
     // перенесённое с прошлых дней разовое дело — без времени: строкой в утренней сводке, а не сообщением каждый день
-    const sc=it.schedule||{},t=carry?null:isTime(it.remindTime)?it.remindTime:isTime(sc.time)?sc.time:null;if(t)x.time=t;
+    const sc=it.schedule||{},t=carry?null:isTime(it.remindTime)?it.remindTime:isTime(sc.time)?sc.time:null;
+    // со временем — время в id (<дата>T<ЧЧ:ММ>, как у напоминаний по времени): поставили или сменили время —
+    // новый id, бот пришлёт сообщение в это время, даже если утром дело уже было в сводке (с 2.54)
+    const x={id:`planner:${it.id}:${t?due+'T'+t:due}`,source:'planner',title:'Задачи',text:it.text,due,remindFrom:from};if(t)x.time=t;
     // повтор без «Переносить, пока не отмечу» — срок сгорает: после due бот его не присылает и «просрочено» не пишет (FORMAT.md, expires)
     if(isRepeat(it)&&!isQuota(it)&&!it.keep)x.expires=true;
     x.open=TG_OPEN;out.push(x);}
