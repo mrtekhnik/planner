@@ -286,7 +286,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.59',APP_DATE='11.12.2026';
+const APP_VERSION='2.60',APP_DATE='11.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -674,7 +674,7 @@ function rowHTML(it,today,ctx){// ctx: day | week | od | plan | done
   if(it.note)parts.push('<span>✎</span>');
   const ck=ckList(it),ckN=ck.filter(x=>x.d).length,ckO=ck.length&&ckOpen.has(it.id);
   if(ck.length)parts.unshift(`<button class="ckc${ckN===ck.length?' full':''}" aria-label="Чек-лист">☑ ${ckN}/${ck.length} ${ckO?'▴':'▾'}</button>`);
-  const star=it.star&&!closed,drag=selMode&&['day','week','od'].includes(ctx);   // ⋮⋮ — только в режиме «Выбрать и упорядочить»
+  const star=it.star&&!closed,drag=selMode&&['day','week','od','plan'].includes(ctx);   // ⋮⋮ — только в режиме «Выбрать и упорядочить»
   const mv=!(closed&&!isOneOff(it));
   return `<div class="it${ckO?' wrap':''}${closed?' closed':''}${star?' star':''}${drag?' dr':''}${selMode&&sel.has(it.id)?' sel':''}" data-id="${esc(it.id)}">${drag?`<span class="hdl" aria-label="Перетащить">${ic('grip')}</span>`:''}<button class="chk" aria-label="${closed?'Вернуть в работу':'Готово'}"><i>${closed?ic('check'):''}</i></button>
     <div class="body"><div class="tx">${star?'<b class="st">★</b> ':''}${esc(it.text)}</div>${parts.length?`<div class="mt">${parts.join('')}</div>`:''}</div>
@@ -730,8 +730,8 @@ function renderAll(){const today=todayStr(),q=searchQ.trim().toLowerCase();
       if(sc.type==='week'&&!it.snoozedUntil){const w=sc.week<ws?ws:sc.week;(wk[w]||later).push(it);continue;}
       const k=planKey(it,today);if(k==='z'){none.push(it);continue;}
       const d=k.slice(0,10);if(d<end)(day[d]=day[d]||[]).push(it);else later.push(it);}
-    const week=(w0,title)=>{let x=`<div class="grp big"><span>${title} · ${dm(w0)}–${dm(addDays(w0,6))}</span><button class="lnk sm pw" data-w="${w0===ws?'week':'nextweek'}">Спланировать</button></div>`;
-      if(wk[w0].length)x+=`<div class="dayh wk"><span>На неделю</span><span class="n">${wk[w0].length}</span></div>`+wk[w0].sort(byOrder).map(it=>rowHTML(it,today,'plan')).join('');
+    const week=(w0,title)=>{let x=`<div class="grp big" data-wk="${w0}"><span>${title} · ${dm(w0)}–${dm(addDays(w0,6))}</span><button class="lnk sm pw" data-w="${w0===ws?'week':'nextweek'}">Спланировать</button></div>`;
+      if(wk[w0].length)x+=`<div class="dayh wk" data-wk="${w0}"><span>На неделю</span><span class="n">${wk[w0].length}</span></div>`+wk[w0].sort(byOrder).map(it=>rowHTML(it,today,'plan')).join('');
       for(let d=w0<today?today:w0;d<addDays(w0,7);d=addDays(d,1)){const l=(day[d]||[]).sort(byDate(today)),n=diffDays(today,d);
         x+=`<button class="dayh${l.length?'':' none'}" data-d="${d}"><span>${n===0?'Сегодня, ':n===1?'Завтра, ':''}${WD[wdOf(d)]} ${dm(d)}</span><span class="plus">+</span></button>`+l.map(it=>rowHTML(it,today,'plan')).join('');}
       return x;};
@@ -1116,7 +1116,7 @@ async function planDay(target){target=PLAN_T[target]?target:'today';const today=
 
 // перетаскивание за ⋮⋮ внутри раздела — свой порядок
 let drag=null;
-document.addEventListener('pointerdown',e=>{const h=e.target.closest('#todayList .hdl');if(!h||!selMode)return;e.preventDefault();
+document.addEventListener('pointerdown',e=>{const h=e.target.closest('#todayList .hdl,#allList .hdl');if(!h||!selMode)return;e.preventDefault();
   const row=h.closest('.it'),sec=row.parentElement;drag={row,sec,id:row.dataset.id,y:e.clientY,moved:false};row.classList.add('drag');document.body.classList.add('dragging');
   try{navigator.vibrate&&navigator.vibrate(15);}catch(_){}
   try{h.setPointerCapture(e.pointerId);}catch(_){}});
@@ -1126,13 +1126,29 @@ document.addEventListener('pointermove',e=>{if(!drag)return;e.preventDefault();c
 // прокрутка у края экрана — и когда палец стоит на месте (чем ближе к краю, тем быстрее)
 function dragEdge(y){const top=110,bot=innerHeight-170;return y<top?-Math.min(24,4+(top-y)/4):y>bot?Math.min(24,4+(y-bot)/4):0;}
 // перетаскиваемую строку из DOM не вынимаем (иначе телефон теряет касание и отменяет жест) — переставляем соседей
-function dragPlace(y){if(!drag)return;const {row}=drag;
-  for(let g=0;g<50;g++){const prev=row.previousElementSibling,next=row.nextElementSibling;
-    if(next&&next.classList.contains('it')){const b=next.getBoundingClientRect();if(y>b.top+b.height/2){row.before(next);continue;}}
-    if(prev&&prev.classList.contains('it')){const b=prev.getBoundingClientRect();if(y<b.top+b.height/2){row.after(prev);continue;}}
+// в «Плане» строка проходит и через заголовки дней/недель — так дело переносится на другой день (ниже первого заголовка недели не поднимается)
+function dragPlace(y){if(!drag)return;const {row}=drag,plan=drag.sec.id==='allList';
+  const ok=(el,up)=>!!el&&(el.classList.contains('it')||plan&&(el.matches('.dayh,.grp.tg')||el.matches('.grp.big')&&!(up&&!el.previousElementSibling)));
+  for(let g=0;g<200;g++){const prev=row.previousElementSibling,next=row.nextElementSibling;
+    if(ok(next,false)){const b=next.getBoundingClientRect();if(y>b.top+b.height/2){row.before(next);continue;}}
+    if(ok(prev,true)){const b=prev.getBoundingClientRect();if(y<b.top+b.height/2){row.after(prev);continue;}}
     break;}}
+// куда положили в «Плане»: ближайший заголовок выше — день, неделя, «Без даты» или «Позже»
+function planDropTarget(row){for(let e=row.previousElementSibling;e;e=e.previousElementSibling){
+  if(e.dataset.d)return {k:'date',d:e.dataset.d};if(e.dataset.wk)return {k:'week',w:e.dataset.wk};if(e.dataset.tg)return {k:e.dataset.tg};}return null;}
+async function planDrop(it,t){const today=todayStr(),sc=it.schedule||{type:'none'},ws=weekStartOf(today);if(!t||t.k==='later')return 'same';
+  if(t.k==='date'){if(isRepeat(it)){if((calc(it,today).E||'')===t.d)return 'same';if(t.d<today)return 'no';await moveTo(it,'date',t.d);return 'ok';}
+    if(sc.type==='once'&&sc.date===t.d)return 'same';await moveTo(it,'date',t.d);return 'ok';}
+  if(isRepeat(it))return 'no';   // повтор — только на конкретный день
+  if(t.k==='week'){if(sc.type==='week'&&(sc.week<ws?ws:sc.week)===t.w)return 'same';await moveTo(it,t.w===ws?'week':'nextweek');return 'ok';}
+  if(t.k==='none'){if(sc.type==='none')return 'same';await moveTo(it,'none');return 'ok';}
+  return 'same';}
 setInterval(()=>{if(!drag||drag.lastY==null)return;const v=dragEdge(drag.lastY);if(v){scrollList(v);dragPlace(drag.lastY);drag.moved=true;}},30);
 async function endDrag(){if(!drag)return;const {row,sec,moved}=drag;drag=null;if(autoPend)setTimeout(autoSync,600);row.classList.remove('drag');document.body.classList.remove('dragging');if(!moved)return;
+  if(sec.id==='allList'){const it=byId(row.dataset.id);if(it){const before=clone(it),r=await planDrop(it,planDropTarget(row));
+    if(r==='no'){toast('Повторяющееся — только на другой день');render();return;}
+    if(r==='ok'){await saveItem(it);const d=planDropTarget(row);
+      showUndo('Перенесено: '+(d.k==='date'?fmtDay(d.d,todayStr()):d.k==='week'?(d.w===weekStartOf(todayStr())?'на эту неделю':'на следующую неделю'):'без даты'),()=>putRaw(before));}}}
   const ids=[...sec.querySelectorAll('.it')].map(r=>r.dataset.id);let n=0;
   for(const id of ids){const it=byId(id);n+=1000;if(it&&it.order!==n){it.order=n;await saveItem(it);}}render();}
 ['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,endDrag));
