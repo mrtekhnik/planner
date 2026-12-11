@@ -70,6 +70,10 @@ body.dragging .it:not(.drag){opacity:.85}
 .mv svg.i{width:22px;height:22px}
 .pick{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;text-align:left;border-bottom:1px solid var(--line);padding:4px 2px}
 .pick i{width:24px;height:24px;border:2px solid #9aa5b3;border-radius:6px;flex:none}
+.dnr{display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:6px;min-height:52px;color:var(--muted)}
+.dnr .dn-take{width:44px;height:52px;flex:none;font-size:22px;color:var(--accent)}
+.dnr .dn-t{flex:1;min-width:0;padding:6px 0;font-size:16px;color:#475569;cursor:pointer}.dnr .dn-t small{display:block;font-size:12px;color:var(--muted)}
+.dnr .dn-e,.dnr .dn-x{width:40px;height:52px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--muted)}.dnr svg{width:18px;height:18px}
 .pw{display:flex;align-items:center;border-bottom:1px solid var(--line)}.pw .pick{border-bottom:0;flex:1;min-width:0}
 .pw .pe,.pw .px{width:40px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--muted)}
 .pw .pe svg,.pw .px svg{width:18px;height:18px}
@@ -265,7 +269,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.48',APP_DATE='11.12.2026';
+const APP_VERSION='2.49',APP_DATE='11.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -705,11 +709,26 @@ function renderAll(){const today=todayStr(),q=searchQ.trim().toLowerCase();
       return x;};
     h=week(ws,'Эта неделя')+week(nws,'Следующая неделя');
     const tg=(key,title,l)=>l.length?`<div class="grp tg" data-tg="${key}">${planOpen[key]?'▾':'▸'} ${title}<span class="n">${l.length}</span></div>`+(planOpen[key]?(key==='none'?l.sort(byOrder):l.sort(byDate(today))).map(it=>rowHTML(it,today,'plan')).join(''):''):'';
-    h+=tg('later','Позже',later)+tg('none','Без даты',none);}
+    // «Без даты»: невыполненные без срока, ниже — выполненные ранее (взять ещё раз, изменить текст, убрать из списка)
+    const ds=doneSuggest();
+    h+=tg('later','Позже',later);
+    if(none.length||ds.length){h+=`<div class="grp tg" data-tg="none">${planOpen.none?'▾':'▸'} Без даты<span class="n">${none.length}${ds.length?` + ${ds.length} ✓`:''}</span></div>`;
+      if(planOpen.none)h+=none.sort(byOrder).map(it=>rowHTML(it,today,'plan')).join('')+(ds.length?`<div class="dayh wk"><span>Выполненные ранее — взять ещё раз</span></div>`+ds.map(it=>doneRowHTML(it,today)).join(''):'');}}
+  if(q){const ds=doneSuggest(200).filter(it=>(it.text+' '+(it.note||'')).toLowerCase().includes(q)&&(!catQ||(catQ==='-'?!it.category:it.category===catQ)));
+    if(ds.length)h=(list.length?h:'')+`<div class="grp"><span>Выполненные ранее</span><span class="n">${ds.length}</span></div>`+ds.map(it=>doneRowHTML(it,today)).join('');}
   $('#allList').innerHTML=h;
   $('#allList').querySelectorAll('.dayh[data-d]').forEach(b=>b.onclick=()=>editItem(null,{type:'once',date:b.dataset.d}));
   $('#allList').querySelectorAll('.pw').forEach(b=>b.onclick=()=>planDay(b.dataset.w));
-  $('#allList').querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{planOpen[b.dataset.tg]=!planOpen[b.dataset.tg];renderAll();});}
+  $('#allList').querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{planOpen[b.dataset.tg]=!planOpen[b.dataset.tg];renderAll();});
+  bindDoneRows($('#allList'));}
+function doneRowHTML(it,today){const cd=closedDay(it);return `<div class="dnr" data-id="${esc(it.id)}"><button class="dn-take" aria-label="Взять ещё раз">↺</button><span class="dn-t">${esc(it.text)}<small>сделано ${esc(fmtDay(cd,today))}</small></span><button class="dn-e" aria-label="Изменить текст">${ic('edit')}</button><button class="dn-x" aria-label="Убрать из списка">${ic('x')}</button></div>`;}
+function bindDoneRows(root){root.querySelectorAll('.dnr').forEach(r=>{const it=byId(r.dataset.id);if(!it)return;
+  const take=async()=>{const k=await choose('Взять ещё раз',`«${it.text}»`,[{k:'today',l:'На сегодня',cls:'pri'},{k:'tomorrow',l:'На завтра'},{k:'week',l:'На эту неделю'},{k:'nextweek',l:'На следующую неделю'},{k:'none',l:'Без даты'}]);
+    if(!k)return;const n=await copyDone(it,k);render();showUndo('Добавлено: '+({today:'на сегодня',tomorrow:'на завтра',week:'на эту неделю',nextweek:'на следующую неделю',none:'без даты'}[k]),()=>removeItem(n.id));};
+  r.querySelector('.dn-take').onclick=take;r.querySelector('.dn-t').onclick=take;
+  r.querySelector('.dn-e').onclick=async()=>{const v=await askText('Изменить текст',it.text);if(!v||v===it.text)return;for(const x of sameDone(it)){x.text=v;await saveItem(x);}render();};
+  r.querySelector('.dn-x').onclick=async()=>{const l=sameDone(it);for(const x of l){x.noSuggest=true;await saveItem(x);}render();
+    showUndo('Убрано из списка',async()=>{for(const x of l){delete x.noSuggest;await saveItem(x);}render();});};});}
 // «Выполненные» (меню): история по дням, снять отметку — галочкой
 function renderRem(){const today=todayStr(),act=items.filter(it=>!it.archived&&it.rem&&isTask(it));
   const tr=act.filter(isTimeRem),dr=act.filter(isDueRem),slots=[];
@@ -965,7 +984,7 @@ async function itemMenu(it){const today=todayStr(),rep=isRepeat(it)&&!isClosed(i
   if(k==='s')startSelect(it);else if(k==='x')doDelete(it);else if(k==='e')editItem(it);else if(k==='r')editItem(it,null,{rem:'due'});else if(k==='td')toTask(it);else if(k==='*')doStar(it);else if(k==='m')doMove(it);else if(k==='k')doSkip(it);else if(k==='d')doDuplicate(it);else if(k==='a')doArchive(it);}
 // «Спланировать»: выбор из всего списка с поиском — на сегодня, на эту неделю или на следующую
 const PLAN_T={today:['Сегодня','Взять на сегодня','На сегодня взято'],tomorrow:['Завтра','На завтра','На завтра взято'],week:['Неделя','На эту неделю','На эту неделю взято'],nextweek:['След. нед.','На следующую неделю','На следующую неделю взято']};
-function planCands(target,today){const ws=weekStartOf(today),nws=addDays(ws,7),lim=addDays(today,7),cand=[],G=['Сегодня','Эта неделя','Следующая неделя','Ближайшие дни','Позже','Без даты','Выполненные ранее'],tm=addDays(today,1);
+function planCands(target,today){const ws=weekStartOf(today),nws=addDays(ws,7),lim=addDays(today,7),cand=[],G=['Сегодня','Эта неделя','Следующая неделя','Ближайшие дни','Позже','Без даты'],tm=addDays(today,1);
   const [t0,t1]=target==='week'?[ws,addDays(ws,6)]:target==='nextweek'?[nws,addDays(nws,6)]:[null,null];
   for(const it of items){if(it.archived||!isPlanTask(it)||isClosed(it))continue;const s=sectionOf(it,today);
     // на завтра можно перенести и сегодняшнее (вечером — что не успел); в остальных случаях сегодняшнее не предлагаем
@@ -979,13 +998,21 @@ function planCands(target,today){const ws=weekStartOf(today),nws=addDays(ws,7),l
     if(sc.type==='week')cand.push([it,sc.week<=ws?'Эта неделя':sc.week===nws?'Следующая неделя':'Позже']);
     else if(!c.E)cand.push([it,'Без даты']);else cand.push([it,c.E<=lim?'Ближайшие дни':'Позже']);}
   cand.sort((a,b)=>G.indexOf(a[1])-G.indexOf(b[1])||((calc(a[0],today).E||'9')<(calc(b[0],today).E||'9')?-1:1));
-  // выполненные разовые дела — чтобы взять ещё раз (создаётся новое дело с тем же текстом); одинаковые тексты — один раз, свежие сверху;
-  // тексты, которые уже есть среди невыполненных, не предлагаем
-  const open=new Set(items.filter(it=>!it.archived&&isPlanTask(it)&&!isClosed(it)).map(it=>normText(it.text))),seen=new Set();
-  const done=items.filter(it=>isPlanTask(it)&&!isRepeat(it)&&isClosed(it)).sort((a,b)=>(closedDay(b)||'')<(closedDay(a)||'')?-1:1);
-  const hid=new Set(done.filter(it=>it.noSuggest).map(it=>normText(it.text)));   // «убрано из списка» — по тексту
-  for(const it of done){const n=normText(it.text);if(!n||open.has(n)||seen.has(n)||hid.has(n))continue;seen.add(n);cand.push([it,'Выполненные ранее']);if(seen.size>=60)break;}
+  for(const it of doneSuggest())cand.push([it,'Без даты']);   // выполненные ранее — в конце «Без даты»
   return cand;}
+// выполненные разовые дела — чтобы взять ещё раз (создаётся новое дело с тем же текстом); одинаковые тексты — один раз, свежие сверху;
+// тексты, которые уже есть среди невыполненных, и «убранные из списка» не предлагаем
+function doneSuggest(lim=60){const open=new Set(items.filter(it=>!it.archived&&isPlanTask(it)&&!isClosed(it)).map(it=>normText(it.text))),seen=new Set(),out=[];
+  const done=items.filter(it=>isPlanTask(it)&&!isRepeat(it)&&isClosed(it)).sort((a,b)=>(closedDay(b)||'')<(closedDay(a)||'')?-1:1);
+  const hid=new Set(done.filter(it=>it.noSuggest).map(it=>normText(it.text)));
+  for(const it of done){const n=normText(it.text);if(!n||open.has(n)||seen.has(n)||hid.has(n))continue;seen.add(n);out.push(it);if(out.length>=lim)break;}
+  return out;}
+const isDoneSugg=it=>isPlanTask(it)&&!isRepeat(it)&&isClosed(it);
+const sameDone=it=>{const n=normText(it.text);return items.filter(x=>isDoneSugg(x)&&normText(x.text)===n);};
+// взять выполненное ещё раз — новое дело с тем же текстом, категорией, примечанием и пустым чек-листом
+async function copyDone(it,target){const now=Date.now(),n={id:uid(),kind:'task',text:it.text,note:it.note||'',category:it.category||null,schedule:{type:'none'},remindBefore:0,remindTime:null,done:{},archived:false,created:now,updated:now,telegram:tgDefault()};
+  if(Array.isArray(it.check)&&it.check.length)n.check=it.check.map(x=>({t:x.t,d:false}));
+  if(target&&target!=='none')await moveTo(n,target);await saveItem(n);return n;}
 async function planDay(target){target=PLAN_T[target]?target:'today';const today=todayStr(),picked=new Set();
   const ok=await modal((box,close)=>{box.classList.add('edit');
     box.innerHTML=`<h3>Спланировать</h3><div class="seg s-tgt" style="flex:none;margin:0 0 8px">${Object.keys(PLAN_T).map(k=>`<button data-v="${k}">${PLAN_T[k][0]}</button>`).join('')}</div>
@@ -997,13 +1024,12 @@ async function planDay(target){target=PLAN_T[target]?target:'today';const today=
     const draw=keep=>{if(!keep)picked.clear();box.querySelectorAll('.s-tgt button').forEach(b=>b.classList.toggle('on',b.dataset.v===target));
       const cand=planCands(target,today);let h='',last='';
       for(const [it,g] of cand){if(g!==last){h+=`<div class="grp pg">${g}</div>`;last=g;}
-        const c=calc(it,today),cd=g==='Выполненные ранее'?closedDay(it):null;
+        const c=calc(it,today),cd=isDoneSugg(it)?closedDay(it):null;
         if(cd){h+=`<div class="pw" data-t="${esc(it.text.toLowerCase())}"><button class="pick${picked.has(it.id)?' on':''}" data-id="${esc(it.id)}" data-copy="1"><i></i><span>${esc(it.text)}<small> · сделано ${esc(fmtDay(cd,today))}</small></span></button><button class="pe" data-id="${esc(it.id)}" aria-label="Изменить текст">${ic('edit')}</button><button class="px" data-id="${esc(it.id)}" aria-label="Убрать из списка">${ic('x')}</button></div>`;continue;}
         h+=`<button class="pick" data-id="${esc(it.id)}" data-t="${esc(it.text.toLowerCase())}"><i></i><span>${esc(it.text)}${cd?`<small> · сделано ${esc(fmtDay(cd,today))}</small>`:c.E&&c.E!==today&&g!=='Эта неделя'&&g!=='Следующая неделя'?`<small> · ${esc(fmtDay(c.E,today))}</small>`:''}</span></button>`;}
       const m=box.querySelector('.mscroll');m.innerHTML=h||'<p class="note">Нечего добавить — всё уже запланировано.</p>';m.scrollTop=0;
       m.querySelectorAll('.pick').forEach(b=>b.onclick=()=>{const id=b.dataset.id;picked.has(id)?picked.delete(id):picked.add(id);b.classList.toggle('on',picked.has(id));lab();});
       // выполненные ранее: ✎ — изменить текст (у всех выполненных с этим текстом), × — убрать из списка (история «Выполненных» не меняется)
-      const sameDone=it=>{const n=normText(it.text);return items.filter(x=>isPlanTask(x)&&!isRepeat(x)&&isClosed(x)&&normText(x.text)===n);};
       m.querySelectorAll('.pe').forEach(b=>b.onclick=()=>{const it=byId(b.dataset.id);if(!it)return;const w=b.closest('.pw');
         w.innerHTML=`<input class="pei" maxlength="500"><button class="pe ok" aria-label="Сохранить">✓</button>`;const inp=w.querySelector('.pei');inp.value=it.text;inp.focus();inp.select();
         let doneE=false;const fin=async ok=>{if(doneE)return;doneE=true;const v=inp.value.trim();
@@ -1020,10 +1046,7 @@ async function planDay(target){target=PLAN_T[target]?target:'today';const today=
     box.querySelector('[data-a=c]').onclick=()=>close(false);okb.onclick=()=>close(true);});
   if(!ok||!picked.size)return;const befores=[],made=[];
   for(const id of picked){const it=byId(id);if(!it)continue;
-    if(isClosed(it)&&!isRepeat(it)){   // выполненное ранее — новое дело с тем же текстом
-      const now=Date.now(),n={id:uid(),kind:'task',text:it.text,note:it.note||'',category:it.category||null,schedule:{type:'none'},remindBefore:0,remindTime:null,done:{},archived:false,created:now,updated:now,telegram:tgDefault()};
-      if(Array.isArray(it.check)&&it.check.length)n.check=it.check.map(x=>({t:x.t,d:false}));
-      await moveTo(n,target);await saveItem(n);made.push(n.id);continue;}
+    if(isDoneSugg(it)){const n=await copyDone(it,target);made.push(n.id);continue;}   // выполненное ранее — новое дело
     befores.push(clone(it));await moveTo(it,target);await saveItem(it);}
   render();showUndo(`${PLAN_T[target][2]}: ${befores.length+made.length}`,async()=>{for(const b of befores)await putRaw(b);for(const id of made)await removeItem(id);});}
 
