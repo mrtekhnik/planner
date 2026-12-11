@@ -271,7 +271,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.52',APP_DATE='11.12.2026';
+const APP_VERSION='2.53',APP_DATE='11.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -723,8 +723,8 @@ function renderAll(){const today=todayStr(),q=searchQ.trim().toLowerCase();
   $('#allList').querySelectorAll('.pw').forEach(b=>b.onclick=()=>planDay(b.dataset.w));
   $('#allList').querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{planOpen[b.dataset.tg]=!planOpen[b.dataset.tg];renderAll();});
   bindDoneRows($('#allList'));}
-// «Без даты» — склад записей: невыполненные без срока и выполненные ранее, у всех одинаково: ✎ × и стрелка «Запланировать»
-function doneRowHTML(it,today){const cd=isDoneSugg(it)?closedDay(it):null;return `<div class="dnr${cd?'':' open'}" data-id="${esc(it.id)}"><span class="dn-t">${esc(it.text)}${cd?`<em class="dbg">✓ сделано ${esc(fmtDay(cd,today))}</em>`:(it.moves|0)>=5?`<small class="od" title="Сколько раз переносили"> ⇥${it.moves}</small>`:''}</span><button class="dn-e" aria-label="Изменить текст">${ic('edit')}</button><button class="dn-x" aria-label="Убрать из списка">${ic('x')}</button><button class="dn-take" aria-label="Запланировать">${ic('move')}</button></div>`;}
+// «Без даты» — склад записей: невыполненные без срока и выполненные ранее, у всех одинаково: нажатие — окно «Дело», × и стрелка «Запланировать»
+function doneRowHTML(it,today){const cd=isDoneSugg(it)?closedDay(it):null;return `<div class="dnr${cd?'':' open'}" data-id="${esc(it.id)}"><span class="dn-t">${esc(it.text)}${cd?`<em class="dbg">✓ сделано ${esc(fmtDay(cd,today))}</em>`:(it.moves|0)>=5?`<small class="od" title="Сколько раз переносили"> ⇥${it.moves}</small>`:''}</span><button class="dn-x" aria-label="Убрать из списка">${ic('x')}</button><button class="dn-take" aria-label="Запланировать">${ic('move')}</button></div>`;}
 const TAKE_L={today:'на сегодня',tomorrow:'на завтра',week:'на эту неделю',nextweek:'на следующую неделю',none:'без даты'};
 // одно меню для склада: выполненное — новое дело с тем же текстом; невыполненное — переносится само
 async function takeStock(it){const dn=isDoneSugg(it),k=await choose('Запланировать',`«${it.text}»`,[{k:'today',l:'На сегодня',cls:'pri'},{k:'tomorrow',l:'На завтра'},{k:'week',l:'На эту неделю'},{k:'nextweek',l:'На следующую неделю'},...(dn?[{k:'none',l:'Без даты'}]:[])]);
@@ -765,7 +765,7 @@ function editDone(it){const today=todayStr(),cd=closedDay(it);
       if(k){const n=await copyDone(it,k);render();showUndo('Добавлено: '+TAKE_L[k],()=>removeItem(n.id));}else render();};});}
 function bindDoneRows(root){root.querySelectorAll('.dnr').forEach(r=>{const it=byId(r.dataset.id);if(!it)return;
   const ed=()=>isDoneSugg(it)?editDone(it):editItem(it);
-  r.querySelector('.dn-take').onclick=()=>takeStock(it);r.querySelector('.dn-t').onclick=ed;r.querySelector('.dn-e').onclick=ed;
+  r.querySelector('.dn-take').onclick=()=>takeStock(it);r.querySelector('.dn-t').onclick=ed;
   r.querySelector('.dn-x').onclick=async()=>{const dn=isDoneSugg(it),undo=await dropStock(it);render();showUndo(dn?'Убрано из списка':'Задача удалена',async()=>{await undo();render();});};});}
 // «Выполненные» (меню): история по дням, снять отметку — галочкой
 function renderRem(){const today=todayStr(),act=items.filter(it=>!it.archived&&it.rem&&isTask(it));
