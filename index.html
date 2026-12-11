@@ -271,7 +271,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.54',APP_DATE='11.12.2026';
+const APP_VERSION='2.55',APP_DATE='11.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -508,7 +508,10 @@ function fitOverlay(){const ov=$('#ov');if(ov.classList.contains('hidden'))retur
   keepFocusVisible();}
 function resetOverlay(){const o=$('#ov').style;o.top=o.height=o.bottom='';}
 // поле в фокусе подкручивается внутри окна, а не страница
-function keepFocusVisible(){const a=document.activeElement;if(!a||!$('#mbox').contains(a)||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;
+// только поля с клавиатурой: список, дата и время открывают системное окно выбора, а прокрутка под ним на Android
+// сразу закрывает это окно (выбор «Повтор» / «Время» закрывался с первого раза)
+const KB_INP=/^(text|search|number|tel|email|url|password)$/;
+function keepFocusVisible(){const a=document.activeElement;if(!a||!$('#mbox').contains(a)||!(a.tagName==='TEXTAREA'||a.tagName==='INPUT'&&KB_INP.test(a.type)))return;
   const sc=a.closest('.mscroll');if(!sc){a.scrollIntoView({block:'nearest'});return;}
   const r=a.getBoundingClientRect(),s=sc.getBoundingClientRect();   // подкручиваем только поля внутри окна
   if(r.top<s.top+4)sc.scrollTop-=s.top+4-r.top;else if(r.bottom>s.bottom-4)sc.scrollTop+=r.bottom-(s.bottom-4);}
@@ -1253,8 +1256,15 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
     fillRep();q('.f-rep').value=curRep;
     const drawTms=()=>{const w=q('.tms');w.innerHTML=tms.map((t,i)=>`<span class="tm">${t}<button type="button" data-i="${i}" aria-label="Убрать ${t}">${ic('x')}</button></span>`).join('')+'<input type="time" class="f-tm" aria-label="Добавить время"><button type="button" class="lnk sm tm-add">+ время</button>';
       w.querySelectorAll('.tm button').forEach(b=>b.onclick=()=>{tms.splice(+b.dataset.i,1);drawTms();});
-      const add=()=>{const v=w.querySelector('.f-tm').value;if(isTime(v)&&!tms.includes(v)){tms.push(v);tms.sort();drawTms();}};
-      w.querySelector('.tm-add').onclick=add;w.querySelector('.f-tm').onchange=add;};
+      // время добавляется: на телефоне — сразу после выбора в системном окне; на ПК — по Enter, по уходу из поля или «+ время»
+      // (на ПК «change» приходит уже на середине набора: 09:3… → 09:03). После добавления курсор — снова в поле
+      const inp=w.querySelector('.f-tm'),add=(refocus)=>{const v=inp.value;if(!isTime(v))return false;if(!tms.includes(v)){tms.push(v);tms.sort();}drawTms();
+        if(refocus){const n=q('.tms .f-tm');n.focus();}return true;};
+      // «+ время»: если время не выбрано — открыть выбор (курсор в поле)
+      w.querySelector('.tm-add').onclick=()=>{if(add(isPC()))return;inp.focus();try{inp.showPicker&&inp.showPicker();}catch(e){}};
+      inp.onchange=()=>{if(!isPC())add(false);};
+      inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();add(true);}});
+      inp.addEventListener('blur',()=>{if(isPC()&&isTime(inp.value))setTimeout(()=>{if(inp.isConnected)add(false);},0);});};
     drawTms();
     q('.f-text').value=src.text;q('.f-note').value=src.note||'';q('.f-cat').value=src.category||'';
     q('.f-end').value=sc.type==='range'?sc.end:addDays(date0,2);
