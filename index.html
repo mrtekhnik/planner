@@ -53,6 +53,7 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .grp .lnk.sm{margin-left:auto;min-height:36px;text-transform:none;letter-spacing:0;font-size:14px}
 .grp .n+.lnk.sm{margin-left:auto}
 .sec{min-height:8px}
+.dropline{height:4px;border-radius:2px;background:var(--accent);margin:2px 6px 5px}
 .sec.droptgt{outline:2px dashed var(--accent);outline-offset:3px;border-radius:12px;background:#eef4ff;min-height:52px}
 .sec-empty{margin:2px 4px 8px}
 .it.dr{padding-left:0}
@@ -287,7 +288,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.62',APP_DATE='12.12.2026';
+const APP_VERSION='2.63',APP_DATE='12.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1137,7 +1138,12 @@ function daySecAt(y){const l=[...$('#todayList').querySelectorAll('.sec[data-sec
 function dragPlace(y){if(!drag)return;const {row}=drag,plan=drag.sec.id==='allList';
   if(!plan){const t=daySecAt(y),other=t&&t!==drag.sec&&['day','week'].includes(t.dataset.sec);
     document.querySelectorAll('.sec.droptgt').forEach(e=>{if(e!==t||!other)e.classList.remove('droptgt');});
-    if(other){t.classList.add('droptgt');drag.tgt=t;return;}drag.tgt=null;}
+    if(other){t.classList.add('droptgt');drag.tgt=t;
+      // синяя черта — куда встанет дело (сама строка остаётся под пальцем)
+      let ln=t.querySelector('.dropline');if(!ln){document.querySelectorAll('.dropline').forEach(e=>e.remove());ln=document.createElement('div');ln.className='dropline';}
+      const rows=[...t.querySelectorAll('.it')];const nx=rows.find(r=>{const b=r.getBoundingClientRect();return y<b.top+b.height/2;});
+      if(nx){if(ln.nextElementSibling!==nx)nx.before(ln);}else if(t.lastElementChild!==ln)t.appendChild(ln);return;}
+    document.querySelectorAll('.dropline').forEach(e=>e.remove());drag.tgt=null;}
   const ok=(el,up)=>!!el&&(el.classList.contains('it')||plan&&(el.matches('.dayh,.grp.tg')||el.matches('.grp.big')&&!(up&&!el.previousElementSibling)));
   for(let g=0;g<200;g++){const prev=row.previousElementSibling,next=row.nextElementSibling;
     if(ok(next,false)){const b=next.getBoundingClientRect();if(y>b.top+b.height/2){row.before(next);continue;}}
@@ -1154,7 +1160,7 @@ async function planDrop(it,t){const today=todayStr(),sc=it.schedule||{type:'none
   if(t.k==='none'){if(sc.type==='none')return 'same';await moveTo(it,'none');return 'ok';}
   return 'same';}
 setInterval(()=>{if(!drag||drag.lastY==null)return;const v=dragEdge(drag.lastY);if(v){scrollList(v);dragPlace(drag.lastY);drag.moved=true;}},30);
-async function endDrag(){if(!drag)return;const {row,sec,moved,tgt}=drag;drag=null;document.querySelectorAll('.sec.droptgt').forEach(e=>e.classList.remove('droptgt'));if(autoPend)setTimeout(autoSync,600);row.classList.remove('drag');document.body.classList.remove('dragging');if(!moved){if(renderLater)render();return;}
+async function endDrag(){if(!drag)return;const {row,sec,moved,tgt}=drag;drag=null;document.querySelectorAll('.sec.droptgt').forEach(e=>e.classList.remove('droptgt'));document.querySelectorAll('.dropline').forEach(e=>e.remove());if(autoPend)setTimeout(autoSync,600);row.classList.remove('drag');document.body.classList.remove('dragging');if(!moved){if(renderLater)render();return;}
   if(tgt&&moved){const it=byId(row.dataset.id);if(!it){render();return;}const k=tgt.dataset.sec;
     if(k==='week'&&isRepeat(it)){toast('Повторяющееся — только на другой день');render();return;}
     const before=clone(it),y=row.__y;await moveTo(it,k==='day'?'today':'week');
