@@ -53,6 +53,7 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .grp .lnk.sm{margin-left:auto;min-height:36px;text-transform:none;letter-spacing:0;font-size:14px}
 .grp .n+.lnk.sm{margin-left:auto}
 .sec{min-height:8px}
+.sec.droptgt{outline:2px dashed var(--accent);outline-offset:3px;border-radius:12px;background:#eef4ff;min-height:52px}
 .sec-empty{margin:2px 4px 8px}
 .it.dr{padding-left:0}
 .ibtn.on{background:rgba(255,255,255,.18);border-radius:10px}
@@ -286,7 +287,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.61',APP_DATE='11.12.2026';
+const APP_VERSION='2.62',APP_DATE='12.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1123,12 +1124,20 @@ document.addEventListener('pointerdown',e=>{const h=e.target.closest('#todayList
   try{h.setPointerCapture(e.pointerId);}catch(_){}});
 document.addEventListener('pointermove',e=>{if(!drag)return;e.preventDefault();const {row,sec}=drag;
   if(Math.abs(e.clientY-drag.y)>4)drag.moved=true;void row;void sec;
-  drag.lastY=e.clientY;dragPlace(e.clientY);},{passive:false});
+  drag.lastY=e.clientY;drag.row.__y=e.clientY;dragPlace(e.clientY);},{passive:false});
 // прокрутка у края экрана — и когда палец стоит на месте (чем ближе к краю, тем быстрее)
 function dragEdge(y){const top=110,bot=innerHeight-170;return y<top?-Math.min(24,4+(top-y)/4):y>bot?Math.min(24,4+(y-bot)/4):0;}
 // перетаскиваемую строку из DOM не вынимаем (иначе телефон теряет касание и отменяет жест) — переставляем соседей
 // в «Плане» строка проходит и через заголовки дней/недель — так дело переносится на другой день (ниже первого заголовка недели не поднимается)
+// «День»: раздел под пальцем (заголовок + строки). Строку в другой раздел не переносим (телефон потеряет касание) —
+// подсвечиваем раздел, а при отпускании дело переносится туда: «Сегодня» ↔ «Неделя», из «Просрочено» — в любой из них
+function daySecAt(y){const l=[...$('#todayList').querySelectorAll('.sec[data-sec]')];let best=null;
+  for(const sc of l){const h=sc.previousElementSibling,top=(h&&h.classList.contains('grp')?h:sc).getBoundingClientRect().top,bot=sc.getBoundingClientRect().bottom;
+    if(y>=top&&y<=bot)return sc;if(y>bot)best=sc;}return best||l[0]||null;}
 function dragPlace(y){if(!drag)return;const {row}=drag,plan=drag.sec.id==='allList';
+  if(!plan){const t=daySecAt(y),other=t&&t!==drag.sec&&['day','week'].includes(t.dataset.sec);
+    document.querySelectorAll('.sec.droptgt').forEach(e=>{if(e!==t||!other)e.classList.remove('droptgt');});
+    if(other){t.classList.add('droptgt');drag.tgt=t;return;}drag.tgt=null;}
   const ok=(el,up)=>!!el&&(el.classList.contains('it')||plan&&(el.matches('.dayh,.grp.tg')||el.matches('.grp.big')&&!(up&&!el.previousElementSibling)));
   for(let g=0;g<200;g++){const prev=row.previousElementSibling,next=row.nextElementSibling;
     if(ok(next,false)){const b=next.getBoundingClientRect();if(y>b.top+b.height/2){row.before(next);continue;}}
@@ -1145,7 +1154,15 @@ async function planDrop(it,t){const today=todayStr(),sc=it.schedule||{type:'none
   if(t.k==='none'){if(sc.type==='none')return 'same';await moveTo(it,'none');return 'ok';}
   return 'same';}
 setInterval(()=>{if(!drag||drag.lastY==null)return;const v=dragEdge(drag.lastY);if(v){scrollList(v);dragPlace(drag.lastY);drag.moved=true;}},30);
-async function endDrag(){if(!drag)return;const {row,sec,moved}=drag;drag=null;if(autoPend)setTimeout(autoSync,600);row.classList.remove('drag');document.body.classList.remove('dragging');if(!moved){if(renderLater)render();return;}
+async function endDrag(){if(!drag)return;const {row,sec,moved,tgt}=drag;drag=null;document.querySelectorAll('.sec.droptgt').forEach(e=>e.classList.remove('droptgt'));if(autoPend)setTimeout(autoSync,600);row.classList.remove('drag');document.body.classList.remove('dragging');if(!moved){if(renderLater)render();return;}
+  if(tgt&&moved){const it=byId(row.dataset.id);if(!it){render();return;}const k=tgt.dataset.sec;
+    if(k==='week'&&isRepeat(it)){toast('Повторяющееся — только на другой день');render();return;}
+    const before=clone(it),y=row.__y;await moveTo(it,k==='day'?'today':'week');
+    // место в разделе — по тому, где отпустили
+    const rows=[...tgt.querySelectorAll('.it')].filter(r=>r!==row);let at=rows.findIndex(r=>{const b=r.getBoundingClientRect();return y<b.top+b.height/2;});if(at<0)at=rows.length;
+    const ids=rows.map(r=>r.dataset.id);ids.splice(at,0,it.id);let n=0;
+    for(const id of ids){const x=byId(id);n+=1000;if(x&&(x.order!==n||x===it)){x.order=n;await saveItem(x);}}
+    render();showUndo('Перенесено: '+(k==='day'?'на сегодня':'на эту неделю'),()=>putRaw(before));return;}
   if(sec.id==='allList'){const it=byId(row.dataset.id);if(it){const before=clone(it),r=await planDrop(it,planDropTarget(row));
     if(r==='no'){toast('Повторяющееся — только на другой день');render();return;}
     if(r==='ok'){await saveItem(it);const d=planDropTarget(row);
