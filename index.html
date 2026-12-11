@@ -286,7 +286,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.57',APP_DATE='11.12.2026';
+const APP_VERSION='2.58',APP_DATE='11.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -550,13 +550,13 @@ function setKbMode(on,visBottom){const r=document.documentElement,m=$('#main'),w
   else{const y=m.scrollTop;r.classList.remove('kbopen');window.scrollTo(0,y);}}
 const scroller=()=>document.documentElement.classList.contains('kbopen')?$('#main'):null;
 function scrollList(dy){const sc=scroller();if(sc)sc.scrollTop+=dy;else window.scrollBy(0,dy);}
-// пока открыт системный выбор (список, дата, время), окно не двигаем: клавиатура, закрываясь под ним, сдвигала бы окно,
-// и Android сразу закрывал выбор («дёргается» с первого раза). После выбора — подстраиваемся
-const pickerOpen=()=>{const a=document.activeElement;return !!(a&&$('#mbox').contains(a)&&(a.tagName==='SELECT'||a.tagName==='INPUT'&&!KB_INP.test(a.type)&&a.type!=='checkbox'&&a.type!=='radio'));};
-let vvDeferred=false;
-$('#mbox').addEventListener('focusout',()=>{if(vvDeferred){vvDeferred=false;setTimeout(()=>vvSync({type:'resize'},true),50);}});
-$('#mbox').addEventListener('change',e=>{if(vvDeferred&&e.target&&e.target.tagName!=='TEXTAREA'){vvDeferred=false;setTimeout(()=>vvSync({type:'resize'},true),50);}});
-function vvSync(e,force){if(!force&&pickerOpen()){vvDeferred=true;return;}if(vvRaf)return;vvRaf=requestAnimationFrame(()=>{vvRaf=0;const a=visArea();
+// Касание списка / даты / времени при открытой клавиатуре: клавиатура, закрываясь, сдвигает окно, и Android сразу закрывает
+// системный выбор («дёргается»). Поэтому сначала закрываем клавиатуру, даём окну встать на место, потом открываем выбор
+const isPickEl=el=>!!el&&(el.tagName==='SELECT'||el.tagName==='INPUT'&&!KB_INP.test(el.type)&&el.type!=='checkbox'&&el.type!=='radio');
+$('#mbox').addEventListener('touchstart',e=>{const el=e.target.closest&&e.target.closest('select,input');if(!isPickEl(el)||!(lastKb>60))return;
+  const a=document.activeElement;if(!a||a===el)return;e.preventDefault();a.blur();
+  setTimeout(()=>{if(!el.isConnected)return;el.focus({preventScroll:true});try{if(el.showPicker)el.showPicker();else el.click();}catch(_){el.click();}},420);},{passive:false,capture:true});
+function vvSync(e){if(vvRaf)return;vvRaf=requestAnimationFrame(()=>{vvRaf=0;const a=visArea();
   if(!e||e.type==='resize'){const kb=Math.max(0,Math.round(innerHeight-a.bottom));if(Math.abs(kb-lastKb)>2){lastKb=kb;document.documentElement.style.setProperty('--kb',kb+'px');setKbMode(kb>60,a.bottom);}}
   fitOverlay();});}
 {const vv=hostVV();if(vv){vv.addEventListener('resize',vvSync);vv.addEventListener('scroll',vvSync);}}
