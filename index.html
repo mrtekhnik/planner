@@ -64,7 +64,7 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .it.dr{padding-left:0}
 .ibtn.on{background:rgba(255,255,255,.18);border-radius:10px}
 #syncBtn{position:relative}#syncBtn.err::after{content:'';position:absolute;top:8px;right:8px;width:10px;height:10px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 2px #1e293b}
-.hdl{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;width:44px;min-height:52px;align-self:stretch;margin-left:-6px;flex:none;display:flex;align-items:center;justify-content:center;color:#7d8a9b;touch-action:none;cursor:grab}
+.hdl{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;width:44px;min-height:44px;align-self:stretch;margin-left:-6px;flex:none;display:flex;align-items:center;justify-content:center;color:#7d8a9b;touch-action:none;cursor:grab}
 .hdl svg.i{width:24px;height:24px;fill:currentColor;stroke:none}
 .it.drag{position:relative;z-index:3;box-shadow:0 8px 22px rgba(0,0,0,.25);border-color:var(--accent);background:#eef4ff}
 body.dragging{user-select:none;-webkit-user-select:none}
@@ -81,10 +81,18 @@ body.dragging .it:not(.drag){opacity:.85}
 .dnr{display:flex;align-items:center;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:5px;min-height:50px;padding:2px 2px 2px 4px;color:var(--muted)}
 .dnr .chk-ph{width:44px;flex:none}
 .dnr .hdl{margin-left:-6px}
-.lgrp .lmenu{font-size:20px;padding:0 10px;color:var(--muted)}
-.ladd{display:block;width:100%;text-align:left;padding:10px 12px;color:var(--muted);font-size:16px;border:1px dashed var(--line);border-radius:12px;margin:0 0 6px;background:transparent}
-.ladd.on{padding:4px;border-style:solid}.ladd .lin{width:100%;border:0;background:transparent;font:inherit;padding:8px;outline:0}
-.ldone{display:block;width:100%;text-align:left;padding:6px 6px 8px;color:var(--muted);font-size:14px;background:transparent}
+/* «Списки»: карточка на список, шапка выделена, пункты — строками внутри */
+.lcard{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:10px 0;overflow:hidden}
+.lhead{display:flex;align-items:center;min-height:48px;background:#e8eef7;border-bottom:1px solid var(--line)}.lcard.lcl .lhead{border-bottom:0}.lcard .lsec:empty{display:none}
+.ltog{flex:1;min-width:0;display:flex;align-items:center;gap:8px;text-align:left;padding:0 12px;min-height:48px;font-size:17px;color:var(--ink)}
+.ltog b{font-weight:700}.ltog .n{font-size:12px;font-weight:600;background:#fff;color:var(--muted);border-radius:10px;padding:0 7px}
+.ladd2,.lmenu{width:46px;height:48px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--accent)}.lmenu{color:var(--muted)}.ladd2 svg{width:24px;height:24px}.lmenu svg{width:20px;height:20px}
+.lcard .it{border:0;border-radius:0;margin:0;border-bottom:1px solid var(--line)}.lcard .lsec .it:last-child{border-bottom:0}
+.lform{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line);background:var(--card)}
+.lform .lin{flex:1;min-width:0;height:44px;padding:0 12px;border:1px solid #c5ceda;border-radius:10px;background:#fff;font:inherit;color:var(--ink)}
+.lform .lin:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:var(--accent)}.lform .lok{height:44px;min-height:44px;padding:0 14px;flex:none}
+.lempty{margin:0;padding:12px;color:var(--muted);font-size:14px}
+.ldone{display:block;width:100%;text-align:left;padding:10px 12px;color:var(--muted);font-size:14px;border-top:1px solid var(--line);background:#f8fafc}
 .dnr .dn-take{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--muted)}
 .dnr .dn-t{flex:1;min-width:0;padding:6px 2px 6px 10px;font-size:inherit;color:var(--ink);cursor:pointer;overflow-wrap:anywhere}.dnr .hdl+.chk-ph+.dn-t{padding-left:2px}
 .dn-info{margin:0 0 10px}.dn-info .note{display:block;margin-top:4px}
@@ -313,7 +321,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.66',APP_DATE='12.12.2026';
+const APP_VERSION='2.67',APP_DATE='12.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -801,19 +809,28 @@ const LISTS_DEF=['Сделать','Не забыть','Купить','Выбра
 function listNames(){const base=Array.isArray(settings.lists)?[...settings.lists]:[...LISTS_DEF];
   for(const it of items)if(it.list&&!it.archived&&!base.includes(it.list))base.push(it.list);return base;}
 let listDoneOpen={},listAdding=null;
+let listClosed=(()=>{try{return JSON.parse(lsGet('planner.listClosed')||'{}')||{};}catch(e){return {};}})();   // свёрнутые списки
 function renderLists(){const today=todayStr(),names=listNames();let h='';
-  for(const n of names){const all=items.filter(it=>it.list===n&&!it.archived&&isTask(it)),open=all.filter(it=>!isClosed(it)).sort(byOrder),done=all.filter(isClosed).sort((a,b)=>(closedDay(b)||'')<(closedDay(a)||'')?-1:1);
-    h+=`<div class="grp big lgrp" data-l="${esc(n)}"><span>${esc(n)}</span><span class="n">${open.length||''}</span><button class="lnk sm lmenu" aria-label="Список: действия">⋯</button></div><div class="sec lsec" data-l="${esc(n)}">`+open.map(it=>rowHTML(it,today,'list')).join('')+'</div>';
-    h+=listAdding===n?`<div class="ladd on"><input class="lin" maxlength="500" placeholder="Новый пункт" data-l="${esc(n)}"></div>`:`<button class="ladd" data-l="${esc(n)}">+ Новый пункт</button>`;
-    if(done.length)h+=`<button class="ldone" data-l="${esc(n)}">${listDoneOpen[n]?'▾':'▸'} ${done.length} ${plural(done.length,'отмеченный пункт','отмеченных пункта','отмеченных пунктов')}</button>`+(listDoneOpen[n]?done.map(it=>rowHTML(it,today,'list')).join(''):'');}
+  for(const n of names){const all=items.filter(it=>it.list===n&&!it.archived&&isTask(it)),open=all.filter(it=>!isClosed(it)).sort(byOrder),done=all.filter(isClosed).sort((a,b)=>(closedDay(b)||'')<(closedDay(a)||'')?-1:1),cl=!!listClosed[n];
+    // каждый список — отдельная карточка: шапка (свернуть, название, количество, «+», «⋯»), внутри — пункты строками
+    h+=`<div class="lcard${cl?' lcl':''}" data-l="${esc(n)}"><div class="lhead"><button class="ltog" aria-label="${cl?'Развернуть':'Свернуть'}">${cl?'▸':'▾'} <b>${esc(n)}</b>${open.length?`<span class="n">${open.length}</span>`:''}</button><button class="ladd2" aria-label="Новый пункт в «${esc(n)}»">${ic('plus')}</button><button class="lmenu" aria-label="Список: действия">${ic('dots')}</button></div>`;
+    if(!cl){h+=`<div class="sec lsec" data-l="${esc(n)}">`+open.map(it=>rowHTML(it,today,'list')).join('')+'</div>';
+      if(listAdding===n)h+=`<div class="lform"><input class="lin" maxlength="500" placeholder="Новый пункт" enterkeyhint="done" data-l="${esc(n)}"><button class="btn pri sm lok">Добавить</button></div>`;
+      else if(!open.length)h+=`<p class="lempty">Пусто</p>`;
+      if(done.length)h+=`<button class="ldone">${listDoneOpen[n]?'▾':'▸'} ${done.length} ${plural(done.length,'отмеченный пункт','отмеченных пункта','отмеченных пунктов')}</button>`+(listDoneOpen[n]?done.map(it=>rowHTML(it,today,'list')).join(''):'');}
+    h+='</div>';}
   h+=`<button class="btn block lnew">+ Новый список</button>`;
   const v=$('#listsList');v.innerHTML=h;
-  v.querySelectorAll('.ladd:not(.on)').forEach(b=>b.onclick=()=>{listAdding=b.dataset.l;renderLists();});
-  const inp=v.querySelector('.lin');if(inp){inp.focus();let busy=false;
-    inp.addEventListener('keydown',async e=>{if(e.key!=='Enter'||e.isComposing)return;e.preventDefault();const t=inp.value.trim();if(!t||busy)return;busy=true;await addToList(inp.dataset.l,t);listAdding=inp.dataset.l;renderLists();});
-    inp.addEventListener('blur',async()=>{setTimeout(async()=>{if(!inp.isConnected||busy)return;const t=inp.value.trim(),l=inp.dataset.l;listAdding=null;if(t)await addToList(l,t);renderLists();},120);});}
-  v.querySelectorAll('.ldone').forEach(b=>b.onclick=()=>{listDoneOpen[b.dataset.l]=!listDoneOpen[b.dataset.l];renderLists();});
-  v.querySelectorAll('.lmenu').forEach(b=>b.onclick=()=>listMenu(b.closest('.lgrp').dataset.l));
+  v.querySelectorAll('.lcard').forEach(c=>{const n=c.dataset.l;
+    c.querySelector('.ltog').onclick=()=>{listClosed[n]=!listClosed[n];if(!listClosed[n])delete listClosed[n];lsSet('planner.listClosed',JSON.stringify(listClosed));renderLists();};
+    c.querySelector('.ladd2').onclick=()=>{delete listClosed[n];lsSet('planner.listClosed',JSON.stringify(listClosed));listAdding=n;renderLists();};
+    c.querySelector('.lmenu').onclick=()=>listMenu(n);
+    const ld=c.querySelector('.ldone');if(ld)ld.onclick=()=>{listDoneOpen[n]=!listDoneOpen[n];renderLists();};});
+  const inp=v.querySelector('.lin');if(inp){inp.focus();let busy=false;const l=inp.dataset.l;
+    const add=async keep=>{const t=inp.value.trim();if(busy)return;busy=true;if(t)await addToList(l,t);listAdding=keep&&t?l:null;renderLists();};
+    inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();add(true);}else if(e.key==='Escape'){listAdding=null;renderLists();}});
+    v.querySelector('.lok').addEventListener('pointerdown',e=>e.preventDefault());v.querySelector('.lok').onclick=()=>add(true);
+    inp.addEventListener('blur',()=>setTimeout(()=>{if(!inp.isConnected||busy)return;add(false);},150));}
   v.querySelector('.lnew').onclick=async()=>{const t=await askText('Новый список','');if(!t)return;const l=listNames();if(l.includes(t)){toast('Такой список уже есть');return;}settings.lists=[...l,t];await saveSettings();renderLists();};}
 async function addToList(l,text){const now=Date.now(),o=Math.max(0,...items.filter(x=>x.list===l).map(x=>x.order|0))+1000;
   await saveItem({id:uid(),kind:'task',text,note:'',category:null,list:l,schedule:{type:'none'},remindBefore:0,remindTime:null,done:{},archived:false,created:now,updated:now,telegram:false,order:o});}
