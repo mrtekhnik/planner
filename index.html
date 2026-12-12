@@ -57,9 +57,10 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 #allList .grp.big:first-child{margin-top:4px}#allList .grp.tg .n,.fold .n{background:#fff;color:#185fa5}
 #allList .grp.big span:first-child{flex:1}#allList .pwk{min-height:40px}
 .gl{border-left:2px solid #b5d4f4;margin:0 0 0 6px;padding:6px 0 2px 8px}
-#allList .wi{position:relative;margin-left:16px}#allList .wi::before{content:'';position:absolute;left:-10px;top:-1px;bottom:-6px;width:2px;background:#b5d4f4}
-#allList .it.wi,#allList .dnr.wi{margin-left:26px}#allList .it.wi::before,#allList .dnr.wi::before{left:-20px}
-#allList .dayh.today{background:var(--card);border-left:4px solid var(--accent);padding-left:8px}
+/* линия слева — сплошная: каждая строка рисует свой кусок, захватывая и отступ над собой; x линии у всех одинаковый (6px от края) */
+#allList .wi{position:relative;margin-left:16px;width:auto}#allList .wi::before{content:'';position:absolute;left:-10px;top:-9px;bottom:-5px;width:2px;background:#b5d4f4}
+#allList .it.wi,#allList .dnr.wi{margin-left:26px}#allList .it.wi::before,#allList .dnr.wi::before{left:-21px;top:-1px;bottom:-6px}
+#allList .dayh.today{background:var(--card);border-left:4px solid var(--accent);padding-left:8px}#allList .dayh.today::before{left:-14px}
 .grp.big.od{color:var(--danger)}
 .dayhead{font-size:20px;font-weight:700;margin:12px 2px 2px}
 .grp>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -327,7 +328,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.69',APP_DATE='12.12.2026';
+const APP_VERSION='2.70',APP_DATE='12.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
