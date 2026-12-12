@@ -84,7 +84,7 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 /* «папки» (как в «Моих шаблонах»): шапка с подложкой и полосой слева, содержимое — с тонкой линией слева */
 .fold,#allList .grp.big,#allList .grp.tg{display:flex;align-items:center;gap:8px;min-height:46px;margin:12px 0 0;padding:0 4px 0 10px;background:var(--foldBg);border-left:5px solid var(--accent);border-radius:12px;color:var(--foldInk);font-size:15px;font-weight:700;text-transform:none;letter-spacing:0}
 #allList .grp.big:first-child{margin-top:4px}#allList .grp.tg .n,.fold .n{background:var(--card);color:var(--foldInk2)}
-#allList .grp.big{cursor:pointer}#allList .grp.big span:first-child{flex:1}#allList .pwk{min-height:40px}
+#allList .grp.big{cursor:pointer}#allList .grp.big span:first-child{flex:1}#allList .pwk{height:36px}
 .gl{border-left:3px solid var(--foldLine);border-radius:0 0 0 8px;margin:0 0 0 8px;padding:6px 0 2px 8px}
 /* «План»: полоса папки слева продолжается светлой линией той же толщины (5px, x=0), внизу скругление; дни с делами — карточки */
 #allList .grp.big.open,#allList .grp.tg.open{border-radius:12px 12px 0 0}
@@ -383,7 +383,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.82',APP_DATE='13.12.2026';
+const APP_VERSION='2.83',APP_DATE='13.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -856,7 +856,7 @@ function renderAll(){const today=todayStr(),q=searchQ.trim().toLowerCase();
     // неделя — сворачиваемая папка: эта по умолчанию раскрыта, следующая свёрнута; в свёрнутой — сколько всего дел
     const week=(w0,title)=>{const K='W:'+w0,WO=K in planOpen?!!planOpen[K]:w0===ws;
       let cnt=(wk[w0]||[]).length;for(let d=w0;d<addDays(w0,7);d=addDays(d,1))if(d>=today)cnt+=(day[d]||[]).length;
-      let x=`<div class="grp big" data-wk="${w0}" data-k="${K}"><span>${WO?'▾':'▸'} ${title} · ${dm(w0)}–${dm(addDays(w0,6))}</span>${WO||!cnt?'':`<span class="n">${cnt}</span>`}<button class="lnk sm pwk" data-w="${w0===ws?'week':'nextweek'}">Спланировать</button></div>`;
+      let x=`<div class="grp big" data-wk="${w0}" data-k="${K}"><span>${WO?'▾':'▸'} ${title} · ${dm(w0)}–${dm(addDays(w0,6))}</span>${WO||!cnt?'':`<span class="n">${cnt}</span>`}<button class="ibtn pdi pwk" data-w="${w0===ws?'week':'nextweek'}" aria-label="Спланировать неделю" title="Спланировать неделю">${ic('calplus')}</button></div>`;
       if(!WO)return x;
       const ko='w:'+w0,wl=wk[w0],wo=!!planOpen[ko];
       x+=`<div class="dayh wk wi${wl.length?'':' none'}" data-wk="${w0}" data-k="${ko}" data-c="${wl.length}"><span>${wo?'▾':'▸'} На неделю</span><span class="n">${wl.length||'—'}</span><button class="plus" data-add="${w0===ws?'week':'nextweek'}" aria-label="Новое дело на неделю">+</button></div>`+(wo?wl.sort(byOrder).map(it=>rowHTML(it,today,'plang')).join(''):'');
