@@ -22,13 +22,13 @@ header.top{position:sticky;top:0;z-index:5;background:var(--bar);color:var(--bar
 header.top h1{font-size:18px;margin:0 6px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 .ibtn{min-width:44px;height:44px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center}
 .ibtn:active:not(:disabled){background:rgba(255,255,255,.15)}
-.tabs{position:sticky;top:calc(52px + env(safe-area-inset-top));z-index:4;display:flex;align-items:stretch;background:var(--bar);padding:0 4px 0 2px}
+.tabs{position:sticky;top:calc(52px + env(safe-area-inset-top));z-index:4;display:flex;align-items:stretch;background:#26323f;padding:0 4px 0 2px;border-top:1px solid #33414f;box-shadow:0 2px 4px rgba(0,0,0,.18)}
 /* вкладки прокручиваются вбок (разделов будет больше); слева — быстрый переход списком */
 .tabs .tjump{width:40px;flex:none;display:flex;align-items:center;justify-content:center;color:#9fb0c3;border-bottom:3px solid transparent}.tabs .tjump svg{width:20px;height:20px}
 .tscroll{flex:1;display:flex;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.tscroll::-webkit-scrollbar{display:none}
 .tscroll button{flex:1 0 auto;min-width:76px;height:44px;padding:0 10px;display:flex;align-items:center;justify-content:center;gap:6px;color:#9fb0c3;font-weight:600;border-bottom:3px solid transparent;white-space:nowrap}
 .tscroll button svg{width:19px;height:19px;flex:none}
-.tscroll button.on{color:#fff;border-bottom-color:var(--accent)}
+.tscroll button{color:#8796a8}.tscroll button.on{color:#fff;background:rgba(255,255,255,.12);border-bottom:4px solid #4c8dff;font-weight:700}
 .tscroll button[data-t=rem] span{display:none}.tscroll button[data-t=rem]{flex:0 0 56px;min-width:56px}
 main{max-width:760px;margin:0 auto;padding:4px 10px calc(var(--addH) + 80px + var(--kb,0px) + env(safe-area-inset-bottom))}
 main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
@@ -88,7 +88,7 @@ body.dragging .it:not(.drag){opacity:.85}
 .ltog b{font-weight:700}.ltog .n{font-size:12px;font-weight:600;background:#fff;color:var(--muted);border-radius:10px;padding:0 7px}
 .ladd2,.lmenu{width:46px;height:48px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--accent)}.lmenu{color:var(--muted)}.ladd2 svg{width:24px;height:24px}.lmenu svg{width:20px;height:20px}
 .lcard .it{border:0;border-radius:0;margin:0;border-bottom:1px solid var(--line)}.lcard .lsec .it:last-child{border-bottom:0}
-.lform{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line);background:var(--card)}
+.lform{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line);background:var(--card);margin:0}.lform .lok{display:none}.lform:focus-within .lok{display:block}
 .lform .lin{flex:1;min-width:0;height:44px;padding:0 12px;border:1px solid #c5ceda;border-radius:10px;background:#fff;font:inherit;color:var(--ink)}
 .lform .lin:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:var(--accent)}.lform .lok{height:44px;min-height:44px;padding:0 14px;flex:none}
 .lempty{margin:0;padding:12px;color:var(--muted);font-size:14px}
@@ -321,7 +321,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.67',APP_DATE='12.12.2026';
+const APP_VERSION='2.68',APP_DATE='12.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -566,6 +566,9 @@ function resetOverlay(){const o=$('#ov').style;o.top=o.height=o.bottom='';}
 // поле в фокусе подкручивается внутри окна, а не страница
 // только поля с клавиатурой: список, дата и время открывают системное окно выбора, а прокрутка под ним на Android
 // сразу закрывает это окно (выбор «Повтор» / «Время» закрывался с первого раза)
+// Enter с клавиатуры телефона: при наборе слов (русская раскладка) Android помечает его как «во время набора» (isComposing),
+// поэтому на это не смотрим — иначе Enter срабатывал только после цифр
+const isEnter=e=>e.key==='Enter'||e.keyCode===13;
 const KB_INP=/^(text|search|number|tel|email|url|password)$/;
 function keepFocusVisible(){const a=document.activeElement;if(!a||!$('#mbox').contains(a)||!(a.tagName==='TEXTAREA'||a.tagName==='INPUT'&&KB_INP.test(a.type)))return;
   const sc=a.closest('.mscroll');if(!sc){a.scrollIntoView({block:'nearest'});return;}
@@ -815,8 +818,8 @@ function renderLists(){const today=todayStr(),names=listNames();let h='';
     // каждый список — отдельная карточка: шапка (свернуть, название, количество, «+», «⋯»), внутри — пункты строками
     h+=`<div class="lcard${cl?' lcl':''}" data-l="${esc(n)}"><div class="lhead"><button class="ltog" aria-label="${cl?'Развернуть':'Свернуть'}">${cl?'▸':'▾'} <b>${esc(n)}</b>${open.length?`<span class="n">${open.length}</span>`:''}</button><button class="ladd2" aria-label="Новый пункт в «${esc(n)}»">${ic('plus')}</button><button class="lmenu" aria-label="Список: действия">${ic('dots')}</button></div>`;
     if(!cl){h+=`<div class="sec lsec" data-l="${esc(n)}">`+open.map(it=>rowHTML(it,today,'list')).join('')+'</div>';
-      if(listAdding===n)h+=`<div class="lform"><input class="lin" maxlength="500" placeholder="Новый пункт" enterkeyhint="done" data-l="${esc(n)}"><button class="btn pri sm lok">Добавить</button></div>`;
-      else if(!open.length)h+=`<p class="lempty">Пусто</p>`;
+      // внизу списка — всегда строка ввода нового пункта (форма: Enter с клавиатуры работает и при наборе слов)
+      h+=`<form class="lform" data-l="${esc(n)}" autocomplete="off"><input class="lin" maxlength="500" placeholder="+ Новый пункт" enterkeyhint="done" data-l="${esc(n)}"><button class="btn pri sm lok" type="submit">Добавить</button></form>`;
       if(done.length)h+=`<button class="ldone">${listDoneOpen[n]?'▾':'▸'} ${done.length} ${plural(done.length,'отмеченный пункт','отмеченных пункта','отмеченных пунктов')}</button>`+(listDoneOpen[n]?done.map(it=>rowHTML(it,today,'list')).join(''):'');}
     h+='</div>';}
   h+=`<button class="btn block lnew">+ Новый список</button>`;
@@ -826,11 +829,14 @@ function renderLists(){const today=todayStr(),names=listNames();let h='';
     c.querySelector('.ladd2').onclick=()=>{delete listClosed[n];lsSet('planner.listClosed',JSON.stringify(listClosed));listAdding=n;renderLists();};
     c.querySelector('.lmenu').onclick=()=>listMenu(n);
     const ld=c.querySelector('.ldone');if(ld)ld.onclick=()=>{listDoneOpen[n]=!listDoneOpen[n];renderLists();};});
-  const inp=v.querySelector('.lin');if(inp){inp.focus();let busy=false;const l=inp.dataset.l;
-    const add=async keep=>{const t=inp.value.trim();if(busy)return;busy=true;if(t)await addToList(l,t);listAdding=keep&&t?l:null;renderLists();};
-    inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();add(true);}else if(e.key==='Escape'){listAdding=null;renderLists();}});
-    v.querySelector('.lok').addEventListener('pointerdown',e=>e.preventDefault());v.querySelector('.lok').onclick=()=>add(true);
-    inp.addEventListener('blur',()=>setTimeout(()=>{if(!inp.isConnected||busy)return;add(false);},150));}
+  v.querySelectorAll('.lform').forEach(f=>{const inp=f.querySelector('.lin'),l=f.dataset.l;let busy=false;
+    const add=async keep=>{const t=inp.value.trim();if(busy||!t)return;busy=true;await addToList(l,t);listAdding=keep?l:null;renderLists();};
+    // Enter / «Готово» на клавиатуре телефона: при наборе слов Android шлёт его как отправку формы, а не как клавишу
+    f.addEventListener('submit',e=>{e.preventDefault();add(true);});
+    f.querySelector('.lok').addEventListener('pointerdown',e=>e.preventDefault());
+    inp.addEventListener('keydown',e=>{if(e.key==='Escape'){inp.value='';inp.blur();}});
+    inp.addEventListener('blur',()=>setTimeout(()=>{if(!inp.isConnected||busy)return;if(inp.value.trim())add(false);else if(listAdding===l){listAdding=null;}},150));
+    if(listAdding===l)inp.focus();});
   v.querySelector('.lnew').onclick=async()=>{const t=await askText('Новый список','');if(!t)return;const l=listNames();if(l.includes(t)){toast('Такой список уже есть');return;}settings.lists=[...l,t];await saveSettings();renderLists();};}
 async function addToList(l,text){const now=Date.now(),o=Math.max(0,...items.filter(x=>x.list===l).map(x=>x.order|0))+1000;
   await saveItem({id:uid(),kind:'task',text,note:'',category:null,list:l,schedule:{type:'none'},remindBefore:0,remindTime:null,done:{},archived:false,created:now,updated:now,telegram:false,order:o});}
@@ -870,7 +876,7 @@ function editDone(it){const today=todayStr(),cd=closedDay(it);
     const ckl=q('.ckl'),ckRow=(x,after)=>{const r=document.createElement('div');r.className='ckr';
       r.innerHTML=`<input class="ckt" maxlength="200" placeholder="Пункт"><button type="button" class="clr ckx" aria-label="Удалить пункт">${ic('x')}</button>`;
       r.querySelector('.ckt').value=x.t;r.querySelector('.ckx').onclick=()=>r.remove();
-      r.querySelector('.ckt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();ckRow({t:''},r).querySelector('.ckt').focus();}});
+      r.querySelector('.ckt').addEventListener('keydown',e=>{if(isEnter(e)){e.preventDefault();ckRow({t:''},r).querySelector('.ckt').focus();}});
       if(after)after.after(r);else ckl.appendChild(r);return r;};
     for(const x of (Array.isArray(it.check)?it.check:[]))ckRow(x);
     q('.ck-add').onclick=()=>ckRow({t:''}).querySelector('.ckt').focus();
@@ -1061,14 +1067,14 @@ $('#addBtn').addEventListener('pointerdown',()=>{addLPFired=false;clearTimeout(a
 ['pointerup','pointerleave','pointercancel'].forEach(ev=>$('#addBtn').addEventListener(ev,()=>clearTimeout(addLP)));
 $('#addBtn').addEventListener('contextmenu',e=>e.preventDefault());
 $('#addBtn').onclick=()=>{if(addLPFired){addLPFired=false;return;}quickAdd();};   // коротко — быстрое сохранение (пусто — курсор в строку)
-$('#addInp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();quickAdd();}});
+$('#addInp').addEventListener('keydown',e=>{if(isEnter(e)){e.preventDefault();quickAdd();}});
 
 /* ---------- выбор нескольких задач ---------- */
 let selMode=false;const sel=new Set();
 function startSelect(it){selMode=true;sel.clear();if(it)sel.add(it.id);pushEntry({sel:1});selUI();render();}
 function endSelect(fromPop){if(!selMode)return;selMode=false;sel.clear();selUI();render();if(!fromPop)safeBack('sel');}
 function toggleSel(id){sel.has(id)?sel.delete(id):sel.add(id);selUI();render();}
-function selUI(){$('#selBar').classList.toggle('hidden',!selMode);$('#selBtn').classList.toggle('on',selMode);$('#addBar').classList.toggle('hidden',selMode||!!screen);$('#selN').textContent=`Выбрано: ${sel.size}`;
+function selUI(){$('#selBar').classList.toggle('hidden',!selMode);$('#selBtn').classList.toggle('on',selMode);$('#addBar').classList.toggle('hidden',selMode||!!screen||tab==='rem'||tab==='lists');$('#selN').textContent=`Выбрано: ${sel.size}`;
   document.querySelectorAll('#selBar .sb2 .btn').forEach(b=>b.disabled=!sel.size);}
 $('#selX').onclick=()=>endSelect();
 // кнопка в шапке: массовые действия и перетаскивание ⋮⋮ (в обычном режиме значков перетаскивания нет)
@@ -1513,7 +1519,7 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
     const ckl=q('.ckl'),ckRow=(x,after)=>{const r=document.createElement('div');r.className='ckr';
       r.innerHTML=`<button type="button" class="ckb${x.d?' on':''}" aria-label="Отметить"><i></i></button><input class="ckt" maxlength="200" placeholder="Пункт"><button type="button" class="clr ckx" aria-label="Удалить пункт">${ic('x')}</button>`;
       r.querySelector('.ckt').value=x.t;r.querySelector('.ckb').onclick=()=>r.querySelector('.ckb').classList.toggle('on');r.querySelector('.ckx').onclick=()=>r.remove();
-      r.querySelector('.ckt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();ckRow({t:'',d:false},r).querySelector('.ckt').focus();}});
+      r.querySelector('.ckt').addEventListener('keydown',e=>{if(isEnter(e)){e.preventDefault();ckRow({t:'',d:false},r).querySelector('.ckt').focus();}});
       if(after)after.after(r);else ckl.appendChild(r);return r;};
     for(const x of (it?ckList(it):[]))ckRow(x);
     q('.ck-add').onclick=()=>ckRow({t:'',d:false}).querySelector('.ckt').focus();
