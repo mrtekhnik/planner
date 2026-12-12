@@ -73,6 +73,7 @@ body.dragging .it:not(.drag){opacity:.85}
 .pick{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;text-align:left;border-bottom:1px solid var(--line);padding:4px 2px}
 .pick i{width:24px;height:24px;border:2px solid #9aa5b3;border-radius:6px;flex:none}
 .dnr{display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:6px;min-height:52px;color:var(--muted)}
+.dnr .hdl{margin-left:0}
 .dnr .dn-take{width:44px;height:52px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--muted)}
 .dnr .dn-t{flex:1;min-width:0;padding:6px 0 6px 14px;font-size:16px;color:var(--text,#1e293b);cursor:pointer}
 .dn-info{margin:0 0 10px}.dn-info .note{display:block;margin-top:4px}
@@ -288,7 +289,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.63',APP_DATE='12.12.2026';
+const APP_VERSION='2.64',APP_DATE='12.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -754,7 +755,7 @@ function renderAll(){const today=todayStr(),q=searchQ.trim().toLowerCase();
   $('#allList').querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{planOpen[b.dataset.tg]=!planOpen[b.dataset.tg];renderAll();});
   bindDoneRows($('#allList'));}
 // «Без даты» — склад записей: невыполненные без срока и выполненные ранее, у всех одинаково: нажатие — окно «Дело», × и стрелка «Запланировать»
-function doneRowHTML(it,today){const cd=isDoneSugg(it)?closedDay(it):null;return `<div class="dnr${cd?'':' open'}" data-id="${esc(it.id)}"><span class="dn-t">${esc(it.text)}${cd?`<em class="dbg">✓ сделано ${esc(fmtDay(cd,today))}</em>`:(it.moves|0)>=5?`<small class="od" title="Сколько раз переносили"> ⇥${it.moves}</small>`:''}</span><button class="dn-x" aria-label="Убрать из списка">${ic('x')}</button><button class="dn-take" aria-label="Запланировать">${ic('move')}</button></div>`;}
+function doneRowHTML(it,today){const cd=isDoneSugg(it)?closedDay(it):null;return `<div class="dnr${cd?'':' open'}" data-id="${esc(it.id)}">${selMode&&cd?`<span class="hdl" aria-label="Перетащить">${ic('grip')}</span>`:''}<span class="dn-t">${esc(it.text)}${cd?`<em class="dbg">✓ сделано ${esc(fmtDay(cd,today))}</em>`:(it.moves|0)>=5?`<small class="od" title="Сколько раз переносили"> ⇥${it.moves}</small>`:''}</span><button class="dn-x" aria-label="Убрать из списка">${ic('x')}</button><button class="dn-take" aria-label="Запланировать">${ic('move')}</button></div>`;}
 const TAKE_L={today:'на сегодня',tomorrow:'на завтра',week:'на эту неделю',nextweek:'на следующую неделю',none:'без даты'};
 // одно меню для склада: выполненное — новое дело с тем же текстом; невыполненное — переносится само
 async function takeStock(it){const dn=isDoneSugg(it),k=await choose('Запланировать',`«${it.text}»`,[{k:'today',l:'На сегодня',cls:'pri'},{k:'tomorrow',l:'На завтра'},{k:'week',l:'На эту неделю'},{k:'nextweek',l:'На следующую неделю'},...(dn?[{k:'none',l:'Без даты'}]:[])]);
@@ -1120,7 +1121,7 @@ async function planDay(target){target=PLAN_T[target]?target:'today';const today=
 
 // перетаскивание за ⋮⋮ внутри раздела — свой порядок
 document.addEventListener('pointerdown',e=>{const h=e.target.closest('#todayList .hdl,#allList .hdl');if(!h||!selMode)return;e.preventDefault();
-  const row=h.closest('.it'),sec=row.parentElement;drag={row,sec,id:row.dataset.id,y:e.clientY,moved:false};row.classList.add('drag');document.body.classList.add('dragging');
+  const row=h.closest('.it,.dnr'),sec=row.parentElement;drag={row,sec,id:row.dataset.id,y:e.clientY,moved:false};row.classList.add('drag');document.body.classList.add('dragging');
   try{navigator.vibrate&&navigator.vibrate(15);}catch(_){}
   try{h.setPointerCapture(e.pointerId);}catch(_){}});
 document.addEventListener('pointermove',e=>{if(!drag)return;e.preventDefault();const {row,sec}=drag;
@@ -1144,7 +1145,7 @@ function dragPlace(y){if(!drag)return;const {row}=drag,plan=drag.sec.id==='allLi
       const rows=[...t.querySelectorAll('.it')];const nx=rows.find(r=>{const b=r.getBoundingClientRect();return y<b.top+b.height/2;});
       if(nx){if(ln.nextElementSibling!==nx)nx.before(ln);}else if(t.lastElementChild!==ln)t.appendChild(ln);return;}
     document.querySelectorAll('.dropline').forEach(e=>e.remove());drag.tgt=null;}
-  const ok=(el,up)=>!!el&&(el.classList.contains('it')||plan&&(el.matches('.dayh,.grp.tg')||el.matches('.grp.big')&&!(up&&!el.previousElementSibling)));
+  const ok=(el,up)=>!!el&&(el.classList.contains('it')||plan&&(el.matches('.dayh,.grp.tg,.dnr')||el.matches('.grp.big')&&!(up&&!el.previousElementSibling)));
   for(let g=0;g<200;g++){const prev=row.previousElementSibling,next=row.nextElementSibling;
     if(ok(next,false)){const b=next.getBoundingClientRect();if(y>b.top+b.height/2){row.before(next);continue;}}
     if(ok(prev,true)){const b=prev.getBoundingClientRect();if(y<b.top+b.height/2){row.after(prev);continue;}}
@@ -1169,6 +1170,13 @@ async function endDrag(){if(!drag)return;const {row,sec,moved,tgt}=drag;drag=nul
     const ids=rows.map(r=>r.dataset.id);ids.splice(at,0,it.id);let n=0;
     for(const id of ids){const x=byId(id);n+=1000;if(x&&(x.order!==n||x===it)){x.order=n;await saveItem(x);}}
     render();showUndo('Перенесено: '+(k==='day'?'на сегодня':'на эту неделю'),()=>putRaw(before));return;}
+  // выполненное ранее перетащили на день/неделю — новое дело с тем же текстом встаёт туда (само выполненное не меняется)
+  if(sec.id==='allList'&&row.classList.contains('dnr')){const it=byId(row.dataset.id),t=planDropTarget(row),ws=weekStartOf(todayStr());
+    if(!it||!t||t.k==='none'||t.k==='later'){render();return;}
+    const n=await copyDone(it,t.k==='week'?(t.w===ws?'week':'nextweek'):'none');if(t.k==='date'){await moveTo(n,'date',t.d);await saveItem(n);}
+    row.dataset.id=n.id;row.classList.add('it');
+    let o=0;for(const id of [...sec.querySelectorAll('.it')].map(r=>r.dataset.id)){const x=byId(id);o+=1000;if(x&&x.order!==o){x.order=o;await saveItem(x);}}
+    render();showUndo('Добавлено: '+(t.k==='date'?fmtDay(t.d,todayStr()):t.w===ws?'на эту неделю':'на следующую неделю'),()=>removeItem(n.id));return;}
   if(sec.id==='allList'){const it=byId(row.dataset.id);if(it){const before=clone(it),r=await planDrop(it,planDropTarget(row));
     if(r==='no'){toast('Повторяющееся — только на другой день');render();return;}
     if(r==='ok'){await saveItem(it);const d=planDropTarget(row);
