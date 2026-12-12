@@ -137,7 +137,7 @@ body.dragging .it:not(.drag){opacity:.85}
 .it .st{color:#e0a100}
 .it.star .tx{font-weight:600}
 .it .mt .tm{color:var(--ink);font-weight:600}
-.mv{width:44px;height:44px;flex:none;color:var(--muted);display:flex;align-items:center;justify-content:center;border-radius:10px}
+.mv{width:44px;height:44px;flex:none;color:var(--chk);display:flex;align-items:center;justify-content:center;border-radius:10px}
 .mv svg.i{width:22px;height:22px}
 .pick{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;text-align:left;border-bottom:1px solid var(--line);padding:4px 2px}
 .pick i{width:24px;height:24px;border:2px solid var(--chk);border-radius:6px;flex:none}
@@ -172,7 +172,7 @@ body.dragging .it:not(.drag){opacity:.85}
 .dayh{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;margin:8px 0 4px;padding:0 4px;font-size:var(--fsH);font-weight:700;color:var(--ink);text-align:left;border-bottom:1px solid var(--line)}
 .dayh span:first-child{flex:1}
 .dayh.none{color:var(--muted);font-weight:500}
-.dayh{cursor:pointer}.dayh .n{color:var(--muted);font-weight:600;min-width:22px;text-align:right}.dayh .rpi{color:var(--muted)}.dayh.we span:first-child{color:var(--we)}.dayh.none.we span:first-child{color:var(--we)}
+.dayh{cursor:pointer}.pdi{width:40px;height:36px;min-width:0;color:var(--foldInk2);flex:none;display:inline-flex;align-items:center;justify-content:center;background:none;border:0;border-radius:8px}.pdi svg.i{width:23px;height:23px}.dayh .n{color:var(--muted);font-weight:600;min-width:22px;text-align:right}.dayh:not(.none) .n{min-width:0;background:var(--foldBg);color:var(--foldInk2);border-radius:10px;padding:0 7px;font-size:12px;margin-right:4px;text-align:center}.dayh .rpi{color:var(--muted)}.dayh.we span:first-child{color:var(--we)}.dayh.none.we span:first-child{color:var(--we)}
 .dayh .plus{color:var(--accent);font-size:22px;font-weight:600;width:40px;height:36px;flex:none;display:flex;align-items:center;justify-content:center}
 .ibtn3{width:42px;height:42px;flex:none;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}.ibtn3 svg{width:20px;height:20px}
 .dayh.wk{color:var(--muted)}
@@ -383,7 +383,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.81',APP_DATE='12.12.2026';
+const APP_VERSION='2.82',APP_DATE='13.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -396,6 +396,7 @@ const IC={
   grip:'<circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/>',
   move:'<path d="M4 12h12"/><path d="M12 7l5 5-5 5"/><path d="M20 5v14"/>',
   cal:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  calplus:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M12 12.5v5M9.5 15h5"/>',
   sel:'<path d="M11 6h9M11 12h9M11 18h9"/><path d="M3.5 6l1.6 1.6L8 4.7M3.5 12l1.6 1.6L8 10.7M3.5 18l1.6 1.6L8 16.7"/>',
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
   plan:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 14h3M13 14h3M8 17h3"/>',
@@ -421,6 +422,8 @@ const isDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&ymd(parseD(s
 const isTime=s=>typeof s==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(s);
 const WD=['','пн','вт','ср','чт','пт','сб','вс'];
 const MON=['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
+// короткая дата для шапок дней, как в «Дне»: «сб, 12 декабря»
+function dShort(d){const x=new Date(d+'T12:00:00');return `${WD[wdOf(d)]}, ${x.getDate()} ${MONF[x.getMonth()]}`;}
 const MONF=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
 function fmtDay(s,today){const k=diffDays(today,s);
   if(k===0)return 'сегодня';if(k===1)return 'завтра';if(k===-1)return 'вчера';
@@ -813,8 +816,8 @@ function renderToday(){const today=todayStr(),ws=weekStartOf(today),g={od:[],day
   const d=parseD(today);
   let h='';
   if(g.od.length)h+=secHTML('od','Просрочено',g.od,today,'od');
-  h+=secHTML('day',`Сегодня · ${WD[wdOf(today)]}, ${d.getDate()} ${MON[d.getMonth()]}`,g.day,today,'day',
-    `<span class="n">${dToday}/${dToday+g.day.length}</span><button class="lnk sm" id="planDay">Спланировать</button>`,'На сегодня дел нет');
+  h+=secHTML('day',`Сегодня · ${WD[wdOf(today)]}, ${d.getDate()} ${MONF[d.getMonth()]}`,g.day,today,'day',
+    `<span class="n">${dToday}/${dToday+g.day.length}</span><button class="ibtn pdi" id="planDay" aria-label="Спланировать" title="Спланировать">${ic('calplus')}</button>`,'На сегодня дел нет');
   h+=secHTML('week',`Неделя · ${dm(ws)}–${dm(addDays(ws,6))}`,g.week,today,'week',`<span class="n">${dWeek}/${dWeek+g.week.length}</span>`,'Задач на неделю нет — при добавлении выберите «Неделя»');
   h+=`<div class="grp tg" id="doneTg">${showDone?'▾':'▸'} Выполнено на этой неделе<span class="n">${done.length}</span></div>`;
   if(showDone)h+=done.map(it=>rowHTML(it,today,'done')).join('');
@@ -828,7 +831,7 @@ function planKey(it,today){const sc=it.schedule||{type:'none'};
   let d=sc.type==='range'?(sc.start>today?sc.start:today):calc(it,today).E;if(!d)return 'z';if(d<today)d=today;return d+'d';}
 function planTitle(k,today){if(k==='z')return 'Без даты';const d=k.slice(0,10);
   if(k[10]==='w'){const d=k.slice(11);return d===weekStartOf(today)?`Эта неделя · ${dm(d)}–${dm(addDays(d,6))}`:`Неделя · ${dm(d)}–${dm(addDays(d,6))}`;}
-  const n=diffDays(today,d),w=WD[wdOf(d)];return n===0?`Сегодня · ${w} ${dm(d)}`:n===1?`Завтра · ${w} ${dm(d)}`:`${w} ${dm(d)}`+(d.slice(0,4)!==today.slice(0,4)?'.'+d.slice(0,4):'');}
+  const n=diffDays(today,d),w=dShort(d)+(d.slice(0,4)!==today.slice(0,4)?' '+d.slice(0,4):'');return n===0?`Сегодня · ${w}`:n===1?`Завтра · ${w}`:w;}
 // «План»: эта и следующая неделя по дням (касание дня — новая задача на этот день), дальше «Позже» и «Без даты».
 // Поиск и фильтр категории показывают все задачи списком по датам.
 // «План»: что раскрыто — дни (d:<дата>), «На неделю» (w:<неделя>), «Позже», «Без даты»; по умолчанию всё свёрнуто, запоминается
@@ -858,7 +861,7 @@ function renderAll(){const today=todayStr(),q=searchQ.trim().toLowerCase();
       const ko='w:'+w0,wl=wk[w0],wo=!!planOpen[ko];
       x+=`<div class="dayh wk wi${wl.length?'':' none'}" data-wk="${w0}" data-k="${ko}" data-c="${wl.length}"><span>${wo?'▾':'▸'} На неделю</span><span class="n">${wl.length||'—'}</span><button class="plus" data-add="${w0===ws?'week':'nextweek'}" aria-label="Новое дело на неделю">+</button></div>`+(wo?wl.sort(byOrder).map(it=>rowHTML(it,today,'plang')).join(''):'');
       for(let d=w0<today?today:w0;d<addDays(w0,7);d=addDays(d,1)){const l=(day[d]||[]).sort(byDate(today)),n=diffDays(today,d),k='d:'+d,o=!!planOpen[k],rp=l.some(isRepeat);
-        x+=`<div class="dayh wi${l.length?'':' none'}${wdOf(d)>=6?' we':''}${n===0?' today':''}" data-d="${d}" data-k="${k}" data-c="${l.length}"><span>${o?'▾':'▸'} ${n===0?'<b class="tdl">Сегодня</b> ':n===1?'Завтра, ':''}${WD[wdOf(d)]} ${dm(d)}</span>${rp?'<small class="rpi">↻</small>':''}<span class="n">${l.length||'—'}</span><button class="plus" data-add="${d}" aria-label="Новое дело на этот день">+</button></div>`+(o?l.map(it=>rowHTML(it,today,'plang')).join(''):'');}
+        x+=`<div class="dayh wi${l.length?'':' none'}${wdOf(d)>=6?' we':''}${n===0?' today':''}" data-d="${d}" data-k="${k}" data-c="${l.length}"><span>${o?'▾':'▸'} ${n===0?'<b class="tdl">Сегодня</b> ':n===1?'Завтра · ':''}${dShort(d)}</span>${rp?'<small class="rpi">↻</small>':''}<span class="n">${l.length||'—'}</span><button class="plus" data-add="${d}" aria-label="Новое дело на этот день">+</button></div>`+(o?l.map(it=>rowHTML(it,today,'plang')).join(''):'');}
       return x;};
     h=week(ws,'Эта неделя')+week(nws,'След. неделя');
     const tg=(key,title,l)=>l.length?`<div class="grp tg" data-tg="${key}">${planOpen[key]?'▾':'▸'} ${title}<span class="n">${l.length}</span></div>`+(planOpen[key]?(key==='none'?l.sort(byOrder):l.sort(byDate(today))).map(it=>rowHTML(it,today,'plang')).join(''):''):'';
@@ -996,7 +999,7 @@ function renderRem(){const today=todayStr(),act=items.filter(it=>!it.archived&&i
   const dueToday=dr.filter(it=>{const s=sectionOf(it,today);return s==='day'||s==='od';});
   const nowT=`${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`;
   let h=`<button id="remAdd" aria-label="Новое напоминание" title="Новое напоминание">${ic('plus')}</button>`;
-  {const d=new Date(today+'T12:00:00');h+=`<div class="grp big"><span>Сегодня · ${WD[wdOf(today)]}, ${d.getDate()} ${MON[d.getMonth()]}</span></div>`;}
+  {const d=new Date(today+'T12:00:00');h+=`<div class="grp big"><span>Сегодня · ${WD[wdOf(today)]}, ${d.getDate()} ${MONF[d.getMonth()]}</span></div>`;}
   if(!slots.length&&!dueToday.length)h+='<p class="note">На сегодня напоминаний нет.</p>';
   h+=slots.map(([it,sl])=>`<button class="pick rs${sl.done?' on':''}${!sl.done&&sl.t&&sl.t<nowT?' past':''}" data-id="${esc(it.id)}" data-k="${esc(sl.key)}"><i></i><span><b>${sl.t||'за день'}</b> ${esc(it.text)}</span></button>`).join('');
   if(dueToday.length)h+=`<div class="sec" data-sec="remd">${dueToday.map(it=>rowHTML(it,today,'plan')).join('')}</div>`;
