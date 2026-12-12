@@ -53,14 +53,14 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .snz svg.i{width:22px;height:22px}
 .grp.big{text-transform:none;letter-spacing:0;font-size:15px;color:var(--ink)}
 /* «папки» (как в «Моих шаблонах»): шапка с подложкой и полосой слева, содержимое — с тонкой линией слева */
-.fold,#allList .grp.big,#allList .grp.tg{display:flex;align-items:center;gap:8px;min-height:46px;margin:12px 0 0;padding:0 4px 0 10px;background:#dce8fa;border-left:4px solid var(--accent);border-radius:0;color:#0c447c;font-size:15px;font-weight:700;text-transform:none;letter-spacing:0}
+.fold,#allList .grp.big,#allList .grp.tg{display:flex;align-items:center;gap:8px;min-height:46px;margin:12px 0 0;padding:0 4px 0 10px;background:#dce8fa;border-left:5px solid var(--accent);border-radius:12px;color:#0c447c;font-size:15px;font-weight:700;text-transform:none;letter-spacing:0}
 #allList .grp.big:first-child{margin-top:4px}#allList .grp.tg .n,.fold .n{background:#fff;color:#185fa5}
 #allList .grp.big span:first-child{flex:1}#allList .pwk{min-height:40px}
-.gl{border-left:2px solid #b5d4f4;margin:0 0 0 6px;padding:6px 0 2px 8px}
+.gl{border-left:3px solid #b5d4f4;border-radius:0 0 0 8px;margin:0 0 0 8px;padding:6px 0 2px 8px}
 /* линия слева — сплошная: каждая строка рисует свой кусок, захватывая и отступ над собой; x линии у всех одинаковый (6px от края) */
-#allList .wi{position:relative;margin-left:16px;width:auto}#allList .wi::before{content:'';position:absolute;left:-10px;top:-9px;bottom:-5px;width:2px;background:#b5d4f4}
+#allList .wi{position:relative;margin-left:16px;width:auto}#allList .wi::before{content:'';position:absolute;left:-10px;top:-9px;bottom:-5px;width:3px;border-radius:2px;background:#b5d4f4}
 #allList .it.wi,#allList .dnr.wi{margin-left:26px}#allList .it.wi::before,#allList .dnr.wi::before{left:-21px;top:-1px;bottom:-6px}
-#allList .dayh.today{background:var(--card);border-left:4px solid var(--accent);padding-left:8px}#allList .dayh.today::before{left:-14px}
+#allList .dayh.today{background:#fdf3d6;border-left:5px solid var(--accent);border-radius:10px;border-bottom-color:transparent;padding-left:8px}#allList .dayh.today::before{left:-15px}
 .grp.big.od{color:var(--danger)}
 .dayhead{font-size:20px;font-weight:700;margin:12px 2px 2px}
 .grp>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -120,7 +120,7 @@ body.dragging .it:not(.drag){opacity:.85}
 .dayh{cursor:pointer}.dayh .n{color:var(--muted);font-weight:600;min-width:22px;text-align:right}.dayh .rpi{color:var(--muted)}.dayh.we span:first-child{color:#b45309}.dayh.none.we span:first-child{color:#d6a36a}
 .dayh .plus{color:var(--accent);font-size:22px;font-weight:600;width:40px;height:36px;flex:none;display:flex;align-items:center;justify-content:center}
 .ibtn3{width:42px;height:42px;flex:none;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}.ibtn3 svg{width:20px;height:20px}
-.dayh.wk{border-bottom:0;color:var(--muted)}
+.dayh.wk{color:var(--muted)}
 .calnav{display:flex;align-items:center;justify-content:space-between;margin:8px 0}
 .calnav b{font-size:18px}
 .calttl{font-size:18px;font-weight:700;padding:6px 10px;border-radius:10px}
@@ -328,7 +328,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.70',APP_DATE='12.12.2026';
+const APP_VERSION='2.71',APP_DATE='12.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
