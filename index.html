@@ -104,7 +104,10 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 #todayList .sec>.it:last-child,.lcard .lsec>.it:last-child{border-radius:0 0 10px 10px}
 #todayList .sec>.it:first-child:last-child,.lcard .lsec>.it:first-child:last-child{border-radius:10px}
 #todayList .sec .sec-empty{margin:4px 2px}
-.lcard:not(.lcl) .lhead.fold{border-radius:12px 12px 0 0}.lcard .lsec{margin-bottom:6px}.lcard .gl{margin-left:0}
+.lcard:not(.lcl) .lhead.fold{border-radius:12px 12px 0 0}
+#vSettings .sfold{cursor:pointer;margin-top:10px}#vSettings .sfold.open{border-radius:12px 12px 0 0}
+#vSettings .sbody{border-left:5px solid var(--foldLine);border-radius:0 0 0 12px;padding:8px 0 6px 8px;margin-bottom:4px}
+.it.flash .tx{text-decoration:line-through;color:var(--muted)}.lcard .lsec{margin-bottom:6px}.lcard .gl{margin-left:0}
 .grp.big.od{color:var(--danger)}
 .dayhead{font-size:20px;font-weight:700;margin:12px 2px 2px}
 .grp>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -372,7 +375,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.73',APP_DATE='12.12.2026';
+const APP_VERSION='2.74',APP_DATE='12.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1178,7 +1181,16 @@ async function bulk(kind){const list=[...sel].map(byId).filter(Boolean);if(!list
   showUndo(msg,async()=>{for(const b of befores)await putRaw(b);});}
 
 /* ---------- действия с делом ---------- */
-async function doDone(it){const before=clone(it),today=todayStr();
+// «Сначала видна птичка» (настройка, по умолчанию выкл.): строка полсекунды отмечена, потом уходит; повторное нажатие за это время — отмена
+const flashT=new Map();
+async function doDone(it){
+  if(flashT.has(it.id)){clearTimeout(flashT.get(it.id));flashT.delete(it.id);render();return;}
+  if(lsGet('planner.doneFlash')==='1'&&!isClosed(it)&&!(isQuota(it)&&it.done&&it.done[todayStr()]==='done')){
+    const row=document.querySelector(`.it[data-id="${CSS.escape(it.id)}"]`);
+    if(row){row.classList.add('closed','flash');const i=row.querySelector('.chk i');if(i)i.innerHTML=ic('check');
+      flashT.set(it.id,setTimeout(()=>{flashT.delete(it.id);doDoneNow(it);},600));return;}}
+  return doDoneNow(it);}
+async function doDoneNow(it){const before=clone(it),today=todayStr();
   if(isClosed(it)){reopen(it);await saveItem(it);render();showUndo('Возвращено в работу',()=>putRaw(before));return;}
   if(isQuota(it)&&it.done&&it.done[today]==='done'){toast('Сегодня уже отмечено');return;}
   const rep=isRepeat(it);closeTerm(it,'done',today);if(it.star&&!rep)it.star=false;await saveItem(it);render();
@@ -1382,7 +1394,7 @@ document.addEventListener('click',e=>{const row=listEl(e);if(!row||e.target.clos
   if(!selMode&&e.target.closest('.ckc')){ckOpen.has(it.id)?ckOpen.delete(it.id):ckOpen.add(it.id);render();return;}
   if(!selMode&&e.target.closest('.cki')){toggleCk(it,+e.target.closest('.cki').dataset.i);return;}
   if(selMode){toggleSel(it.id);return;}
-  if(e.target.closest('.chk')){if(row.classList.contains('closed')&&!isClosed(it))undoRepeatDone(it);else doDone(it);}
+  if(e.target.closest('.chk')){if(row.classList.contains('closed')&&!isClosed(it)&&!flashT.has(it.id))undoRepeatDone(it);else doDone(it);}
   else if(e.target.closest('.mv'))doMove(it);else editItem(it);});
 // галочка у выполненного повтора в «Выполнено» — вернуть последнюю отметку
 async function undoRepeatDone(it){const before=clone(it);reopen(it);await saveItem(it);render();showUndo('Отметка снята',()=>putRaw(before));}
@@ -1666,7 +1678,8 @@ function applyTheme(){const t=lsGet('planner.theme')||'light';if(t==='light')del
 applyTheme();
 /* ---------- настройки ---------- */
 function renderSettings(){const v=$('#vSettings'),cs=settings.categories;
-  v.innerHTML=`<div class="grp">Вид</div><div class="sect"><label class="fld"><span>Тема</span><select id="sTheme">${THEMES.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></label></div>
+  v.innerHTML=`<div class="grp">Вид</div><div class="sect"><label class="fld"><span>Тема</span><select id="sTheme">${THEMES.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></label>
+      <label class="fld"><span>Отметка «Готово»</span><select id="sFlash"><option value="0">Дело сразу уходит в выполненные</option><option value="1">Сначала полсекунды видна птичка</option></select></label></div>
     <div class="grp">Категории</div>${cs.map((c,i)=>`<div class="cl" data-i="${i}"><span>${esc(c)}</span>
     <button data-a="u" aria-label="Выше" ${i?'':'disabled'}>${ic('up')}</button><button data-a="d" aria-label="Ниже" ${i<cs.length-1?'':'disabled'}>${ic('down')}</button>
     <button data-a="e" aria-label="Переименовать">${ic('edit')}</button><button data-a="x" aria-label="Удалить">${ic('x')}</button></div>`).join('')||'<p class="note">Категорий нет.</p>'}
@@ -1693,6 +1706,7 @@ function renderSettings(){const v=$('#vSettings'),cs=settings.categories;
   $('#sRv').value=reviewMode();const rvh=()=>$('.r-rvh').classList.toggle('hidden',reviewMode()!=='end');rvh();
   $('#sRv').onchange=e=>{lsSet('planner.reviewMode',e.target.value);rvh();toast('Сохранено');};
   $('#sRvH').value=String(reviewHour());$('#sRvH').onchange=e=>{lsSet('planner.reviewHour',e.target.value);toast('Сохранено');};
+  $('#sFlash').value=lsGet('planner.doneFlash')==='1'?'1':'0';$('#sFlash').onchange=e=>{lsSet('planner.doneFlash',e.target.value);toast('Сохранено');};
   $('#sTheme').value=lsGet('planner.theme')||'light';$('#sTheme').onchange=e=>{lsSet('planner.theme',e.target.value);applyTheme();};
   $('#sEvery').value=String(syncEvery());$('#sEvery').onchange=e=>{lsSet('planner.syncEvery',e.target.value);toast('Сохранено');};
   $('#sTg').value=tgDefault()?'1':'0';$('#sTg').onchange=e=>{settings.tgDefault=e.target.value==='1';saveSettings();toast('Сохранено');};
@@ -1704,7 +1718,16 @@ function renderSettings(){const v=$('#vSettings'),cs=settings.categories;
       cs[i]=n;catTouch(n,old);await saveSettings();for(const it of items.filter(x=>x.category===old)){it.category=n;await saveItem(it);}renderSettings();toast('Переименовано');return;}
     if(a==='x'){const used=items.filter(x=>x.category===old).length;
       if(!await confirmBox('Удалить категорию?',`«${old}»`+(used?`\nУ дел (${used}) метка будет снята, сами дела останутся.`:''),'Удалить',true))return;
-      cs.splice(i,1);catTouch(null,old);await saveSettings();for(const it of items.filter(x=>x.category===old)){it.category=null;await saveItem(it);}renderSettings();}});}
+      cs.splice(i,1);catTouch(null,old);await saveSettings();for(const it of items.filter(x=>x.category===old)){it.category=null;await saveItem(it);}renderSettings();}});
+  foldSettings(v);}
+// группы настроек сворачиваются (как папки); раскрытые запоминаются; по умолчанию всё свёрнуто
+function foldSettings(v){let open={};try{open=JSON.parse(lsGet('planner.setOpen')||'{}')||{};}catch(e){}
+  const heads=[...v.children].filter(e=>e.matches('.grp'));
+  heads.forEach(h=>{const title=h.textContent.trim(),body=document.createElement('div');body.className='sbody';
+    for(let e=h.nextElementSibling;e&&!e.matches('.grp');){const n=e.nextElementSibling;body.appendChild(e);e=n;}
+    h.after(body);h.classList.add('fold','sfold');h.innerHTML=`<span>${open[title]?'▾':'▸'} ${esc(title)}</span>`;h.setAttribute('role','button');
+    const set=o=>{body.classList.toggle('hidden',!o);h.classList.toggle('open',o);h.firstChild.textContent=(o?'▾ ':'▸ ')+title;};set(!!open[title]);
+    h.onclick=()=>{open[title]=!open[title];if(!open[title])delete open[title];lsSet('planner.setOpen',JSON.stringify(open));set(!!open[title]);};});}
 
 /* ---------- резервная копия ---------- */
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);}
@@ -1835,7 +1858,7 @@ function catTouch(add,del){const t=Date.now();settings.catMeta={...(settings.cat
 let quietSyncOn=false,quietLast=0,quietDone=false;
 function busy(on,text){if(quietSyncOn)return;const b=$('#busy');b.classList.toggle('hidden',!on);if(on)b.querySelector('span').textContent=text||'';}
 async function syncNow(){
-  const cfg=syncCfg();if(!cfg){toast('Сначала подключите GitHub: Настройки → Синхронизация');if(screen!=='settings')openScreen('settings');setTimeout(()=>{const e=$('#syncSect');if(e)e.scrollIntoView();},50);return;}
+  const cfg=syncCfg();if(!cfg){toast('Сначала подключите GitHub: Настройки → Синхронизация');if(screen!=='settings')openScreen('settings');setTimeout(()=>{const e=$('#syncSect');if(e){if(!e.classList.contains('open'))e.click();e.scrollIntoView();}},50);return;}
   if(syncing)return;syncing=true;busy(true,'Синхронизация…');
   try{let res;for(let a=0;a<6;a++){try{res=await syncOnce(cfg);break;}catch(e){if((e.status===422||e.status===409)&&a<5){await new Promise(r=>setTimeout(r,150+Math.random()*450*(a+1)));continue;}throw e;}}   // одновременная запись с другого устройства или файла для бота — повтор с паузой
     busy(false);render();
