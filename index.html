@@ -89,13 +89,13 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 /* «План»: полоса папки слева продолжается светлой линией той же толщины (5px, x=0), внизу скругление; дни с делами — карточки */
 #allList .grp.big.open,#allList .grp.tg.open{border-radius:12px 12px 0 0}
 #allList .wi{position:relative;margin-left:13px;width:auto}#allList .wi::before{content:'';position:absolute;left:-13px;top:-9px;bottom:-7px;width:5px;background:var(--foldLine)}
-#allList .it.wi::before,#allList .dnr.wi::before{left:-14px;top:-1px;bottom:-1px}
+#allList .it.wi::before,#allList .dnr.wi::before{left:-14px;top:-1px;bottom:-1px}#allList .dayh.dch.wi::before{left:-14px}
 #allList .wi.wlast::before{bottom:-8px;width:12px;background:transparent;border-left:5px solid var(--foldLine);border-bottom-left-radius:12px}
 #allList .it.wi.wlast::before,#allList .dnr.wi.wlast::before{bottom:-8px}
 #allList .dayh.emp{color:var(--muted);font-weight:500;border-bottom:0;min-height:34px}#allList .dayh.emp .plus{opacity:.45}#allList .dayh.emp.we span:first-child{color:var(--muted)}
 #allList .dayh.dch{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-top:6px;margin-bottom:6px;padding:0 4px 0 10px;min-height:42px}
 #allList .dayh.dch.dcho{border-radius:10px 10px 0 0;margin-bottom:0}
-#allList .dayh.dch.today{background:var(--todayBg);color:var(--todayInk);border-color:var(--foldLine)}#allList .dayh.today span:first-child{color:var(--todayInk)}
+#allList .dayh.dch.today{background:var(--accSoft);color:var(--todayInk);border-color:var(--foldLine)}#allList .dayh.today span:first-child{color:var(--todayInk)}
 #allList .it.cr,#allList .dnr.cr{margin:0 0 0 13px;border-radius:0;border-top:0;min-height:44px}
 #allList .it.cr.crf,#allList .dnr.cr.crf{border-top:1px solid var(--line);border-radius:10px 10px 0 0;margin-top:6px}
 #allList .it.cr.crl,#allList .dnr.cr.crl{border-radius:0 0 10px 10px;margin-bottom:6px}#allList .cr.crf.crl{border-radius:10px}
@@ -383,7 +383,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.78',APP_DATE='12.12.2026';
+const APP_VERSION='2.79',APP_DATE='12.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
