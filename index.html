@@ -77,17 +77,19 @@ body.dragging .it:not(.drag){opacity:.85}
 .mv svg.i{width:22px;height:22px}
 .pick{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;text-align:left;border-bottom:1px solid var(--line);padding:4px 2px}
 .pick i{width:24px;height:24px;border:2px solid #9aa5b3;border-radius:6px;flex:none}
-.dnr{display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:6px;min-height:52px;color:var(--muted)}
-.dnr .hdl{margin-left:0}
+/* строки склада — тот же размер, что у обычных дел (шрифт, высота, отступы) */
+.dnr{display:flex;align-items:center;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:5px;min-height:50px;padding:2px 2px 2px 4px;color:var(--muted)}
+.dnr .chk-ph{width:44px;flex:none}
+.dnr .hdl{margin-left:-6px}
 .lgrp .lmenu{font-size:20px;padding:0 10px;color:var(--muted)}
 .ladd{display:block;width:100%;text-align:left;padding:10px 12px;color:var(--muted);font-size:16px;border:1px dashed var(--line);border-radius:12px;margin:0 0 6px;background:transparent}
 .ladd.on{padding:4px;border-style:solid}.ladd .lin{width:100%;border:0;background:transparent;font:inherit;padding:8px;outline:0}
 .ldone{display:block;width:100%;text-align:left;padding:6px 6px 8px;color:var(--muted);font-size:14px;background:transparent}
-.dnr .dn-take{width:44px;height:52px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--muted)}
-.dnr .dn-t{flex:1;min-width:0;padding:6px 0 6px 14px;font-size:16px;color:var(--text,#1e293b);cursor:pointer}
+.dnr .dn-take{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.dnr .dn-t{flex:1;min-width:0;padding:6px 2px 6px 10px;font-size:inherit;color:var(--ink);cursor:pointer;overflow-wrap:anywhere}.dnr .hdl+.chk-ph+.dn-t{padding-left:2px}
 .dn-info{margin:0 0 10px}.dn-info .note{display:block;margin-top:4px}
 .dbg{display:table;margin-top:3px;padding:1px 7px;border-radius:6px;background:#e7f6ec;color:#1f7a3d;font-size:12px;font-style:normal;font-weight:500;line-height:18px}
-.dnr .dn-e,.dnr .dn-x{width:40px;height:52px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--muted)}.dnr svg{width:18px;height:18px}
+.dnr .dn-e,.dnr .dn-x{width:40px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--muted)}.dnr svg{width:18px;height:18px}
 .pw{display:flex;align-items:center;border-bottom:1px solid var(--line)}.pw .pick{border-bottom:0;flex:1;min-width:0}
 .pw .pe,.pw .px{width:40px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--muted)}
 .pw .pe svg,.pw .px svg{width:18px;height:18px}
@@ -311,7 +313,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.65',APP_DATE='12.12.2026';
+const APP_VERSION='2.66',APP_DATE='12.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -824,7 +826,7 @@ async function listMenu(n){const l=listNames(),i=l.indexOf(n),cnt=items.filter(i
   else if(k==='del'){if(cnt){toast('В списке есть пункты');return;}l.splice(i,1);settings.lists=l;}
   await saveSettings();renderLists();}
 // «Без даты» — склад записей: невыполненные без срока и выполненные ранее, у всех одинаково: нажатие — окно «Дело», × и стрелка «Запланировать»
-function doneRowHTML(it,today){const cd=isDoneSugg(it)?closedDay(it):null;return `<div class="dnr${cd?'':' open'}" data-id="${esc(it.id)}">${selMode&&cd?`<span class="hdl" aria-label="Перетащить">${ic('grip')}</span>`:''}<span class="dn-t">${esc(it.text)}${cd?`<em class="dbg">✓ сделано ${esc(fmtDay(cd,today))}</em>`:(it.moves|0)>=5?`<small class="od" title="Сколько раз переносили"> ⇥${it.moves}</small>`:''}</span><button class="dn-x" aria-label="Убрать из списка">${ic('x')}</button><button class="dn-take" aria-label="Запланировать">${ic('move')}</button></div>`;}
+function doneRowHTML(it,today){const cd=isDoneSugg(it)?closedDay(it):null;return `<div class="dnr${cd?'':' open'}" data-id="${esc(it.id)}">${selMode&&cd?`<span class="hdl" aria-label="Перетащить">${ic('grip')}</span><span class="chk-ph"></span>`:''}<span class="dn-t">${esc(it.text)}${cd?`<em class="dbg">✓ сделано ${esc(fmtDay(cd,today))}</em>`:(it.moves|0)>=5?`<small class="od" title="Сколько раз переносили"> ⇥${it.moves}</small>`:''}</span><button class="dn-x" aria-label="Убрать из списка">${ic('x')}</button><button class="dn-take" aria-label="Запланировать">${ic('move')}</button></div>`;}
 const TAKE_L={today:'на сегодня',tomorrow:'на завтра',week:'на эту неделю',nextweek:'на следующую неделю',none:'без даты'};
 // одно меню для склада: выполненное — новое дело с тем же текстом; невыполненное — переносится само
 async function takeStock(it){const dn=isDoneSugg(it),k=await choose('Запланировать',`«${it.text}»`,[{k:'today',l:'На сегодня',cls:'pri'},{k:'tomorrow',l:'На завтра'},{k:'week',l:'На эту неделю'},{k:'nextweek',l:'На следующую неделю'},...(dn?[{k:'none',l:'Без даты'}]:[])]);
