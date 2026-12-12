@@ -22,14 +22,14 @@ header.top{position:sticky;top:0;z-index:5;background:var(--bar);color:var(--bar
 header.top h1{font-size:18px;margin:0 6px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 .ibtn{min-width:44px;height:44px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center}
 .ibtn:active:not(:disabled){background:rgba(255,255,255,.15)}
-.tabs{position:sticky;top:calc(52px + env(safe-area-inset-top));z-index:4;display:flex;align-items:stretch;background:#26323f;padding:0 4px 0 2px;border-top:1px solid #33414f;box-shadow:0 2px 4px rgba(0,0,0,.18)}
+.tabs{position:sticky;top:calc(52px + env(safe-area-inset-top));z-index:4;display:flex;align-items:center;gap:5px;background:var(--bg);padding:7px 8px;border-bottom:1px solid var(--line)}
 /* вкладки прокручиваются вбок (разделов будет больше); слева — быстрый переход списком */
-.tabs .tjump{width:40px;flex:none;display:flex;align-items:center;justify-content:center;color:#9fb0c3;border-bottom:3px solid transparent}.tabs .tjump svg{width:20px;height:20px}
-.tscroll{flex:1;display:flex;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.tscroll::-webkit-scrollbar{display:none}
-.tscroll button{flex:1 0 auto;min-width:76px;height:44px;padding:0 10px;display:flex;align-items:center;justify-content:center;gap:6px;color:#9fb0c3;font-weight:600;border-bottom:3px solid transparent;white-space:nowrap}
-.tscroll button svg{width:19px;height:19px;flex:none}
-.tscroll button{color:#8796a8}.tscroll button.on{color:#fff;background:rgba(255,255,255,.12);border-bottom:4px solid #4c8dff;font-weight:700}
-.tscroll button[data-t=rem] span{display:none}.tscroll button[data-t=rem]{flex:0 0 56px;min-width:56px}
+.tabs .tjump{width:40px;height:36px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--ink);background:var(--card);border:1px solid #c5ceda;border-radius:18px}.tabs .tjump svg{width:19px;height:19px}
+.tscroll{flex:1;display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.tscroll::-webkit-scrollbar{display:none}
+.tscroll button{flex:1 0 auto;height:36px;padding:0 9px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:14px;color:var(--ink);background:var(--card);border:1px solid #c5ceda;border-radius:18px;font-weight:600;white-space:nowrap}
+.tscroll button svg{width:17px;height:17px;flex:none}
+.tscroll button.on{color:#fff;background:var(--accent);border-color:var(--accent);font-weight:700}
+.tscroll button[data-t=rem] span{display:none}.tscroll button[data-t=rem]{flex:0 0 44px;min-width:44px;padding:0}
 main{max-width:760px;margin:0 auto;padding:4px 10px calc(var(--addH) + 80px + var(--kb,0px) + env(safe-area-inset-bottom))}
 main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .grp{margin:10px 2px 4px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);display:flex;align-items:center;gap:8px}
@@ -52,6 +52,14 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .snz{width:44px;height:44px;flex:none;color:var(--muted);display:flex;align-items:center;justify-content:center;border-radius:10px}
 .snz svg.i{width:22px;height:22px}
 .grp.big{text-transform:none;letter-spacing:0;font-size:15px;color:var(--ink)}
+/* «папки» (как в «Моих шаблонах»): шапка с подложкой и полосой слева, содержимое — с тонкой линией слева */
+.fold,#allList .grp.big,#allList .grp.tg{display:flex;align-items:center;gap:8px;min-height:46px;margin:12px 0 0;padding:0 4px 0 10px;background:#dce8fa;border-left:4px solid var(--accent);border-radius:0;color:#0c447c;font-size:15px;font-weight:700;text-transform:none;letter-spacing:0}
+#allList .grp.big:first-child{margin-top:4px}#allList .grp.tg .n,.fold .n{background:#fff;color:#185fa5}
+#allList .grp.big span:first-child{flex:1}#allList .pwk{min-height:40px}
+.gl{border-left:2px solid #b5d4f4;margin:0 0 0 6px;padding:6px 0 2px 8px}
+#allList .wi{position:relative;margin-left:16px}#allList .wi::before{content:'';position:absolute;left:-10px;top:-1px;bottom:-6px;width:2px;background:#b5d4f4}
+#allList .it.wi,#allList .dnr.wi{margin-left:26px}#allList .it.wi::before,#allList .dnr.wi::before{left:-20px}
+#allList .dayh.today{background:var(--card);border-left:4px solid var(--accent);padding-left:8px}
 .grp.big.od{color:var(--danger)}
 .dayhead{font-size:20px;font-weight:700;margin:12px 2px 2px}
 .grp>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -82,17 +90,15 @@ body.dragging .it:not(.drag){opacity:.85}
 .dnr .chk-ph{width:44px;flex:none}
 .dnr .hdl{margin-left:-6px}
 /* «Списки»: карточка на список, шапка выделена, пункты — строками внутри */
-.lcard{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:10px 0;overflow:hidden}
-.lhead{display:flex;align-items:center;min-height:48px;background:#e8eef7;border-bottom:1px solid var(--line)}.lcard.lcl .lhead{border-bottom:0}.lcard .lsec:empty{display:none}
-.ltog{flex:1;min-width:0;display:flex;align-items:center;gap:8px;text-align:left;padding:0 12px;min-height:48px;font-size:17px;color:var(--ink)}
-.ltog b{font-weight:700}.ltog .n{font-size:12px;font-weight:600;background:#fff;color:var(--muted);border-radius:10px;padding:0 7px}
-.ladd2,.lmenu{width:46px;height:48px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--accent)}.lmenu{color:var(--muted)}.ladd2 svg{width:24px;height:24px}.lmenu svg{width:20px;height:20px}
-.lcard .it{border:0;border-radius:0;margin:0;border-bottom:1px solid var(--line)}.lcard .lsec .it:last-child{border-bottom:0}
-.lform{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line);background:var(--card);margin:0}.lform .lok{display:none}.lform:focus-within .lok{display:block}
+.lcard{margin:0 0 4px}.lcard .lsec:empty{display:none}.lhead.fold{padding:0}
+.ltog{flex:1;min-width:0;display:flex;align-items:center;gap:8px;text-align:left;padding:0 10px;min-height:46px;font-size:16px;color:#0c447c}
+.ltog b{font-weight:700}.ltog .n{font-size:12px;font-weight:600;background:#fff;color:#185fa5;border-radius:10px;padding:0 7px}
+.ladd2,.lmenu{width:44px;height:46px;flex:none;display:flex;align-items:center;justify-content:center;color:#185fa5}.ladd2 svg{width:24px;height:24px}.lmenu svg{width:20px;height:20px}
+.lform{display:flex;gap:6px;padding:0;margin:0 0 5px}.lform .lok{display:none}.lform:focus-within .lok{display:block}
 .lform .lin{flex:1;min-width:0;height:44px;padding:0 12px;border:1px solid #c5ceda;border-radius:10px;background:#fff;font:inherit;color:var(--ink)}
 .lform .lin:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:var(--accent)}.lform .lok{height:44px;min-height:44px;padding:0 14px;flex:none}
 .lempty{margin:0;padding:12px;color:var(--muted);font-size:14px}
-.ldone{display:block;width:100%;text-align:left;padding:10px 12px;color:var(--muted);font-size:14px;border-top:1px solid var(--line);background:#f8fafc}
+.ldone{display:block;width:100%;text-align:left;padding:8px 4px;color:var(--muted);font-size:14px;background:transparent}
 .dnr .dn-take{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--muted)}
 .dnr .dn-t{flex:1;min-width:0;padding:6px 2px 6px 10px;font-size:inherit;color:var(--ink);cursor:pointer;overflow-wrap:anywhere}.dnr .hdl+.chk-ph+.dn-t{padding-left:2px}
 .dn-info{margin:0 0 10px}.dn-info .note{display:block;margin-top:4px}
@@ -321,7 +327,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.68',APP_DATE='12.12.2026';
+const APP_VERSION='2.69',APP_DATE='12.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -782,13 +788,13 @@ function renderAll(){const today=todayStr(),q=searchQ.trim().toLowerCase();
       if(sc.type==='week'&&!it.snoozedUntil){const w=sc.week<ws?ws:sc.week;(wk[w]||later).push(it);continue;}
       const k=planKey(it,today);if(k==='z'){none.push(it);continue;}
       const d=k.slice(0,10);if(d<end)(day[d]=day[d]||[]).push(it);else later.push(it);}
-    const week=(w0,title)=>{let x=`<div class="grp big" data-wk="${w0}"><span>${title} · ${dm(w0)}–${dm(addDays(w0,6))}</span><button class="lnk sm pw" data-w="${w0===ws?'week':'nextweek'}">Спланировать</button></div>`;
+    const week=(w0,title)=>{let x=`<div class="grp big" data-wk="${w0}"><span>${title} · ${dm(w0)}–${dm(addDays(w0,6))}</span><button class="lnk sm pwk" data-w="${w0===ws?'week':'nextweek'}">Спланировать</button></div>`;
       const ko='w:'+w0,wl=wk[w0],wo=!!planOpen[ko];
-      x+=`<div class="dayh wk${wl.length?'':' none'}" data-wk="${w0}" data-k="${ko}"><span>${wo?'▾':'▸'} На неделю</span><span class="n">${wl.length||'—'}</span><button class="plus" data-add="${w0===ws?'week':'nextweek'}" aria-label="Новое дело на неделю">+</button></div>`+(wo?wl.sort(byOrder).map(it=>rowHTML(it,today,'plan')).join(''):'');
+      x+=`<div class="dayh wk wi${wl.length?'':' none'}" data-wk="${w0}" data-k="${ko}"><span>${wo?'▾':'▸'} На неделю</span><span class="n">${wl.length||'—'}</span><button class="plus" data-add="${w0===ws?'week':'nextweek'}" aria-label="Новое дело на неделю">+</button></div>`+(wo?wl.sort(byOrder).map(it=>rowHTML(it,today,'plan')).join(''):'');
       for(let d=w0<today?today:w0;d<addDays(w0,7);d=addDays(d,1)){const l=(day[d]||[]).sort(byDate(today)),n=diffDays(today,d),k='d:'+d,o=!!planOpen[k],rp=l.some(isRepeat);
-        x+=`<div class="dayh${l.length?'':' none'}${wdOf(d)>=6?' we':''}" data-d="${d}" data-k="${k}"><span>${o?'▾':'▸'} ${n===0?'Сегодня, ':n===1?'Завтра, ':''}${WD[wdOf(d)]} ${dm(d)}</span>${rp?'<small class="rpi">↻</small>':''}<span class="n">${l.length||'—'}</span><button class="plus" data-add="${d}" aria-label="Новое дело на этот день">+</button></div>`+(o?l.map(it=>rowHTML(it,today,'plan')).join(''):'');}
+        x+=`<div class="dayh wi${l.length?'':' none'}${wdOf(d)>=6?' we':''}${n===0?' today':''}" data-d="${d}" data-k="${k}"><span>${o?'▾':'▸'} ${n===0?'Сегодня, ':n===1?'Завтра, ':''}${WD[wdOf(d)]} ${dm(d)}</span>${rp?'<small class="rpi">↻</small>':''}<span class="n">${l.length||'—'}</span><button class="plus" data-add="${d}" aria-label="Новое дело на этот день">+</button></div>`+(o?l.map(it=>rowHTML(it,today,'plan')).join(''):'');}
       return x;};
-    h=week(ws,'Эта неделя')+week(nws,'Следующая неделя');
+    h=week(ws,'Эта неделя')+week(nws,'След. неделя');
     const tg=(key,title,l)=>l.length?`<div class="grp tg" data-tg="${key}">${planOpen[key]?'▾':'▸'} ${title}<span class="n">${l.length}</span></div>`+(planOpen[key]?(key==='none'?l.sort(byOrder):l.sort(byDate(today))).map(it=>rowHTML(it,today,'plan')).join(''):''):'';
     // «Без даты»: невыполненные без срока, ниже — выполненные ранее (взять ещё раз, изменить текст, убрать из списка)
     const ds=doneSuggest();
@@ -797,11 +803,12 @@ function renderAll(){const today=todayStr(),q=searchQ.trim().toLowerCase();
       if(planOpen.none)h+=none.sort(byOrder).map(it=>selMode?rowHTML(it,today,'plan'):doneRowHTML(it,today)).join('')+ds.map(it=>doneRowHTML(it,today)).join('');}}
   if(q){const ds=doneSuggest(200).filter(it=>(it.text+' '+(it.note||'')).toLowerCase().includes(q)&&(!catQ||(catQ==='-'?!it.category:it.category===catQ)));
     if(ds.length)h=(list.length?h:'')+ds.map(it=>doneRowHTML(it,today)).join('');}
+  if(!(q||catQ))h=h.replace(/<div class="(it|dnr)( |")/g,'<div class="$1 wi$2');   // строки внутри недель/групп — с линией слева
   $('#allList').innerHTML=h;
   // заголовок дня / «На неделю» — свернуть-раскрыть; «+» — новое дело на этот день или неделю
   $('#allList').querySelectorAll('.dayh[data-k]').forEach(b=>b.onclick=e=>{const a=e.target.closest('[data-add]');
     if(a){const v=a.dataset.add;editItem(null,v==='week'||v==='nextweek'?{type:'week',week:v==='week'?weekStartOf(today):addDays(weekStartOf(today),7)}:{type:'once',date:v});return;}togglePlan(b.dataset.k);});
-  $('#allList').querySelectorAll('.pw').forEach(b=>b.onclick=()=>planDay(b.dataset.w));
+  $('#allList').querySelectorAll('.pwk').forEach(b=>b.onclick=()=>planDay(b.dataset.w));
   $('#allList').querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>togglePlan(b.dataset.tg));
   {const keys=[...$('#allList').querySelectorAll('[data-k],[data-tg]')].map(e=>e.dataset.k||e.dataset.tg),all=keys.length&&keys.every(k=>planOpen[k]);
     const fb=$('#planFold');fb.title=fb.ariaLabel=all?'Свернуть все':'Раскрыть все';fb.dataset.all=all?'1':'';fb.classList.toggle('hidden',!!(q||catQ));
@@ -816,11 +823,11 @@ let listClosed=(()=>{try{return JSON.parse(lsGet('planner.listClosed')||'{}')||{
 function renderLists(){const today=todayStr(),names=listNames();let h='';
   for(const n of names){const all=items.filter(it=>it.list===n&&!it.archived&&isTask(it)),open=all.filter(it=>!isClosed(it)).sort(byOrder),done=all.filter(isClosed).sort((a,b)=>(closedDay(b)||'')<(closedDay(a)||'')?-1:1),cl=!!listClosed[n];
     // каждый список — отдельная карточка: шапка (свернуть, название, количество, «+», «⋯»), внутри — пункты строками
-    h+=`<div class="lcard${cl?' lcl':''}" data-l="${esc(n)}"><div class="lhead"><button class="ltog" aria-label="${cl?'Развернуть':'Свернуть'}">${cl?'▸':'▾'} <b>${esc(n)}</b>${open.length?`<span class="n">${open.length}</span>`:''}</button><button class="ladd2" aria-label="Новый пункт в «${esc(n)}»">${ic('plus')}</button><button class="lmenu" aria-label="Список: действия">${ic('dots')}</button></div>`;
-    if(!cl){h+=`<div class="sec lsec" data-l="${esc(n)}">`+open.map(it=>rowHTML(it,today,'list')).join('')+'</div>';
+    h+=`<div class="lcard${cl?' lcl':''}" data-l="${esc(n)}"><div class="lhead fold"><button class="ltog" aria-label="${cl?'Развернуть':'Свернуть'}">${cl?'▸':'▾'} <b>${esc(n)}</b>${open.length?`<span class="n">${open.length}</span>`:''}</button><button class="ladd2" aria-label="Новый пункт в «${esc(n)}»">${ic('plus')}</button><button class="lmenu" aria-label="Список: действия">${ic('dots')}</button></div>`;
+    if(!cl){h+=`<div class="gl"><div class="sec lsec" data-l="${esc(n)}">`+open.map(it=>rowHTML(it,today,'list')).join('')+'</div>';
       // внизу списка — всегда строка ввода нового пункта (форма: Enter с клавиатуры работает и при наборе слов)
       h+=`<form class="lform" data-l="${esc(n)}" autocomplete="off"><input class="lin" maxlength="500" placeholder="+ Новый пункт" enterkeyhint="done" data-l="${esc(n)}"><button class="btn pri sm lok" type="submit">Добавить</button></form>`;
-      if(done.length)h+=`<button class="ldone">${listDoneOpen[n]?'▾':'▸'} ${done.length} ${plural(done.length,'отмеченный пункт','отмеченных пункта','отмеченных пунктов')}</button>`+(listDoneOpen[n]?done.map(it=>rowHTML(it,today,'list')).join(''):'');}
+      if(done.length)h+=`<button class="ldone">${listDoneOpen[n]?'▾':'▸'} ${done.length} ${plural(done.length,'отмеченный пункт','отмеченных пункта','отмеченных пунктов')}</button>`+(listDoneOpen[n]?done.map(it=>rowHTML(it,today,'list')).join(''):'');h+='</div>';}
     h+='</div>';}
   h+=`<button class="btn block lnew">+ Новый список</button>`;
   const v=$('#listsList');v.innerHTML=h;
