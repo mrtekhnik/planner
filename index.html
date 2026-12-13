@@ -419,7 +419,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.93',APP_DATE='13.12.2026';
+const APP_VERSION='2.94',APP_DATE='13.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -958,6 +958,7 @@ function planTitle(k,today){if(k==='z')return 'Без даты';const d=k.slice(
 // «План»: эта и следующая неделя по дням (касание дня — новая задача на этот день), дальше «Позже» и «Без даты».
 // Поиск и фильтр категории показывают все задачи списком по датам.
 // «План»: что раскрыто — дни (d:<дата>), «На неделю» (w:<неделя>), «Позже», «Без даты»; по умолчанию всё свёрнуто, запоминается
+let laterKeys=[];   // группы внутри «Позже» (недели и месяцы) — для «Раскрыть все»
 let planOpen=(()=>{try{return JSON.parse(lsGet('planner.planOpen')||'{}')||{};}catch(e){return {};}})();
 function savePlanOpen(){const t=todayStr(),ws=weekStartOf(t),o={};for(const [k,v] of Object.entries(planOpen)){if(k.startsWith('d:')&&k.slice(2)<t)continue;if(k.startsWith('W:')){if(k.slice(2)>=ws)o[k]=!!v;continue;}if(v)o[k]=true;}planOpen=o;lsSet('planner.planOpen',JSON.stringify(o));}
 function togglePlan(k){planOpen[k]=!planOpen[k];savePlanOpen();renderAll();}
@@ -990,7 +991,18 @@ function renderAll(){const today=todayStr(),q=searchQ.trim().toLowerCase();
     const tg=(key,title,l)=>l.length?`<div class="grp tg" data-tg="${key}">${planOpen[key]?'▾':'▸'} ${title}<span class="n">${l.length}</span></div>`+(planOpen[key]?(key==='none'?l.sort(byOrder):l.sort(byDate(today))).map(it=>rowHTML(it,today,'plang')).join(''):''):'';
     // «Без даты»: невыполненные без срока, ниже — выполненные ранее (взять ещё раз, изменить текст, убрать из списка)
     const ds=doneSuggest();
-    h+=tg('later','Позже',later);
+    // «Позже»: в пределах месяца — по неделям («21–27 декабря»), дальше — по месяцам; только где есть дела, каждая группа сворачивается
+    if(later.length){const lim=addDays(weekStartOf(addDays(today,28)),7),B={};   // граница — по целым неделям, около месяца вперёд
+      for(const it of later){const sc=it.schedule||{type:'none'},d=sc.type==='week'&&!it.snoozedUntil?sc.week:planKey(it,today).slice(0,10);
+        const k=d<lim?'w'+weekStartOf(d):'m'+d.slice(0,7);(B[k]=B[k]||[]).push(it);}
+      const ks=Object.keys(B).sort((a,b)=>a.slice(1)<b.slice(1)?-1:1);laterKeys=ks.map(k=>'L:'+k);
+      h+=`<div class="grp tg" data-tg="later">${planOpen.later?'▾':'▸'} Позже<span class="n">${later.length}</span></div>`;
+      if(planOpen.later)for(const k of ks){const l=B[k].sort(byDate(today)),K='L:'+k,o=!!planOpen[K];let title;
+        if(k[0]==='w'){const a=k.slice(1),b=addDays(a,6);title=a.slice(5,7)===b.slice(5,7)?`${+a.slice(8)}–${+b.slice(8)} ${MONF[+b.slice(5,7)-1]}`:`${+a.slice(8)} ${MON[+a.slice(5,7)-1]} – ${+b.slice(8)} ${MONF[+b.slice(5,7)-1]}`;}
+        else{const m=k.slice(1),first=lim.slice(0,7)===m&&+lim.slice(8)>1;
+          title=MONTHS[+m.slice(5,7)-1]+(m.slice(0,4)!==today.slice(0,4)?' '+m.slice(0,4):'')+(first?` (с ${+lim.slice(8)}-го)`:'');}
+        h+=`<div class="dayh wi lgrp" data-k="${K}" data-c="${l.length}"${k[0]==='w'?` data-lw="${k.slice(1)}"`:` data-lm="${k.slice(1)}"`}><span>${o?'▾':'▸'} ${title}</span><span class="n">${l.length}</span></div>`+(o?l.map(it=>rowHTML(it,today,'plan')).join(''):'');}}
+    else laterKeys=[];
     if(none.length||ds.length){h+=`<div class="grp tg" data-tg="none">${planOpen.none?'▾':'▸'} Без даты<span class="n">${none.length+ds.length}</span></div>`;
       if(planOpen.none)h+=none.sort(byOrder).map(it=>selMode?rowHTML(it,today,'plang'):doneRowHTML(it,today)).join('')+ds.map(it=>doneRowHTML(it,today)).join('');}}
   if(q){const ds=doneSuggest(200).filter(it=>(it.text+' '+(it.note||'')).toLowerCase().includes(q)&&(!catQ||(catQ==='-'?!it.category:it.category===catQ)));
@@ -1054,7 +1066,7 @@ function renderLists(){const today=todayStr(),names=listNames();let h='';
   v.querySelector('.lnew').onclick=async()=>{const t=await askText('Новый список','','',true);if(!t)return;const l=listNames();if(l.includes(t)){toast('Такой список уже есть');return;}settings.lists=[...l,t];await saveSettings();renderLists();};}
 // «Раскрыть все / Свернуть все» в шапке: в «Плане» — дни и группы, в «Списках» — списки
 function updFold(){const fb=$('#foldBtn');let all=null;
-  if(!screen&&tab==='all'&&!($('#q').value.trim()||$('#catSel').value)){const t0=todayStr(),w1=weekStartOf(t0),w2=addDays(w1,7),keys=['W:'+w1,'W:'+w2,'w:'+w1,'w:'+w2,'later','none'];for(let d=t0;d<addDays(w2,7);d=addDays(d,1))keys.push('d:'+d);   // все дни и группы, а не только видимые
+  if(!screen&&tab==='all'&&!($('#q').value.trim()||$('#catSel').value)){const t0=todayStr(),w1=weekStartOf(t0),w2=addDays(w1,7),keys=['W:'+w1,'W:'+w2,'w:'+w1,'w:'+w2,'later','none',...laterKeys];for(let d=t0;d<addDays(w2,7);d=addDays(d,1))keys.push('d:'+d);   // все дни и группы, а не только видимые
     const ws0=weekStartOf(todayStr()),isO=k=>k.startsWith('W:')&&!(k in planOpen)?k.slice(2)===ws0:!!planOpen[k];all=keys.length&&keys.every(isO);
     fb.onclick=()=>{const open=!all;for(const k of keys)planOpen[k]=open;savePlanOpen();renderAll();};}
   else if(!screen&&tab==='lists'){const l=listNames();all=l.every(n=>!listClosed[n]);
@@ -1543,11 +1555,13 @@ function dragPlace(y){if(!drag)return;const {row}=drag,plan=drag.sec.id==='allLi
     break;}}
 // куда положили в «Плане»: ближайший заголовок выше — день, неделя, «Без даты» или «Позже»
 function planDropTarget(row){for(let e=row.previousElementSibling;e;e=e.previousElementSibling){
-  if(e.dataset.d)return {k:'date',d:e.dataset.d};if(e.dataset.wk)return {k:'week',w:e.dataset.wk};if(e.dataset.tg)return {k:e.dataset.tg};}return null;}
+  if(e.dataset.d)return {k:'date',d:e.dataset.d};if(e.dataset.wk)return {k:'week',w:e.dataset.wk};if(e.dataset.lw)return {k:'lweek',w:e.dataset.lw};if(e.dataset.lm)return {k:'lmonth'};if(e.dataset.tg)return {k:e.dataset.tg};}return null;}
 async function planDrop(it,t){const today=todayStr(),sc=it.schedule||{type:'none'},ws=weekStartOf(today);if(!t||t.k==='later')return 'same';
   if(t.k==='date'){if(isRepeat(it)){if((calc(it,today).E||'')===t.d)return 'same';if(t.d<today)return 'no';await moveTo(it,'date',t.d);return 'ok';}
     if(sc.type==='once'&&sc.date===t.d)return 'same';await moveTo(it,'date',t.d);return 'ok';}
+  if(t.k==='lmonth')return 'month';
   if(isRepeat(it))return 'no';   // повтор — только на конкретный день
+  if(t.k==='lweek'){if(sc.type==='week'&&sc.week===t.w)return 'same';it.schedule={type:'week',week:t.w};it.done={};delete it.closedOn;delete it.snoozedUntil;it.remindBefore=0;delete it.list;return 'ok';}
   if(t.k==='week'){if(sc.type==='week'&&(sc.week<ws?ws:sc.week)===t.w)return 'same';await moveTo(it,t.w===ws?'week':'nextweek');return 'ok';}
   if(t.k==='none'){if(sc.type==='none')return 'same';await moveTo(it,'none');return 'ok';}
   return 'same';}
@@ -1569,15 +1583,17 @@ async function endDrag(){if(!drag)return;const {row,sec,moved,tgt}=drag;drag=nul
     render();showUndo('Перенесено: '+(k==='day'?'на сегодня':'на эту неделю'),()=>putRaw(before));return;}
   // выполненное ранее перетащили на день/неделю — новое дело с тем же текстом встаёт туда (само выполненное не меняется)
   if(sec.id==='allList'&&row.classList.contains('dnr')){const it=byId(row.dataset.id),t=planDropTarget(row),ws=weekStartOf(todayStr());
-    if(!it||!t||t.k==='none'||t.k==='later'){render();return;}
+    if(!it||!t||t.k==='none'||t.k==='later'||t.k==='lmonth'){render();return;}
+    if(t.k==='lweek'){const n=await copyDone(it,'none');n.schedule={type:'week',week:t.w};await saveItem(n);render();showUndo(`Добавлено: на неделю ${dm(t.w)}–${dm(addDays(t.w,6))}`,()=>removeItem(n.id));return;}
     const n=await copyDone(it,t.k==='week'?(t.w===ws?'week':'nextweek'):'none');if(t.k==='date'){await moveTo(n,'date',t.d);await saveItem(n);}
     row.dataset.id=n.id;row.classList.add('it');
     let o=0;for(const id of [...sec.querySelectorAll('.it')].map(r=>r.dataset.id)){const x=byId(id);o+=1000;if(x&&x.order!==o){x.order=o;await saveItem(x);}}
     render();showUndo('Добавлено: '+(t.k==='date'?fmtDay(t.d,todayStr()):t.w===ws?'на эту неделю':'на следующую неделю'),()=>removeItem(n.id));return;}
   if(sec.id==='allList'){const it=byId(row.dataset.id);if(it){const before=clone(it),r=await planDrop(it,planDropTarget(row));
     if(r==='no'){toast('Повторяющееся — только на другой день');render();return;}
+    if(r==='month'){toast('В месяц — через окно дела: там выберите дату');render();return;}
     if(r==='ok'){await saveItem(it);const d=planDropTarget(row);
-      showUndo('Перенесено: '+(d.k==='date'?fmtDay(d.d,todayStr()):d.k==='week'?(d.w===weekStartOf(todayStr())?'на эту неделю':'на следующую неделю'):'без даты'),()=>putRaw(before));}}}
+      showUndo('Перенесено: '+(d.k==='date'?fmtDay(d.d,todayStr()):d.k==='week'?(d.w===weekStartOf(todayStr())?'на эту неделю':'на следующую неделю'):d.k==='lweek'?`на неделю ${dm(d.w)}–${dm(addDays(d.w,6))}`:'без даты'),()=>putRaw(before));}}}
   const ids=[...sec.querySelectorAll('.it')].map(r=>r.dataset.id);let n=0;
   for(const id of ids){const it=byId(id);n+=1000;if(it&&it.order!==n){it.order=n;await saveItem(it);}}render();}
 ['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,endDrag));
