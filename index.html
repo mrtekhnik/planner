@@ -122,6 +122,7 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .grp .lnk.sm{margin-left:auto;min-height:36px;text-transform:none;letter-spacing:0;font-size:14px}
 .grp .n+.lnk.sm{margin-left:auto}
 .sec{min-height:8px}
+.lcard.droptgt{outline:2px dashed var(--accent);outline-offset:2px;border-radius:12px}
 .dropline{height:4px;border-radius:2px;background:var(--accent);margin:2px 6px 5px}
 .sec.droptgt{outline:2px dashed var(--accent);outline-offset:3px;border-radius:12px;background:var(--accSoft);min-height:52px}
 .sec-empty{margin:2px 4px 8px}
@@ -373,7 +374,9 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 .ckr .ckb.on i{background:var(--ok);border-color:var(--ok);box-shadow:inset 0 0 0 3px var(--card)}
 .ckr .ckt{flex:1;min-width:0;min-height:40px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--field);font-size:15px}
 .ckr .ckx{flex:none}
-.rvs{margin:2px 0 6px;font-size:15px}.rvs .od{color:var(--danger)}
+.rvs{margin:2px 0 8px;font-size:15px;display:flex;gap:8px;flex-wrap:wrap}.rvc{padding:3px 10px;border-radius:12px;background:var(--soft);color:var(--muted);font-weight:600}.rvc.ok{background:color-mix(in srgb,var(--ok) 15%,var(--card));color:var(--ok)}.rvc.no{background:color-mix(in srgb,var(--danger) 13%,var(--card));color:var(--danger)}
+.grp.rvh.ok{color:var(--ok)}.grp.rvh.no{color:var(--danger)}
+.rvl{position:relative;padding-left:22px!important}.rvl::before{position:absolute;left:2px;top:6px;font-weight:700}.rvl.ok::before{content:'✓';color:var(--ok)}.rvl.no::before{content:'✗';color:var(--danger)}.rvl.part::before{content:'↻';color:var(--muted)}.rvl.ok span{color:var(--muted)}
 .rvl{display:flex;justify-content:space-between;gap:10px;padding:6px 2px;border-bottom:1px solid var(--line);font-size:15px}
 .rvl small{color:var(--muted);white-space:nowrap}
 .rvw{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:6px;font-size:15px}
@@ -412,7 +415,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.91',APP_DATE='13.12.2026';
+const APP_VERSION='2.92',APP_DATE='13.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1238,19 +1241,19 @@ function weekStats(ws){const we=addDays(ws,6),today=todayStr(),lim=we<today?we:t
   return {done,left,reps};}
 async function reviewWeek(ws,auto){const today=todayStr(),cur=weekStartOf(today),st=weekStats(ws),rv=reviewOf(ws);
   const k=await modal((box,close)=>{box.classList.add('edit');
-    const li=(t,x)=>`<div class="rvl"><span>${esc(t)}</span>${x?`<small>${esc(x)}</small>`:''}</div>`;
+    const li=(t,x,c)=>`<div class="rvl${c?' '+c:''}"><span>${esc(t)}</span>${x?`<small>${esc(x)}</small>`:''}</div>`;
     let h=`<h3>Итог недели · ${dm(ws)}–${dm(addDays(ws,6))}</h3><div class="mscroll">
-      <p class="rvs"><b>Сделано: ${st.done.length}</b> · <span class="${st.left.length?'od':''}">Не сделано: ${st.left.length}</span>${st.reps.length?` · Повторы: ${st.reps.reduce((a,r)=>a+r[1],0)} из ${st.reps.reduce((a,r)=>a+r[2],0)}`:''}</p>`;
-    if(st.left.length)h+=`<div class="grp">Не сделано</div>`+st.left.map(it=>li(it.text,[(it.schedule||{}).type==='week'?'на неделю':fmtDay(term(it)||today,today),(it.moves|0)?`переносилось ${it.moves}`:''].filter(Boolean).join(' · '))).join('');
-    if(st.reps.length)h+=`<div class="grp">Повторы</div>`+st.reps.map(([it,d,n])=>li(it.text,`${d} из ${n}`)).join('');
-    if(st.done.length)h+=`<div class="grp">Сделано</div>`+st.done.map(it=>li(it.text,'')).join('');
+      <p class="rvs"><span class="rvc ok">✓ Сделано: ${st.done.length}</span><span class="rvc${st.left.length?' no':''}">✗ Не сделано: ${st.left.length}</span>${st.reps.length?`<span class="rvc">↻ Повторы: ${st.reps.reduce((a,r)=>a+r[1],0)} из ${st.reps.reduce((a,r)=>a+r[2],0)}</span>`:''}</p>`;
+    if(st.left.length)h+=`<div class="grp rvh no">✗ Не сделано · ${st.left.length}</div>`+st.left.map(it=>li(it.text,[(it.schedule||{}).type==='week'?'на неделю':fmtDay(term(it)||today,today),(it.moves|0)?`переносилось ${it.moves}`:''].filter(Boolean).join(' · '),'no')).join('');
+    if(st.reps.length)h+=`<div class="grp rvh">↻ Повторы</div>`+st.reps.map(([it,d,n])=>li(it.text,`${d} из ${n}`,d>=n?'ok':d?'part':'no')).join('');
+    if(st.done.length)h+=`<div class="grp rvh ok">✓ Сделано · ${st.done.length}</div>`+st.done.map(it=>li(it.text,'','ok')).join('');
     h+=`<label class="fld" style="margin-top:10px"><span>Выводы, что поменять</span><textarea class="f-rv" rows="3" maxlength="5000"></textarea></label></div>
       <div class="mbar"><button class="btn" data-a="c">${auto?'Позже':'Закрыть'}</button>${ws===cur||addDays(ws,7)===cur?`<button class="btn pri" data-a="pl">${ws===cur?'Спланировать след. неделю':'Спланировать неделю'}</button>`:'<button class="btn pri" data-a="ok">Сохранить</button>'}</div>`;
     box.innerHTML=h;const ta=box.querySelector('.f-rv');ta.value=rv?rv.text||'':'';
     const fin=a=>close({a,notes:ta.value.trim()});
     box.querySelector('[data-a=c]').onclick=()=>fin('c');box.querySelectorAll('[data-a=ok],[data-a=pl]').forEach(b=>b.onclick=()=>fin(b.dataset.a));});
-  if(!k){if(auto)lsSet('planner.reviewLater',ws);return;}
-  if(k.a==='c'&&auto){lsSet('planner.reviewLater',ws);if(!k.notes)return;}
+  if(!k){if(auto)rvPostpone(ws);return;}
+  if(k.a==='c'&&auto){rvPostpone(ws);if(!k.notes)return;}
   // запись — и выводы, и отметка «итог показан» (видна на всех устройствах после синхронизации)
   const now=Date.now(),r=rv||{id:'review-'+ws,kind:'review',week:ws,text:'',note:'',category:null,schedule:{type:'none'},remindBefore:0,remindTime:null,done:{},archived:false,created:now,telegram:false};
   if(k.a==='c'&&(rv?rv.text===k.notes:!k.notes)){}else{r.text=k.notes;await saveItem(r);}
@@ -1260,10 +1263,12 @@ async function reviewWeek(ws,auto){const today=todayStr(),cur=weekStartOf(today)
 // Пропустили вечер последнего дня — итог прошлой недели всплывёт в начале новой
 const reviewHour=()=>{const h=parseInt(lsGet('planner.reviewHour'),10);return h>=0&&h<=23?h:18;};
 const reviewMode=()=>{const m=lsGet('planner.reviewMode');if(m==='end'||m==='start'||m==='off')return m;return lsGet('planner.reviewOff')==='1'?'off':'end';};
+const rvLater=()=>{const v=lsGet('planner.reviewLater')||'';try{const a=JSON.parse(v);if(Array.isArray(a))return a;}catch(e){}return v?[v]:[];};
+function rvPostpone(ws){lsSet('planner.reviewLater',JSON.stringify([...new Set([ws,...rvLater()])].sort().slice(-8)));}
 function reviewDue(){const mode=reviewMode();if(mode==='off')return null;const today=todayStr(),ws=weekStartOf(today),prev=addDays(ws,-7);
   const used=()=>items.some(it=>isTask(it)&&(it.created||0)<Date.parse(today+'T00:00:00'));// неделей пользовались, а не только что поставили
-  if(mode==='end'&&today===addDays(ws,6)&&new Date().getHours()>=reviewHour()&&!reviewOf(ws)&&lsGet('planner.reviewLater')!==ws&&used())return ws;
-  if(reviewOf(prev)||lsGet('planner.reviewLater')===prev)return null;
+  if(mode==='end'&&today===addDays(ws,6)&&new Date().getHours()>=reviewHour()&&!reviewOf(ws)&&!rvLater().includes(ws)&&used())return ws;
+  if(reviewOf(prev)||rvLater().includes(prev))return null;
   return items.some(it=>isTask(it)&&(it.created||0)<Date.parse(ws+'T00:00:00'))?prev:null;}
 function maybeReview(){if(modalClose||screen)return;const w=reviewDue();if(w)reviewWeek(w,true);}
 function renderReviews(){const today=todayStr(),cur=weekStartOf(today);
@@ -1386,6 +1391,8 @@ async function doMove(it){const today=todayStr(),rep=isRepeat(it),sec=sectionOf(
       return showUndo(`Добавлено в дела ${k==='date'?'на '+fmtDay(date,today):WHERE_TXT[k]}, в списке осталось`,()=>removeItem(c.id).then(render));}}
   const before=clone(it);await moveTo(it,k,date);it.moves=(it.moves|0)+1;await saveItem(it);render();
   showUndo(`Перенесено ${k==='date'?'на '+fmtDay(date,today):WHERE_TXT[k]}`,()=>putRaw(before));}
+async function toList(it){const l=listNames().filter(n=>n!==it.list);const to=await choose('В другой список',`«${it.text}»`,l.map(n=>({k:n,l:n})));if(!to)return;
+  const before=clone(it);it.list=to;it.order=Math.max(0,...items.filter(x=>x.list===to).map(x=>x.order|0))+1000;await saveItem(it);render();showUndo(`Перенесено в «${to}»`,()=>putRaw(before));}
 async function doStar(it){const today=todayStr(),sec=sectionOf(it,today),on=!it.star;
   if(on&&items.filter(o=>o!==it&&o.star&&!o.archived&&!isClosed(o)&&sectionOf(o,today)===sec).length>=3){toast('Главных уже три — снимите отметку с одной');return;}
   it.star=on;await saveItem(it);render();toast(on?'Главная задача':'Снята отметка «главная»');}
@@ -1402,8 +1409,8 @@ async function doDuplicate(it){const now=Date.now(),cp={...clone(it),id:uid(),do
   await saveItem(cp);render();showUndo('Создана копия',()=>removeItem(cp.id));}
 async function itemMenu(it){const today=todayStr(),rep=isRepeat(it)&&!isClosed(it),sec=sectionOf(it,today);
   const k=await choose(it.text,'',[{k:'e',l:'Изменить'},...(sec?[{k:'*',l:it.star?'Убрать «главная»':'★ Сделать главной'}]:[]),
-    ...(isClosed(it)&&!isOneOff(it)?[]:[{k:'m',l:'Перенести…'}]),...(rep?[{k:'k',l:'Пропустить этот срок'}]:[]),{k:'d',l:'Дублировать'},...(it.rem?[{k:'td',l:'Сделать обычным делом'}]:[{k:'r',l:'Сделать напоминанием…'}]),{k:'s',l:'Выбрать несколько…'},{k:'a',l:'В архив'},{k:'x',l:'Удалить',cls:'dng'}]);
-  if(k==='s')startSelect(it);else if(k==='x')doDelete(it);else if(k==='e')editItem(it);else if(k==='r')editItem(it,null,{rem:'due'});else if(k==='td')toTask(it);else if(k==='*')doStar(it);else if(k==='m')doMove(it);else if(k==='k')doSkip(it);else if(k==='d')doDuplicate(it);else if(k==='a')doArchive(it);}
+    ...(isClosed(it)&&!isOneOff(it)?[]:[{k:'m',l:'Перенести…'}]),...(it.list&&listNames().length>1?[{k:'ls',l:'В другой список…'}]:[]),...(rep?[{k:'k',l:'Пропустить этот срок'}]:[]),{k:'d',l:'Дублировать'},...(it.rem?[{k:'td',l:'Сделать обычным делом'}]:[{k:'r',l:'Сделать напоминанием…'}]),{k:'s',l:'Выбрать несколько…'},{k:'a',l:'В архив'},{k:'x',l:'Удалить',cls:'dng'}]);
+  if(k==='s')startSelect(it);else if(k==='x')doDelete(it);else if(k==='e')editItem(it);else if(k==='r')editItem(it,null,{rem:'due'});else if(k==='td')toTask(it);else if(k==='*')doStar(it);else if(k==='m')doMove(it);else if(k==='ls')toList(it);else if(k==='k')doSkip(it);else if(k==='d')doDuplicate(it);else if(k==='a')doArchive(it);}
 // «Спланировать»: выбор из всего списка с поиском — на сегодня, на эту неделю или на следующую
 const PLAN_T={today:['Сегодня','Взять на сегодня','На сегодня взято'],tomorrow:['Завтра','На завтра','На завтра взято'],week:['Неделя','На эту неделю','На эту неделю взято'],nextweek:['След. нед.','На следующую неделю','На следующую неделю взято']};
 function planCands(target,today){const ws=weekStartOf(today),nws=addDays(ws,7),lim=addDays(today,7),cand=[],G=['Сегодня','Эта неделя','Следующая неделя','Ближайшие дни','Позже','Без даты'],tm=addDays(today,1);
@@ -1500,7 +1507,19 @@ function dragEdge(y){const top=110,bot=innerHeight-170;return y<top?-Math.min(24
 function daySecAt(y){const l=[...$('#todayList').querySelectorAll('.sec[data-sec]')];let best=null;
   for(const sc of l){const h=sc.previousElementSibling,top=(h&&h.classList.contains('grp')?h:sc).getBoundingClientRect().top,bot=sc.getBoundingClientRect().bottom;
     if(y>=top&&y<=bot)return sc;if(y>bot)best=sc;}return best||l[0]||null;}
+// «Списки»: карточка списка под пальцем (и свёрнутая) — пункт переносится туда при отпускании
+function listCardAt(y){const l=[...$('#listsList').querySelectorAll('.lcard')];let best=null;
+  for(const c of l){const b=c.getBoundingClientRect();if(y>=b.top&&y<=b.bottom)return c;if(y>b.bottom)best=c;}return best||l[0]||null;}
 function dragPlace(y){if(!drag)return;const {row}=drag,plan=drag.sec.id==='allList';
+  if(drag.sec.classList.contains('lsec')){const c=listCardAt(y),own=drag.sec.closest('.lcard'),other=c&&c!==own;
+    document.querySelectorAll('.lcard.droptgt').forEach(e=>{if(e!==c||!other)e.classList.remove('droptgt');});
+    if(other){c.classList.add('droptgt');drag.tgt=c;const t=c.querySelector('.lsec');
+      document.querySelectorAll('.dropline').forEach(e=>{if(!t||e.parentElement!==t)e.remove();});
+      if(t){let ln=t.querySelector('.dropline');if(!ln){ln=document.createElement('div');ln.className='dropline';}
+        const nx=[...t.querySelectorAll('.it')].find(r=>{const b=r.getBoundingClientRect();return y<b.top+b.height/2;});
+        if(nx){if(ln.nextElementSibling!==nx)nx.before(ln);}else if(t.lastElementChild!==ln)t.appendChild(ln);}
+      return;}
+    document.querySelectorAll('.dropline').forEach(e=>e.remove());drag.tgt=null;}
   if(!plan&&drag.sec.closest('#todayList')){const t=daySecAt(y),other=t&&t!==drag.sec&&['day','week'].includes(t.dataset.sec);
     document.querySelectorAll('.sec.droptgt').forEach(e=>{if(e!==t||!other)e.classList.remove('droptgt');});
     if(other){t.classList.add('droptgt');drag.tgt=t;
@@ -1525,7 +1544,13 @@ async function planDrop(it,t){const today=todayStr(),sc=it.schedule||{type:'none
   if(t.k==='none'){if(sc.type==='none')return 'same';await moveTo(it,'none');return 'ok';}
   return 'same';}
 setInterval(()=>{if(!drag||drag.lastY==null)return;const v=dragEdge(drag.lastY);if(v){scrollList(v);dragPlace(drag.lastY);drag.moved=true;}},30);
-async function endDrag(){if(!drag)return;const {row,sec,moved,tgt}=drag;drag=null;document.querySelectorAll('.sec.droptgt').forEach(e=>e.classList.remove('droptgt'));document.querySelectorAll('.dropline').forEach(e=>e.remove());if(autoPend)setTimeout(autoSync,600);row.classList.remove('drag');document.body.classList.remove('dragging');if(!moved){if(renderLater)render();return;}
+async function endDrag(){if(!drag)return;const {row,sec,moved,tgt}=drag;drag=null;document.querySelectorAll('.sec.droptgt,.lcard.droptgt').forEach(e=>e.classList.remove('droptgt'));document.querySelectorAll('.dropline').forEach(e=>e.remove());if(autoPend)setTimeout(autoSync,600);row.classList.remove('drag');document.body.classList.remove('dragging');if(!moved){if(renderLater)render();return;}
+  if(tgt&&moved&&tgt.classList.contains('lcard')){const it=byId(row.dataset.id);if(!it){render();return;}const before=clone(it),y=row.__y,to=tgt.dataset.l,t=tgt.querySelector('.lsec');
+    const rows=t?[...t.querySelectorAll('.it')].filter(r=>r!==row):[];let at=rows.findIndex(r=>{const b=r.getBoundingClientRect();return y<b.top+b.height/2;});if(at<0)at=rows.length;
+    it.list=to;const ids=rows.map(r=>r.dataset.id);ids.splice(at,0,it.id);let n=0;
+    if(!t){it.order=Math.max(0,...items.filter(x=>x.list===to&&x!==it).map(x=>x.order|0))+1000;await saveItem(it);}
+    else for(const id of ids){const x=byId(id);n+=1000;if(x&&(x.order!==n||x===it)){x.order=n;await saveItem(x);}}
+    render();showUndo(`Перенесено в «${to}»`,()=>putRaw(before));return;}
   if(tgt&&moved){const it=byId(row.dataset.id);if(!it){render();return;}const k=tgt.dataset.sec;
     if(k==='week'&&isRepeat(it)){toast('Повторяющееся — только на другой день');render();return;}
     const before=clone(it),y=row.__y;await moveTo(it,k==='day'?'today':'week');

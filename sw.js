@@ -2,7 +2,7 @@
 // ВАЖНО: при каждом обновлении приложения увеличивать VERSION (вместе с APP_VERSION в index.html) —
 // по этому изменению телефон узнаёт, что вышла новая версия, и показывает кнопку «Обновить».
 // Удаляются только свои старые кэши (planner-*): на домене mrtekhnik.github.io живут и другие приложения.
-const VERSION = '2.91';
+const VERSION = '2.92';
 const CACHE = 'planner-' + VERSION;
 const FILES = ['./', './index.html', './icons.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable.png'];
 
