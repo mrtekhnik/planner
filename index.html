@@ -82,24 +82,24 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .snz svg.i{width:22px;height:22px}
 .grp.big{text-transform:none;letter-spacing:0;font-size:15px;color:var(--ink)}
 /* «папки» (как в «Моих шаблонах»): шапка с подложкой и полосой слева, содержимое — с тонкой линией слева */
-.fold,#allList .grp.big,#allList .grp.tg{display:flex;align-items:center;gap:8px;min-height:46px;margin:12px 0 0;padding:0 4px 0 10px;background:var(--foldBg);border-left:5px solid var(--accent);border-radius:12px;color:var(--foldInk);font-size:15px;font-weight:700;text-transform:none;letter-spacing:0}
-#allList .grp.big:first-child{margin-top:4px}#allList .grp.tg .n,.fold .n{background:var(--card);color:var(--foldInk2)}
-#allList .grp.big{cursor:pointer}#allList .grp.big span:first-child{flex:1}#allList .pwk{height:36px}
+.fold,:is(#allList,#remList) .grp.big,:is(#allList,#remList) .grp.tg{display:flex;align-items:center;gap:8px;min-height:46px;margin:12px 0 0;padding:0 4px 0 10px;background:var(--foldBg);border-left:5px solid var(--accent);border-radius:12px;color:var(--foldInk);font-size:15px;font-weight:700;text-transform:none;letter-spacing:0}
+:is(#allList,#remList) .grp.big:first-child{margin-top:4px}:is(#allList,#remList) .grp.tg .n,.fold .n{background:var(--card);color:var(--foldInk2)}
+:is(#allList,#remList) .grp.big{cursor:pointer}:is(#allList,#remList) .grp.big span:first-child{flex:1}:is(#allList,#remList) .pwk{height:36px}
 .gl{border-left:3px solid var(--foldLine);border-radius:0 0 0 8px;margin:0 0 0 8px;padding:6px 0 2px 8px}
 /* «План»: полоса папки слева продолжается светлой линией той же толщины (5px, x=0), внизу скругление; дни с делами — карточки */
-#allList .grp.big.open,#allList .grp.tg.open{border-radius:12px 12px 0 0}
-#allList .wi{position:relative;margin-left:13px;width:auto}#allList .wi::before{content:'';position:absolute;left:-13px;top:-9px;bottom:-7px;width:5px;background:var(--foldLine)}
-#allList .it.wi::before,#allList .dnr.wi::before{left:-14px;top:-1px;bottom:-1px}#allList .dayh.dch.wi::before{left:-14px}
-#allList .wi.wlast::before{bottom:-8px;width:12px;background:transparent;border-left:5px solid var(--foldLine);border-bottom-left-radius:12px}
-#allList .it.wi.wlast::before,#allList .dnr.wi.wlast::before{bottom:-8px}
-#allList .dayh.emp{color:var(--muted);font-weight:500;border-bottom:0;min-height:34px}#allList .dayh.emp .plus{opacity:.45}#allList .dayh.emp.we span:first-child{color:var(--muted)}
-#allList .dayh.dch{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-top:6px;margin-bottom:6px;padding:0 4px 0 10px;min-height:42px}
-#allList .dayh.dch.dcho{border-radius:10px 10px 0 0;margin-bottom:0}
-#allList .dayh .tdl{display:inline-block;background:var(--accent);color:#fff;border-radius:10px;padding:1px 8px;margin-right:3px;font-weight:600;line-height:1.35}#allList .dayh.dch.today{background:var(--todayBg);color:var(--todayInk)}#allList .dayh.today span:first-child{color:var(--todayInk)}#allList .dayh.today .tdl{color:#fff}
-#allList .it.cr,#allList .dnr.cr{margin:0 0 0 13px;border-radius:0;border-top:0;min-height:44px}
-#allList .it.cr.crf,#allList .dnr.cr.crf{border-top:1px solid var(--line);border-radius:10px 10px 0 0;margin-top:6px}
-#allList .it.cr.crl,#allList .dnr.cr.crl{border-radius:0 0 10px 10px;margin-bottom:6px}#allList .cr.crf.crl{border-radius:10px}
-#allList .dayh.dch.today,#allList .cr.crt:not(.sel):not(.drag){box-shadow:inset 3px 0 0 color-mix(in srgb,var(--accent) 50%,var(--card))}
+:is(#allList,#remList) .grp.big.open,:is(#allList,#remList) .grp.tg.open{border-radius:12px 12px 0 0}
+:is(#allList,#remList) .wi{position:relative;margin-left:13px;width:auto}:is(#allList,#remList) .wi::before{content:'';position:absolute;left:-13px;top:-9px;bottom:-7px;width:5px;background:var(--foldLine)}
+:is(#allList,#remList) .it.wi::before,:is(#allList,#remList) .dnr.wi::before{left:-14px;top:-1px;bottom:-1px}:is(#allList,#remList) .it.wi.crf::before,:is(#allList,#remList) .dnr.wi.crf::before{top:-7px}:is(#allList,#remList) .dayh.dch.wi::before{left:-14px}
+:is(#allList,#remList) .wi.wlast::before{bottom:-8px;width:12px;background:transparent;border-left:5px solid var(--foldLine);border-bottom-left-radius:12px}
+:is(#allList,#remList) .it.wi.wlast::before,:is(#allList,#remList) .dnr.wi.wlast::before{bottom:-8px}
+:is(#allList,#remList) .dayh.emp{color:var(--muted);font-weight:500;border-bottom:0;min-height:34px}:is(#allList,#remList) .dayh.emp .plus{opacity:.45}:is(#allList,#remList) .dayh.emp.we span:first-child{color:var(--muted)}
+:is(#allList,#remList) .dayh.dch{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-top:6px;margin-bottom:6px;padding:0 4px 0 10px;min-height:42px}
+:is(#allList,#remList) .dayh.dch.dcho{border-radius:10px 10px 0 0;margin-bottom:0}
+:is(#allList,#remList) .dayh .tdl{display:inline-block;background:var(--accent);color:#fff;border-radius:10px;padding:1px 8px;margin-right:3px;font-weight:600;line-height:1.35}:is(#allList,#remList) .dayh.dch.today{background:var(--todayBg);color:var(--todayInk)}:is(#allList,#remList) .dayh.today span:first-child{color:var(--todayInk)}:is(#allList,#remList) .dayh.today .tdl{color:#fff}
+:is(#allList,#remList) .it.cr,:is(#allList,#remList) .dnr.cr{margin:0 0 0 13px;border-radius:0;border-top:0;min-height:44px}
+:is(#allList,#remList) .it.cr.crf,:is(#allList,#remList) .dnr.cr.crf{border-top:1px solid var(--line);border-radius:10px 10px 0 0;margin-top:6px}
+:is(#allList,#remList) .it.cr.crl,:is(#allList,#remList) .dnr.cr.crl{border-radius:0 0 10px 10px;margin-bottom:6px}:is(#allList,#remList) .cr.crf.crl{border-radius:10px}
+:is(#allList,#remList) .dayh.dch.today,:is(#allList,#remList) .cr.crt:not(.sel):not(.drag){box-shadow:inset 3px 0 0 color-mix(in srgb,var(--accent) 50%,var(--card))}
 /* «День» и «Списки» — тот же вид: шапка-папка, полоса слева со скруглением внизу, дела строками в одной карточке */
 #todayList .grp.big{display:flex;align-items:center;gap:8px;min-height:44px;margin:10px 0 0;padding:0 4px 0 10px;background:var(--foldBg);border-left:5px solid var(--accent);border-radius:12px 12px 0 0;color:var(--foldInk);font-size:15px;font-weight:700}
 #todayList .grp.big:first-child{margin-top:2px}#todayList .grp.big .n{background:var(--card);color:var(--foldInk2)}#todayList .grp.big.od{color:var(--danger);border-left-color:var(--danger)}
@@ -337,7 +337,11 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 #mbox.edit .tgl{min-height:38px;margin:0 0 2px}
 #mbox.edit .ck-add{min-height:34px}
 #mbox.edit .mbar{padding-top:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}#mbox.edit .mbar .btn{min-height:42px}
-.rs b{margin-right:6px}.rs.past:not(.on) span{color:var(--muted)}
+.rs b{margin-right:6px}
+#remList .grp.tg .plus,#remList .dayh .plus{margin-left:auto}#remList .grp.tg .n{margin-right:auto}#remList .grp.tg .plus{color:var(--accent);font-size:22px;font-weight:600;width:40px;height:36px;display:flex;align-items:center;justify-content:center}
+.rsl{cursor:pointer}.rsl .rck{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center}.rsl .rck i{width:var(--chkS);height:var(--chkS);border:2px solid var(--chk);border-radius:6px;display:flex;align-items:center;justify-content:center}
+.rsl.on .rck i{background:var(--ok);border-color:var(--ok);color:#fff}.rsl.on .rck svg.i{width:18px;height:18px;stroke-width:3}.rsl .dn-t{padding-left:2px}.rsl.on .dn-t,.rsl.past .dn-t{color:var(--muted)}.rsl b{margin-right:6px}
+.rtr{cursor:pointer}.rtr .rmeta,.dnr .rmeta{display:block;color:var(--muted);font-size:var(--fsS);margin-top:2px}.rnote .dn-t{color:var(--muted);cursor:default;font-size:var(--fsS)}.rs.past:not(.on) span{color:var(--muted)}
 .rr{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:6px;font-size:16px}
 .rr small{display:block;color:var(--muted);margin-top:3px;font-size:13px}
 .tms{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -396,7 +400,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.87',APP_DATE='13.12.2026';
+const APP_VERSION='2.88',APP_DATE='13.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -535,9 +539,10 @@ async function toggleSlot(it,key){const dn={...(it.doneT||{})},lim=addDays(today
 async function remSweep(){const today=todayStr();let n=0;
   for(const it of items)if(isTimeRem(it)&&!it.archived&&!remNext(it,today)){it.archived=Date.now();await saveItem(it);n++;}
   if(n)render();}
-function remWhen(it){const sc=it.schedule||{type:'none'},ts=remTimes(it);
-  const w=sc.type==='once'?fmtDay(sc.date,todayStr()):repeatText(sc);
-  return (ts.length?ts.join(', ')+' · ':'')+w;}
+// «каждый день в 09:00 и 21:00 · до 23 декабря»
+function remWhen(it){const sc=it.schedule||{type:'none'},ts=remTimes(it),tt=ts.length?' в '+(ts.length>1?ts.slice(0,-1).join(', ')+' и '+ts[ts.length-1]:ts[0]):'';
+  if(sc.type==='once')return fmtDay(sc.date,todayStr())+tt;
+  const r=repeatText0(sc);return r+tt+(sc.type!=='times'?endText(sc):'');}
 function stamp(it){if(isTimeRem(it)){const n=remNext(it,todayStr());it.nextDue=n;it.nextRemind=n;it.nextRemindAt=null;it.updated=Date.now();return it;}
   const c=calc(it);it.nextDue=c.E;it.nextRemind=c.A;it.nextRemindAt=c.A?remindAtOf(it):null;it.updated=Date.now();return it;}
 // отметка: у разовых — день выполнения (closedOn); у повторов — закрытый срок, запоминается для «вернуть»
@@ -560,14 +565,19 @@ function closedDay(it){if(isOneOff(it))return isClosed(it)?(it.closedOn||ymd(new
   return it.lastClose&&it.lastClose.on||null;}
 const NTH=['','первый','второй','третий','четвёртый'],NTHF=['','первая','вторая','третья','четвёртая'];
 const WDLONG=['','понедельник','вторник','среда','четверг','пятница','суббота','воскресенье'];
+// «во вторую среду», «в последний понедельник», «в первое воскресенье»
+function nthAcc(nth,wd){const g=[3,5,6].includes(wd)?'f':wd===7?'n':'m';
+  const W={m:['','первый','второй','третий','четвёртый'],f:['','первую','вторую','третью','четвёртую'],n:['','первое','второе','третье','четвёртое']}[g];
+  const L={m:'последний',f:'последнюю',n:'последнее'}[g],w=nth===-1?L:W[nth],d=g==='f'?WDLONG[wd].slice(0,-1)+'у':WDLONG[wd];
+  return `${w.startsWith('втор')?'во':'в'} ${w} ${d}`;}
 function nthText(nth,wd){const f=[3,5,6].includes(wd);return `${nth===-1?(f?'последняя':'последний'):(f?NTHF[nth]:NTH[nth])} ${WDLONG[wd]}`;}
-function endText(sc){return isDate(sc.until)?` · до ${dm(sc.until)}`:Number.isInteger(sc.count)?` · ${sc.count} ${plural(sc.count,'раз','раза','раз')}`:'';}
+function endText(sc){return isDate(sc.until)?` · до ${+sc.until.slice(8)} ${MONF[+sc.until.slice(5,7)-1]}`:Number.isInteger(sc.count)?` · ${sc.count} ${plural(sc.count,'раз','раза','раз')}`:'';}
 function repeatText(sc){if(!sc)return '';const r=repeatText0(sc);return r&&sc.type!=='times'?r+endText(sc):r;}
 function repeatText0(sc){const ev=Math.max(1,sc.every|0);
   switch(sc.type){case 'daily':return 'каждый день';
-    case 'weekly':{const o=weekOrder(),l=(sc.days||[]).slice().sort((a,b)=>o.indexOf(a)-o.indexOf(b)).map(d=>WD[d]).join(', ');return ev>1?`каждые ${ev} ${plural(ev,'неделю','недели','недель')}: ${l}`:l;}
-    case 'monthly':{const w=sc.nth?nthText(sc.nth,sc.wd):`${sc.day}-е число`;return ev>1?`каждые ${ev} ${plural(ev,'месяц','месяца','месяцев')}, ${w}`:w;}
-    case 'yearly':return ev>1?`каждые ${ev} ${plural(ev,'год','года','лет')} ${sc.day} ${MONF[sc.month-1]}`:`каждый год ${sc.day} ${MONF[sc.month-1]}`;
+    case 'weekly':{const o=weekOrder(),l=(sc.days||[]).slice().sort((a,b)=>o.indexOf(a)-o.indexOf(b)).map(d=>WD[d]).join(', ');return ev>1?`каждые ${ev} ${plural(ev,'неделю','недели','недель')}: ${l}`:`каждую неделю: ${l}`;}
+    case 'monthly':{const w=sc.nth?nthAcc(sc.nth,sc.wd):`${sc.day}-го числа`;return ev>1?`каждые ${ev} ${plural(ev,'месяц','месяца','месяцев')}, ${w}`:`каждый месяц, ${w}`;}
+    case 'yearly':return ev>1?`каждые ${ev} ${plural(ev,'год','года','лет')}, ${sc.day} ${MONF[sc.month-1]}`:`каждый год, ${sc.day} ${MONF[sc.month-1]}`;
     case 'interval':return `каждые ${sc.every} ${plural(sc.every,'день','дня','дней')}`;
     case 'times':{const r=`${sc.times} ${plural(sc.times,'раз','раза','раз')}`;return sc.per==='week'?r+' в неделю':sc.per==='month'?r+' в месяц':`${r} за ${sc.days} ${plural(sc.days,'день','дня','дней')}`;}}
   return '';}
@@ -802,9 +812,11 @@ function rowHTML(it,today,ctx){// ctx: day | week | od | plan | done
     else if(c.E){const late=c.E<today&&!isQuota(it);
       if(ctx==='day'||ctx==='od'){if(late){if(overdueMode()!=='carry')parts.push(`<span class="od">${esc(sinceText(c.E,today))}</span>`);}
         else if(c.E>today){const n=diffDays(today,c.E);parts.push(`<span class="tod">срок ${esc(fmtDay(c.E,today))} — через ${n} ${plural(n,'день','дня','дней')}</span>`);}}
+      else if(ctx==='rem'){const n=diffDays(today,c.E);parts.push(late?`<span class="od">просрочено · срок был ${esc(fmtDay(c.E,today))}</span>`:n===0?'<span class="tod">срок сегодня</span>':`<span>срок ${esc(fmtDay(c.E,today))} · через ${plDays(n)}</span>`);}
       else if(ctx==='plang'){if(late&&overdueMode()!=='carry')parts.push(`<span class="od">${esc(sinceText(c.E,today))}</span>`);}
       else parts.push(`<span class="${late?'od':c.E===today?'tod':''}">${esc(fmtDay(c.E,today))}</span>`);}
     if(it.snoozedUntil&&isRepeat(it))parts.push(`<span>перенесено на ${esc(fmtDay(it.snoozedUntil,today))}</span>`);
+    if(ctx==='rem'&&(it.remindBefore|0)>0)parts.push(`<span>напомнить за ${plDays(it.remindBefore|0)}</span>`);
     if(isRepeat(it))parts.push(ctx==='plang'?`<span title="${esc(repeatText(sc))}">↻</span>`:`<span>↻ ${esc(repeatText(sc))}</span>`);
     if(isQuota(it))parts.push(`<span>${esc(quotaText(it,today))}</span>`);
     if((it.moves|0)>=5)parts.push(`<span class="od" title="Сколько раз переносили">⇥${it.moves}</span>`);}
@@ -1016,22 +1028,36 @@ function renderRem(){const today=todayStr(),act=items.filter(it=>!it.archived&&i
   slots.sort((a,b)=>(a[1].t||'00:00')<(b[1].t||'00:00')?-1:(a[1].t||'')>(b[1].t||'')?1:0);
   const dueToday=dr.filter(it=>{const s=sectionOf(it,today);return s==='day'||s==='od';});
   const nowT=`${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`;
-  let h=`<button id="remAdd" aria-label="Новое напоминание" title="Новое напоминание">${ic('plus')}</button>`;
-  {const d=new Date(today+'T12:00:00');h+=`<div class="grp big"><span>Сегодня · ${WD[wdOf(today)]}, ${d.getDate()} ${MONF[d.getMonth()]}</span></div>`;}
-  if(!slots.length&&!dueToday.length)h+='<p class="note">На сегодня напоминаний нет.</p>';
-  h+=slots.map(([it,sl])=>`<button class="pick rs${sl.done?' on':''}${!sl.done&&sl.t&&sl.t<nowT?' past':''}" data-id="${esc(it.id)}" data-k="${esc(sl.key)}"><i></i><span><b>${sl.t||'за день'}</b> ${esc(it.text)}</span></button>`).join('');
-  if(dueToday.length)h+=`<div class="sec" data-sec="remd">${dueToday.map(it=>rowHTML(it,today,'plan')).join('')}</div>`;
-  h+=`<div class="grp">До срока <span class="n">${dr.length}</span></div>`;
+  // вид как в «Плане»: папки «Сегодня», «До срока», «По времени»; внутри — без группы общим списком, ниже — группы (поле rgroup)
+  const isO=k=>k in remOpen?!!remOpen[k]:true,arw=k=>isO(k)?'▾':'▸',empty=t=>`<div class="dnr rnote"><span class="dn-t">${t}</span></div>`;
+  const slotRow=([it,sl])=>`<div class="dnr rsl${sl.done?' on':''}${!sl.done&&sl.t&&sl.t<nowT?' past':''}" data-id="${esc(it.id)}" data-k="${esc(sl.key)}"><span class="rck"><i>${sl.done?ic('check'):''}</i></span><span class="dn-t"><b>${sl.t||'за день'}</b> ${esc(it.text)}</span></div>`;
+  const trRow=it=>{const n=remNext(it,today);return `<div class="dnr rtr" data-id="${esc(it.id)}"><span class="dn-t">${esc(it.text)}<small class="rmeta">${esc(remWhen(it))}${n&&n!==today?` · ближайшее ${esc(fmtDay(n,today))}`:''}${it.telegram===true?'':' · без Telegram'}</small></span></div>`;};
+  const folder=(key,title,cnt,add)=>`<div class="grp tg rfold" data-rk="${key}">${arw(key)} ${title}<span class="n">${cnt}</span>${add?`<button class="plus" data-radd="${add}" aria-label="Новое напоминание">+</button>`:''}</div>`;
+  const groups=(kind,list,row)=>{const free=list.filter(it=>!it.rgroup),by={};for(const it of list)if(it.rgroup)(by[it.rgroup]=by[it.rgroup]||[]).push(it);
+    let x=free.map(row).join('');for(const g of Object.keys(by).sort((a,b)=>a.localeCompare(b,'ru'))){const k='g:'+kind+':'+g;
+      x+=`<div class="dayh wi rgh" data-rk="${esc(k)}" data-c="${by[g].length}"><span>${arw(k)} ${esc(g)}</span><span class="n">${by[g].length}</span><button class="plus" data-radd="${kind}" data-g="${esc(g)}" aria-label="Новое напоминание в группе «${esc(g)}»">+</button></div>`+(isO(k)?by[g].map(row).join(''):'');}
+    return x;};
+  let h='';
+  {const d=new Date(today+'T12:00:00'),n=slots.length+dueToday.length;h+=folder('today',`Сегодня · ${WD[wdOf(today)]}, ${d.getDate()} ${MONF[d.getMonth()]}`,n);
+    if(isO('today'))h+=n?slots.map(slotRow).join('')+dueToday.map(it=>rowHTML(it,today,'rem')).join(''):empty('На сегодня напоминаний нет');}
   const drOpen=dr.filter(it=>!isClosed(it)).sort((a,b)=>(calc(a,today).E||'9')<(calc(b,today).E||'9')?-1:1);
-  h+=drOpen.length?`<div class="sec" data-sec="plan">${drOpen.map(it=>rowHTML(it,today,'plan')).join('')}</div>`
-    :'<p class="note">Оплаты, подписки, пополнения: напомнить заранее, висит, пока не отмечено «Готово».</p>';
-  h+=`<div class="grp">По времени <span class="n">${tr.length}</span></div>`;
-  h+=tr.length?tr.map(it=>`<button class="rr" data-id="${esc(it.id)}"><span>${esc(it.text)}</span><small>${esc(remWhen(it))}${(()=>{const n=remNext(it,today);return n&&n!==today?` · ближайшее ${esc(fmtDay(n,today))}`:'';})()}${it.telegram===true?'':' · без Telegram'}</small></button>`).join('')
-    :'<p class="note">Одно или несколько времён в день. Пропущенное время сгорает.</p>';
-  $('#remList').innerHTML=h;
+  h+=folder('due','До срока',drOpen.length,'due');
+  if(isO('due'))h+=drOpen.length?groups('due',drOpen,it=>rowHTML(it,today,'rem')):empty('Оплаты, подписки, токены: напомнить заранее, висит, пока не отмечено «Готово»');
+  const trs=tr.slice().sort((a,b)=>a.text.localeCompare(b.text,'ru'));
+  h+=folder('time','По времени',tr.length,'time');
+  if(isO('time'))h+=tr.length?groups('time',trs,trRow):empty('Одно или несколько времён в день. Пропущенное время сгорает');
+  h=h.replace(/<div class="(it|dnr)( |")/g,'<div class="$1 wi$2');
+  const L=$('#remList');L.innerHTML=h;decoratePlan(L);
+  L.insertAdjacentHTML('afterbegin',`<button id="remAdd" aria-label="Новое напоминание" title="Новое напоминание">${ic('plus')}</button>`);
   $('#remAdd').onclick=()=>editItem(null,null,{rem:'due'});
-  $('#remList').querySelectorAll('.rs').forEach(b=>b.onclick=()=>{const it=byId(b.dataset.id);if(it)toggleSlot(it,b.dataset.k);});
-  $('#remList').querySelectorAll('.rr').forEach(b=>b.onclick=()=>{const it=byId(b.dataset.id);if(it)editItem(it);});}
+  L.querySelectorAll('.rsl').forEach(b=>b.onclick=()=>{const it=byId(b.dataset.id);if(it)toggleSlot(it,b.dataset.k);});
+  L.querySelectorAll('.rtr').forEach(b=>b.onclick=()=>{const it=byId(b.dataset.id);if(it)editItem(it);});
+  L.querySelectorAll('[data-rk]').forEach(b=>b.onclick=e=>{const a=e.target.closest('[data-radd]');
+    if(a)return editItem(null,null,{rem:a.dataset.radd,group:a.dataset.g||''});
+    const k=b.dataset.rk;remOpen[k]=!isO(k);lsSet('planner.remOpen',JSON.stringify(remOpen));renderRem();});}
+let remOpen=(()=>{try{return JSON.parse(lsGet('planner.remOpen')||'{}')||{};}catch(e){return {};}})();
+// группы напоминаний — по уже заданным (общий список для «До срока» и «По времени»)
+const remGroups=()=>[...new Set(items.filter(it=>!it.archived&&it.rem&&it.rgroup).map(it=>it.rgroup))].sort((a,b)=>a.localeCompare(b,'ru'));
 function renderDone(){const today=todayStr(),l=items.filter(it=>!it.archived&&isTask(it)&&!isTimeRem(it)&&closedDay(it)&&(isOneOff(it)?isClosed(it):true))
     .sort((a,b)=>(closedDay(b)<closedDay(a)?-1:closedDay(b)>closedDay(a)?1:b.updated-a.updated));
   let h='',last='';for(const it of l){const d=closedDay(it);if(d!==last){h+=`<div class="grp"><span>${esc(planTitle(d+'d',today))}</span></div>`;last=d;}h+=rowHTML(it,today,'done');}
@@ -1629,6 +1655,7 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
     <div class="fld r-q"><span>Сколько раз</span><div class="row"><input type="number" class="f-qn" min="1" max="31" inputmode="numeric"><select class="f-qper"><option value="week">раз в неделю</option><option value="month">раз в месяц</option><option value="days">раз за … дней</option></select><input type="number" class="f-qd" min="1" max="365" inputmode="numeric"></div>
 </div>
     <div class="fld r-tms"><span>Время</span><div class="tms"></div></div>
+    <div class="fld r-grp"><span>Группа</span><select class="f-grp"><option value="">— без группы —</option>${remGroups().map(g=>`<option>${esc(g)}</option>`).join('')}<option value="+">Новая группа…</option></select><input class="f-grpn hidden" maxlength="60" placeholder="Название группы, например «Выпуск токенов»" style="margin-top:6px"></div>
     <div class="row2"><div class="fld r-time"><span>Время</span><div class="row"><input type="time" class="f-time"><button class="clr c-time" aria-label="Без времени">${ic('x')}</button></div></div>
       <label class="fld"><span>Категория</span><select class="f-cat"><option value="">—</option>${cats.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label></div>
     <details class="r-rem"><summary>Ещё: <b class="rsum"></b></summary>
@@ -1689,6 +1716,8 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
       inp.addEventListener('blur',()=>{if(isPC()&&isTime(inp.value))setTimeout(()=>{if(inp.isConnected)add(false);},0);});};
     drawTms();
     q('.f-text').value=src.text;q('.f-note').value=src.note||'';q('.f-cat').value=src.category||'';
+    {const g=isNew?(opt.group||''):(src.rgroup||'');const fg=q('.f-grp'),fn=q('.f-grpn');if(g&&![...fg.options].some(o=>o.value===g)){const o=document.createElement('option');o.textContent=g;fg.insertBefore(o,fg.lastElementChild);}fg.value=g;
+      fg.onchange=()=>{fn.classList.toggle('hidden',fg.value!=='+');if(fg.value==='+')setTimeout(()=>fn.focus(),30);};}
     q('.f-end').value=sc.type==='range'?sc.end:addDays(date0,2);
     q('.f-time').value=isTime(sc.time)?sc.time:'';q('.f-rb').value=src.remindBefore|0;q('.f-rt').value=isTime(src.remindTime)?src.remindTime:'09:00';
     const wds=q('.r-wd');wds.innerHTML=weekOrder().map(d=>`<button type="button" data-d="${d}">${WD[d]}</button>`).join('');
@@ -1716,7 +1745,7 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
       qa('.s-rt button').forEach(b=>{b.classList.toggle('on',b.dataset.v===rt);if(b.dataset.v==='due')b.disabled=!hasT;});
       q('.f-rt').classList.toggle('hidden',rt!=='own');
       {const rb=+q('.f-rb').value||0,tt=q('.f-rt').value;q('.rsum').textContent=(rb&&!qt&&t!=='week'?`за ${rb} ${plural(rb,'день','дня','дней')}`:'в день срока')+(rt==='due'?', во время дела':rt==='own'?`, в ${tt}`:'')+(q('.f-tg').checked?', Telegram':'')+extraSum();}
-      const tm=mode==='time';q('.r-tms').classList.toggle('hidden',!tm);
+      const tm=mode==='time';q('.r-tms').classList.toggle('hidden',!tm);q('.r-grp').classList.toggle('hidden',!mode);
       if(tm){q('.r-time').classList.add('hidden');q('.r-keep').classList.add('hidden');q('.r-ck').classList.add('hidden');q('.r-rb').classList.add('hidden');
         qa('.s-rt,.f-rt').forEach(e=>e.classList.add('hidden'));q('.s-rt').parentElement.classList.add('hidden');q('.rsum').textContent=(q('.f-tg').checked?'Telegram':'без Telegram')+extraSum();}
       else{q('.s-rt').parentElement.classList.remove('hidden');q('.s-rt').classList.remove('hidden');q('.r-ck').classList.remove('hidden');}
@@ -1778,7 +1807,7 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
       
       rec.remindBefore=t==='none'?0:rb;rec.remindTime=remindTime;
       if(REPEAT.includes(t)&&t!=='times'&&(mode==='due'||(mode!=='time'&&q('.f-keep').checked)))rec.keep=true;else delete rec.keep;
-      if(mode){rec.rem=mode;}else delete rec.rem;
+      if(mode){rec.rem=mode;const gv=q('.f-grp').value,gn=q('.f-grpn').value.trim(),g=gv==='+'?gn:gv;if(g)rec.rgroup=g;else delete rec.rgroup;}else{delete rec.rem;delete rec.rgroup;}
       if(mode==='time'){if(tms.length)rec.times=[...tms];else delete rec.times;delete rec.check;delete rec.checkOn;}else{delete rec.times;delete rec.doneT;}
       // telegram: true — лаунчер передаёт напоминание боту; снятая галочка — false (у дела без даты галочка скрыта, значение сохраняется)
       rec.telegram=t!=='none'?q('.f-tg').checked:(isNew?tgDefault():src.telegram===true);
