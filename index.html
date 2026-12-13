@@ -261,6 +261,19 @@ html.kbopen{height:calc(var(--vvTop,0px) + var(--vvh,100%));overflow:hidden}html
 html.kbopen body{display:flex;flex-direction:column}
 html.kbopen header.top,html.kbopen .tabs{flex:none}
 html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;box-sizing:border-box;padding-bottom:calc(var(--addH) + 24px)}
+.icov{position:fixed;inset:0;z-index:60;background:rgba(10,15,20,.5);display:flex;align-items:flex-end;justify-content:center}
+.icbox{background:var(--card);color:var(--ink);width:100%;max-width:560px;height:min(82vh,640px);border-radius:16px 16px 0 0;display:flex;flex-direction:column;padding:10px 10px 0}
+.ichd{display:flex;align-items:center;gap:8px}.ichd h3{flex:1;margin:0;font-size:var(--fsH)}.ichd .ok{color:var(--ok);font-weight:600;font-size:var(--fsS)}.ichd .ibtn{color:var(--ink)}
+.icbox .icq{margin:8px 0 6px}.icbox .seg{margin-bottom:6px}
+.iccat{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}.iccat::-webkit-scrollbar{display:none}.iccat button{flex:none;border:1px solid var(--line);border-radius:16px;padding:4px 10px;font-size:13px;background:var(--field);color:var(--ink);white-space:nowrap}
+.iclist{flex:1;overflow-y:auto;padding-bottom:calc(14px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+.iclist h4{margin:10px 2px 4px;font-size:13px;color:var(--muted);font-weight:600}
+.icg{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:2px}
+.icg button{height:44px;font-size:26px;line-height:1;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--ink)}.icg button:active{background:var(--accSoft)}
+.icg.mono button{font-size:24px;font-family:'Segoe UI Symbol','Noto Sans Symbols 2','Noto Sans Symbols','Noto Sans Math',system-ui,sans-serif}
+.icempty{color:var(--muted);padding:20px 4px;text-align:center}
+.icrow{display:flex;gap:6px;align-items:flex-start}.icrow>textarea,.icrow>input{flex:1;min-width:0}
+.icb{width:42px;height:42px;flex:none;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--accent);display:flex;align-items:center;justify-content:center}.icb svg{width:22px;height:22px}
 #ov{position:fixed;inset:0;overscroll-behavior:contain;z-index:50;background:rgba(10,15,20,.5);display:flex;align-items:center;justify-content:center;padding:8px}
 #mbox{background:var(--card);border-radius:16px;width:min(460px,100%);max-height:100%;overflow:auto;overscroll-behavior:contain;padding:16px 18px}
 #mbox h3{margin:0 0 10px;font-size:18px;overflow-wrap:anywhere}
@@ -399,11 +412,12 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.89',APP_DATE='13.12.2026';
+const APP_VERSION='2.90',APP_DATE='13.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const IC={
+  smile:'<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c.9 1.3 2.1 2 3.5 2s2.6-.7 3.5-2"/><circle cx="9" cy="10" r=".9"/><circle cx="15" cy="10" r=".9"/>',
   dots:'<circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/>',
   back:'<path d="M15 5l-7 7 7 7"/>',plus:'<path d="M12 5v14M5 12h14"/>',check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',up:'<path d="M6 15l6-6 6 6"/>',down:'<path d="M6 9l6 6 6-6"/>',
@@ -733,11 +747,49 @@ function choose(title,text,opts,foot){return modal((box,close)=>{
   for(const o of opts){const b=document.createElement('button');b.className='btn block '+(o.cls||'');b.textContent=o.l;b.dataset.k=o.k;b.onclick=()=>close(o.k);box.appendChild(b);}
   const c=document.createElement('button');c.className='btn block ghost';c.textContent='Отмена';c.onclick=()=>close(null);box.appendChild(c);
   if(foot){const f=document.createElement('div');f.className='mfoot';f.innerHTML=foot;box.appendChild(f);}});}
-function askText(title,value,ph){return modal((box,close)=>{
-  box.innerHTML='<h3></h3><label class="fld"><input class="inp" maxlength="60"></label><div class="mbtns"><button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok">OK</button></div>';
+// ---- Значки: база (icons.js грузится при первом открытии и лежит в кэше), выбор поверх окна
+let iconsP=null;
+function loadIcons(){return iconsP||(iconsP=new Promise((res,rej)=>{if(window.PL_ICONS)return res(window.PL_ICONS);const sc=document.createElement('script');sc.src='icons.js';
+  sc.onload=()=>window.PL_ICONS?res(window.PL_ICONS):(iconsP=null,rej());sc.onerror=()=>{iconsP=null;rej();};document.head.appendChild(sc);}));}
+const icRecent=()=>{try{return JSON.parse(lsGet('planner.iconsRecent')||'[]');}catch(e){return [];}};
+function icRemember(v){const l=[v,...icRecent().filter(x=>x!==v)].slice(0,24);lsSet('planner.iconsRecent',JSON.stringify(l));}
+function icCopy(v){const fb=()=>{const t=document.createElement('textarea');t.value=v;t.setAttribute('readonly','');t.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.appendChild(t);t.select();let ok=false;try{ok=document.execCommand('copy');}catch(e){}t.remove();return ok;};
+  return navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(v).then(()=>true,()=>fb()):Promise.resolve(fb());}
+// copy:true — раздел «Значки»: нажатие копирует, окно остаётся; иначе — возвращает выбранный значок
+function pickIcon(copy){return new Promise(res=>{const ov=document.createElement('div');ov.className='icov';
+  ov.innerHTML=`<div class="icbox" role="dialog" aria-label="Значки"><div class="ichd"><h3>Значки</h3><span class="ok"></span><button class="ibtn icx" aria-label="Закрыть">${ic('x')}</button></div>
+    <input class="icq" type="search" placeholder="Поиск: деньги, машина, стрелка, звезда" enterkeyhint="search">
+    <div class="seg ictab"><button data-t="c" class="on">Цветные</button><button data-t="m">Монохромные</button></div><div class="iccat"></div><div class="iclist"><p class="icempty">Загрузка…</p></div></div>`;
+  document.body.appendChild(ov);const q=x=>ov.querySelector(x),L=q('.iclist');let D=null,tabk='c',okT=0;
+  const done=v=>{ov.remove();res(v);};
+  ov.onclick=e=>{if(e.target===ov)done(null);};q('.icx').onclick=()=>done(null);
+  const btn=(v,t)=>`<button data-v="${esc(v)}"${t?` title="${esc(t)}"`:''}>${esc(v)}</button>`;
+  const draw=()=>{if(!D)return;const qq=q('.icq').value.trim().toLowerCase(),words=qq.split(/\s+/).filter(Boolean);let h='',cats=[];
+    if(words.length){const hit=[],mh=[],ws=' ';   // сначала — совпадение целым словом, потом — с начала слова, потом — внутри слова
+      const rank=k=>{const t=' '+k+' ';let r=0;for(const w of words){if(!k.includes(w))return -1;r+=t.includes(' '+w+' ')?0:t.includes(' '+w)?1:3;}return r;};
+      for(const [,l] of D.c)for(const [e,k] of l){const r=rank(k);if(r>=0)hit.push([r,btn(e,k.split(' ').slice(0,3).join(' '))]);}
+      hit.sort((a,b)=>a[0]-b[0]);hit.forEach((x,i)=>hit[i]=x[1]);
+      for(const [n,str] of D.m)if(words.every(w=>n.toLowerCase().includes(w)))mh.push(...[...str].map(c=>btn(c)));else if([...str].includes(qq))mh.push(btn(qq));
+      h=(hit.length?`<h4>Цветные</h4><div class="icg">${hit.join('')}</div>`:'')+(mh.length?`<h4>Монохромные</h4><div class="icg mono">${mh.join('')}</div>`:'')||'<p class="icempty">Ничего не найдено</p>';}
+    else{const rc=icRecent();if(rc.length){h+=`<h4 data-ci="r">Недавние</h4><div class="icg">${rc.map(v=>btn(v)).join('')}</div>`;cats.push(['r','Недавние']);}
+      const src=tabk==='c'?D.c.map(([n,l])=>[n,l.map(([e,k])=>btn(e,k.split(' ').slice(0,3).join(' '))).join('')]):D.m.map(([n,str])=>[n,[...str].map(c=>btn(c)).join('')]);
+      src.forEach(([n,b],i)=>{h+=`<h4 data-ci="${i}">${esc(n)}</h4><div class="icg${tabk==='m'?' mono':''}">${b}</div>`;cats.push([i,n]);});}
+    L.innerHTML=h;L.scrollTop=0;q('.iccat').innerHTML=cats.map(([i,n])=>`<button data-ci="${i}">${esc(n)}</button>`).join('');};
+  q('.iccat').onclick=e=>{const b=e.target.closest('[data-ci]');if(!b)return;const h=L.querySelector(`h4[data-ci="${b.dataset.ci}"]`);if(h)L.scrollTop=h.offsetTop-L.offsetTop;};
+  q('.ictab').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;tabk=b.dataset.t;q('.ictab').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));q('.icq').value='';draw();};
+  q('.icq').oninput=draw;q('.icq').onkeydown=e=>{if(isEnter(e)){e.preventDefault();q('.icq').blur();}};
+  L.onclick=async e=>{const b=e.target.closest('[data-v]');if(!b)return;const v=b.dataset.v;icRemember(v);
+    if(!copy)return done(v);const ok=await icCopy(v);const o=q('.ok');o.textContent=ok?`Скопировано ${v}`:'Не удалось скопировать';clearTimeout(okT);okT=setTimeout(()=>{o.textContent='';},1800);};
+  loadIcons().then(d=>{D=d;draw();},()=>{L.innerHTML='<p class="icempty">Не удалось загрузить значки. Проверьте интернет и откройте ещё раз.</p>';});});}
+// кнопка ☺ у поля названия: выбранный значок встаёт в начало
+function iconBtnHTML(){return `<button type="button" class="icb" aria-label="Значок в начало названия" title="Значок">${ic('smile')}</button>`;}
+function bindIconBtn(root,field){const b=root.querySelector('.icb');if(!b)return;b.onclick=async()=>{const v=await pickIcon(false);if(!v)return;const f=root.querySelector(field);
+  f.value=v+' '+f.value.replace(/^\s+/,'');f.dispatchEvent(new Event('input',{bubbles:true}));f.focus();try{f.setSelectionRange(f.value.length,f.value.length);}catch(e){}};}
+function askText(title,value,ph,icons){return modal((box,close)=>{
+  box.innerHTML='<h3></h3><label class="fld">'+(icons?'<div class="icrow"><input class="inp" maxlength="60">'+iconBtnHTML()+'</div>':'<input class="inp" maxlength="60">')+'</label><div class="mbtns"><button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok">OK</button></div>';
   box.querySelector('h3').textContent=title;const i=box.querySelector('.inp');i.value=value||'';i.placeholder=ph||'';
   const fin=()=>close(i.value.trim());box.querySelector('[data-a=c]').onclick=()=>close(null);box.querySelector('[data-a=ok]').onclick=fin;
-  i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();fin();}});setTimeout(()=>i.focus(),50);});}
+  i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();fin();}});if(icons)bindIconBtn(box,'.inp');setTimeout(()=>i.focus(),50);});}
 function askDate(title,min,value){return modal((box,close)=>{
   box.innerHTML=`<h3></h3><label class="fld"><input type="date" class="inp"></label><p class="err"></p><div class="mbtns"><button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok">OK</button></div>`;
   box.querySelector('h3').textContent=title;const i=box.querySelector('.inp');if(min)i.min=min;i.value=value||min||'';
@@ -764,8 +816,8 @@ function goTab(t){if(t===tab)return;if(t==='rem'&&selMode)endSelect();if(t!=='to
 function openScreen(s){screen=s;pushEntry({scr:s});window.scrollTo(0,0);setScreen();}
 document.querySelectorAll('#tscroll button').forEach(b=>b.onclick=()=>goTab(b.dataset.t));
 // быстрый переход: все разделы списком
-$('#tabJump').onclick=async()=>{const k=await choose('Разделы','',[{k:'today',l:'☀ День'},{k:'all',l:'▦ План'},{k:'lists',l:'☰ Списки'},{k:'rem',l:'🔔 Напоминания'},{k:'s:cal',l:'Календарь'},{k:'s:done',l:'Выполненные'},{k:'s:reviews',l:'Итоги недель'},{k:'s:archive',l:'Архив'}]);
-  if(!k)return;if(k.startsWith('s:'))openScreen(k.slice(2));else goTab(k);};
+$('#tabJump').onclick=async()=>{const k=await choose('Разделы','',[{k:'today',l:'☀ День'},{k:'all',l:'▦ План'},{k:'lists',l:'☰ Списки'},{k:'rem',l:'🔔 Напоминания'},{k:'s:cal',l:'Календарь'},{k:'s:done',l:'Выполненные'},{k:'s:reviews',l:'Итоги недель'},{k:'s:archive',l:'Архив'},{k:'icons',l:'Значки'}]);
+  if(!k)return;if(k==='icons')return pickIcon(true);if(k.startsWith('s:'))openScreen(k.slice(2));else goTab(k);};
 // «назад» в шапке: на главный экран «Задач», даже если запись истории потерялась
 $('#backBtn').onclick=()=>{screen=null;safeBack('scr');setScreen();};
 window.addEventListener('popstate',()=>{
@@ -957,7 +1009,7 @@ function renderLists(){const today=todayStr(),names=listNames();let h='';
     inp.addEventListener('blur',()=>setTimeout(()=>{if(!inp.isConnected||busy)return;if(inp.value.trim())add(false);else if(listAdding===l){listAdding=null;}},150));
     if(listAdding===l)inp.focus();});
   updFold();
-  v.querySelector('.lnew').onclick=async()=>{const t=await askText('Новый список','');if(!t)return;const l=listNames();if(l.includes(t)){toast('Такой список уже есть');return;}settings.lists=[...l,t];await saveSettings();renderLists();};}
+  v.querySelector('.lnew').onclick=async()=>{const t=await askText('Новый список','','',true);if(!t)return;const l=listNames();if(l.includes(t)){toast('Такой список уже есть');return;}settings.lists=[...l,t];await saveSettings();renderLists();};}
 // «Раскрыть все / Свернуть все» в шапке: в «Плане» — дни и группы, в «Списках» — списки
 function updFold(){const fb=$('#foldBtn');let all=null;
   if(!screen&&tab==='all'&&!($('#q').value.trim()||$('#catSel').value)){const t0=todayStr(),w1=weekStartOf(t0),w2=addDays(w1,7),keys=['W:'+w1,'W:'+w2,'w:'+w1,'w:'+w2,'later','none'];for(let d=t0;d<addDays(w2,7);d=addDays(d,1))keys.push('d:'+d);   // все дни и группы, а не только видимые
@@ -975,7 +1027,7 @@ async function addToList(l,text){const now=Date.now(),o=Math.max(0,...items.filt
 async function listMenu(n){const l=listNames(),i=l.indexOf(n),cnt=items.filter(it=>it.list===n&&!it.archived).length;
   const k=await choose(n,'',[{k:'ren',l:'Переименовать'},...(i>0?[{k:'up',l:'Выше'}]:[]),...(i<l.length-1?[{k:'down',l:'Ниже'}]:[]),{k:'del',l:cnt?'Удалить (сначала уберите пункты)':'Удалить список'}]);
   if(!k)return;
-  if(k==='ren'){const t=await askText('Название списка',n);if(!t||t===n)return;if(l.includes(t)){toast('Такой список уже есть');return;}
+  if(k==='ren'){const t=await askText('Название списка',n,'',true);if(!t||t===n)return;if(l.includes(t)){toast('Такой список уже есть');return;}
     for(const it of items.filter(x=>x.list===n)){it.list=t;await saveItem(it);}l[i]=t;settings.lists=l;}
   else if(k==='up'||k==='down'){const j=k==='up'?i-1:i+1;[l[i],l[j]]=[l[j],l[i]];settings.lists=l;}
   else if(k==='del'){if(cnt){toast('В списке есть пункты');return;}l.splice(i,1);settings.lists=l;}
@@ -1060,13 +1112,13 @@ function renderRem(){const today=todayStr(),act=items.filter(it=>!it.archived&&i
     if(a){if(a.dataset.g!==undefined||b.matches('.rgh'))return editItem(null,null,{rem:a.dataset.radd,group:a.dataset.g||''});
       return (async()=>{const k=await choose(a.dataset.radd==='due'?'До срока':'По времени','',[{k:'r',l:'Новое напоминание',cls:'pri'},{k:'g',l:'Новая группа'}]);if(!k)return;
         if(k==='r')return editItem(null,null,{rem:a.dataset.radd});
-        const g=await askText('Новая группа','','Например, «Выпуск токенов»');if(!g||!g.trim())return;editItem(null,null,{rem:a.dataset.radd,group:g.trim()});})();}
+        const g=await askText('Новая группа','','Например, «Выпуск токенов»',true);if(!g||!g.trim())return;editItem(null,null,{rem:a.dataset.radd,group:g.trim()});})();}
     const k=b.dataset.rk;remOpen[k]=!isO(k);lsSet('planner.remOpen',JSON.stringify(remOpen));renderRem();});
   updFold();}
 // меню группы: переименовать (у всех напоминаний группы), убрать группу (напоминания остаются — без группы)
 async function remGroupMenu(g){const l=items.filter(it=>!it.archived&&it.rem&&it.rgroup===g);
   const k=await choose(g,`${l.length} ${plural(l.length,'напоминание','напоминания','напоминаний')}`,[{k:'ren',l:'Переименовать'},{k:'del',l:'Убрать группу'}]);if(!k)return;
-  if(k==='ren'){const t=(await askText('Название группы',g)||'').trim();if(!t||t===g)return;for(const it of l){it.rgroup=t;await saveItem(it);}
+  if(k==='ren'){const t=(await askText('Название группы',g,'',true)||'').trim();if(!t||t===g)return;for(const it of l){it.rgroup=t;await saveItem(it);}
     for(const pre of ['g:due:','g:time:'])if((pre+g) in remOpen){remOpen[pre+t]=remOpen[pre+g];delete remOpen[pre+g];}lsSet('planner.remOpen',JSON.stringify(remOpen));toast('Переименовано');}
   else{if(!await confirmBox('Убрать группу?',`«${g}»: напоминания останутся, но без группы`,'Убрать'))return;for(const it of l){delete it.rgroup;await saveItem(it);}toast('Группа убрана');}
   render();}
@@ -1592,14 +1644,14 @@ function markMap(gs,ge){const mp={};for(const m of marks()){const e=m.end&&m.end
 function editMark(m,def){const isNew=!m||!!m._new;if(m)delete m._new;m=m||{id:'mk-'+uid(),kind:'mark',text:'',date:def||todayStr(),end:null,note:'',category:null,schedule:{type:'none'},remindBefore:0,remindTime:null,done:{},archived:false,created:Date.now(),telegram:false};
   return modal((box,close)=>{box.classList.add('edit');
     box.innerHTML=`<h3>${isNew?'Новый счётчик':'Счётчик'}</h3><div class="mscroll">
-    <label class="fld"><span>Название</span><input class="f-mt" maxlength="200" placeholder="Отпуск, ДР, новая работа" enterkeyhint="done"></label>
+    <label class="fld"><span>Название</span><div class="icrow"><input class="f-mt" maxlength="200" placeholder="Отпуск, ДР, новая работа" enterkeyhint="done">${iconBtnHTML()}</div></label>
     <label class="fld"><span>Дата (начало)</span><input type="date" class="f-md"></label>
     <label class="fld"><span>По (для периода — необязательно)</span><input type="date" class="f-me"></label>
     <label class="fld"><span>Заметка</span><textarea class="f-mn" rows="2" maxlength="2000"></textarea></label>
     <label class="ckrow"><input type="checkbox" class="f-mh"> Показывать в «Счётчиках»</label>
     <p class="note f-mx"></p><p class="note">Без галочки — просто заметка на дне: отметка в календаре и текст при выборе дня.</p></div>
     <div class="mbar">${isNew?'':'<button class="btn dng" data-a="x">Удалить</button>'}<button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok">Сохранить</button></div>`;
-    const q=x=>box.querySelector(x);q('.f-mt').value=m.text;q('.f-md').value=m.date;q('.f-me').value=m.end||'';q('.f-mn').value=m.note||'';q('.f-mh').checked=!m.hide;
+    const q=x=>box.querySelector(x);q('.f-mt').value=m.text;q('.f-md').value=m.date;q('.f-me').value=m.end||'';q('.f-mn').value=m.note||'';q('.f-mh').checked=!m.hide;bindIconBtn(box,'.f-mt');
     const prev=()=>{const d=q('.f-md').value,e=q('.f-me').value;q('.f-mx').textContent=d?markState({date:d,end:e&&e>d?e:null},todayStr()).t:'';};
     q('.f-md').oninput=q('.f-me').oninput=prev;prev();
     q('.f-mt').onkeydown=e=>{if(isEnter(e)){e.preventDefault();q('[data-a=ok]').click();}};
@@ -1655,7 +1707,7 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
     const cats=[...settings.categories];if(src.category&&!cats.includes(src.category))cats.push(src.category);
     box.classList.add('edit');
     box.innerHTML=`<h3>${mode?(isNew?'Новое напоминание':'Напоминание'):isNew?'Новое дело':'Дело'}</h3><div class="mscroll">
-    <label class="fld"><span>${mode?'Текст напоминания':'Что сделать'}</span><textarea class="f-text" rows="1" maxlength="500"></textarea></label><p class="dupw hidden"></p>
+    <label class="fld"><span>${mode?'Текст напоминания':'Что сделать'}</span><div class="icrow"><textarea class="f-text" rows="1" maxlength="500"></textarea>${iconBtnHTML()}</div></label><p class="dupw hidden"></p>
     <div class="fld r-mode"><span>Вид</span><div class="seg s-mode"><button data-v="due">До срока</button><button data-v="time">По времени</button></div></div>
     <div class="row2 r-when"><label class="fld r-kind"><span>Когда</span><select class="f-kind"><option value="day">День</option><option value="week">На неделю</option><option value="range">С … по …</option><option value="none">Без даты</option></select></label>
       <label class="fld r-date"><span class="l-date">Дата</span><input type="date" class="f-date"></label></div>
@@ -1730,7 +1782,7 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
       inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();add(true);}});
       inp.addEventListener('blur',()=>{if(isPC()&&isTime(inp.value))setTimeout(()=>{if(inp.isConnected)add(false);},0);});};
     drawTms();
-    q('.f-text').value=src.text;q('.f-note').value=src.note||'';q('.f-cat').value=src.category||'';
+    q('.f-text').value=src.text;q('.f-note').value=src.note||'';q('.f-cat').value=src.category||'';bindIconBtn(box,'.f-text');
     {const g=isNew?(opt.group||''):(src.rgroup||'');const fg=q('.f-grp'),fn=q('.f-grpn');if(g&&![...fg.options].some(o=>o.value===g)){const o=document.createElement('option');o.textContent=g;fg.insertBefore(o,fg.lastElementChild);}fg.value=g;
       fg.onchange=()=>{fn.classList.toggle('hidden',fg.value!=='+');if(fg.value==='+')setTimeout(()=>fn.focus(),30);};}
     q('.f-end').value=sc.type==='range'?sc.end:addDays(date0,2);
