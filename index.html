@@ -279,6 +279,9 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 .icempty{color:var(--muted);padding:20px 4px;text-align:center}.icbox{position:relative}.icmenu{position:absolute;left:50%;transform:translateX(-50%);z-index:2;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);padding:6px;display:flex;flex-direction:column;min-width:200px}.icmenu b{font-size:28px;text-align:center;padding:4px}.icmenu button{min-height:44px;text-align:left;padding:0 12px;border-radius:8px;color:var(--ink)}.icmenu button:active{background:var(--accSoft)}.icfoot{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;padding:12px 0}.icg button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .icrow{display:flex;gap:6px;align-items:flex-start}.icrow>textarea,.icrow>input{flex:1;min-width:0}
 .icb{width:42px;height:42px;flex:none;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--accent);display:flex;align-items:center;justify-content:center}.icb svg{width:22px;height:22px}
+#alertBar{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));z-index:45;background:var(--card);color:var(--ink);border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.28);padding:10px 10px 8px 12px;max-width:560px;margin:0 auto}
+#alertBar .alt{font-size:var(--fs);margin-bottom:8px;overflow-wrap:anywhere}#alertBar .alt b{color:var(--accent)}#alertBar .alb{display:flex;gap:8px;align-items:center}#alertBar .alb .btn{flex:1}#alertBar .ibtn{flex:none;color:var(--muted)}
+.tscroll button[data-t=rem]{position:relative}.tbadge{position:absolute;top:2px;right:2px;min-width:18px;height:18px;border-radius:9px;background:var(--danger);color:#fff;font-size:11px;font-weight:700;line-height:18px;padding:0 4px;text-align:center}
 #ov{position:fixed;inset:0;overscroll-behavior:contain;z-index:50;background:rgba(10,15,20,.5);display:flex;align-items:center;justify-content:center;padding:8px}
 #mbox{background:var(--card);border-radius:16px;width:min(460px,100%);max-height:100%;overflow:auto;overscroll-behavior:contain;padding:16px 18px}
 #mbox h3{margin:0 0 10px;font-size:18px;overflow-wrap:anywhere}
@@ -419,7 +422,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.94',APP_DATE='13.12.2026';
+const APP_VERSION='2.95',APP_DATE='13.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -556,6 +559,36 @@ const slotKey=(d,t)=>t?`${d}T${t}`:d;
 function remSlots(it,d){const ts=remTimes(it),dn=it.doneT||{};return (ts.length?ts:[null]).map(t=>({d,t,key:slotKey(d,t),done:!!dn[slotKey(d,t)]}));}
 async function toggleSlot(it,key){const dn={...(it.doneT||{})},lim=addDays(todayStr(),-30);for(const k in dn)if(k.slice(0,10)<lim)delete dn[k];
   if(dn[key])delete dn[key];else dn[key]=Date.now();it.doneT=dn;await saveItem(it);render();}
+// ---- Сигнал в приложении: пока «Задачи» открыты, в момент времени дела или напоминания — вибрация и плашка сверху.
+// По умолчанию — только у тех, что без Telegram (у остальных напомнит бот, иначе было бы дважды); в настройках — «для всех» или выключить.
+// Пропущенное, пока приложение было закрыто, показывается при открытии, если прошло не больше 2 часов.
+const alertMode=()=>{const m=lsGet('planner.alertMode');return m==='all'||m==='off'?m:'notg';};
+const hm2min=t=>+t.slice(0,2)*60+ +t.slice(3,5);
+function dueAlerts(){const today=todayStr(),d=new Date(),nowT=`${pad(d.getHours())}:${pad(d.getMinutes())}`,mode=alertMode(),out=[];if(mode==='off')return out;
+  for(const it of items){if(it.archived||!isTask(it)||(mode==='notg'&&it.telegram===true))continue;
+    if(isTimeRem(it)){if(!remDates(it,today,today).length)continue;for(const sl of remSlots(it,today))if(sl.t&&!sl.done&&sl.t<=nowT)out.push({key:it.id+'|'+sl.key,id:it.id,t:sl.t,slot:sl.key,text:it.text});continue;}
+    const sc=it.schedule||{};if(!isTime(sc.time)||it.list)continue;if(isRepeat(it)?(it.done||{})[today]==='done':isClosed(it))continue;
+    if(calc(it,today).E!==today)continue;if(sc.time<=nowT)out.push({key:it.id+'|'+today+'T'+sc.time,id:it.id,t:sc.time,text:it.text});}
+  return out.filter(a=>hm2min(nowT)-hm2min(a.t)<=120).sort((a,b)=>a.t<b.t?-1:1);}
+const alSeen=()=>{try{return JSON.parse(lsGet('planner.alerted')||'{}')||{};}catch(e){return {};}};
+function alMark(key,until){const m=alSeen(),t=todayStr();for(const k in m)if(!k.includes('|'+t))delete m[k];m[key]=until||1;lsSet('planner.alerted',JSON.stringify(m));}
+let alCur=null;
+function checkAlerts(){if(document.hidden||alCur)return;const m=alSeen(),now=Date.now(),a=dueAlerts().find(x=>!m[x.key]||(m[x.key]>1&&m[x.key]<=now));if(a)showAlert(a);}
+function showAlert(a){alCur=a;let b=document.getElementById('alertBar');if(!b){b=document.createElement('div');b.id='alertBar';b.setAttribute('role','alert');document.body.appendChild(b);}
+  b.innerHTML=`<div class="alt"><b>${esc(a.t)}</b> · ${esc(a.text)}</div><div class="alb"><button class="btn pri sm" data-a="done">Готово</button><button class="btn sm" data-a="later">+10 мин</button><button class="ibtn" data-a="x" aria-label="Закрыть">${ic('x')}</button></div>`;
+  b.classList.remove('hidden');alMark(a.key);try{navigator.vibrate&&navigator.vibrate([200,100,200]);}catch(e){}
+  const fin=()=>{b.classList.add('hidden');alCur=null;setTimeout(checkAlerts,300);};
+  b.querySelector('[data-a=done]').onclick=async()=>{const it=byId(a.id);fin();if(!it)return;if(a.slot){if(!((it.doneT||{})[a.slot]))await toggleSlot(it,a.slot);}else await doDone(it);};
+  b.querySelector('[data-a=later]').onclick=()=>{alMark(a.key,Date.now()+10*60000);fin();};
+  b.querySelector('[data-a=x]').onclick=fin;}
+setInterval(checkAlerts,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(checkAlerts,500);});
+// счётчик на вкладке 🔔: напоминания на сегодня, ещё не отмеченные
+function updRemBadge(){const btn=document.querySelector('.tscroll [data-t=rem]');if(!btn)return;const today=todayStr();let n=0;
+  for(const it of items){if(it.archived||!it.rem||!isTask(it))continue;
+    if(isTimeRem(it)){if(remDates(it,today,today).length)n+=remSlots(it,today).filter(x=>!x.done).length;}
+    else{const s=sectionOf(it,today);if((s==='day'||s==='od')&&!isClosed(it))n++;}}
+  let b=btn.querySelector('.tbadge');if(!b){b=document.createElement('b');b.className='tbadge';btn.appendChild(b);}
+  b.textContent=n>99?'99+':n;b.classList.toggle('hidden',!n);btn.setAttribute('aria-label',n?`Напоминания: ${n} на сегодня`:'Напоминания');}
 // закончившиеся напоминания по времени (разовое прошло, «по» наступило) — в архив
 async function remSweep(){const today=todayStr();let n=0;
   for(const it of items)if(isTimeRem(it)&&!it.archived&&!remNext(it,today)){it.archived=Date.now();await saveItem(it);n++;}
@@ -875,7 +908,8 @@ let lastToday=todayStr();
 let renderLater=false,drag=null;
 function render(){if(drag){renderLater=true;return;}renderLater=false;lastToday=todayStr();
   if(!screen&&tab==='today')renderToday();else if(!screen&&tab==='all')renderAll();else if(!screen&&tab==='rem')renderRem();else if(!screen&&tab==='lists')renderLists();
-  else if(screen==='archive')renderArchive();else if(screen==='settings')renderSettings();else if(screen==='cal')renderCal();else if(screen==='done')renderDone();else if(screen==='reviews')renderReviews();}
+  else if(screen==='archive')renderArchive();else if(screen==='settings')renderSettings();else if(screen==='cal')renderCal();else if(screen==='done')renderDone();else if(screen==='reviews')renderReviews();
+  updRemBadge();checkAlerts();}
 const isTask=it=>!it.kind||it.kind==='task';
 const overdueMode=()=>settings.overdueMode||'carry';
 const dm=s=>{const d=parseD(s);return `${d.getDate()}.${pad(d.getMonth()+1)}`;};
@@ -2009,6 +2043,8 @@ function renderSettings(){const v=$('#vSettings'),cs=settings.categories;
     <div class="grp">Напоминания</div>
     <div class="sect"><label class="fld"><span>Итог недели — показывать сам</span><select id="sRv"><option value="end">В последний день недели</option><option value="start">В начале новой недели</option><option value="off">Не показывать (есть в меню)</option></select></label>
       <label class="fld r-rvh"><span>С какого времени</span><select id="sRvH">${Array.from({length:24},(_,h)=>`<option value="${h}">${pad(h)}:00</option>`).join('')}</select></label></div>
+    <div class="sect"><label class="fld"><span>Сигнал в приложении (когда оно открыто)</span><select id="sAlert"><option value="notg">Для дел без Telegram</option><option value="all">Для всех со временем</option><option value="off">Выключен</option></select></label>
+      <p class="note">В момент времени дела — вибрация и плашка сверху с «Готово» и «+10 мин». Работает, только пока «Задачи» открыты; когда закрыты — напоминает бот.</p></div>
     <div class="sect"><label class="fld"><span>Новые задачи: напоминать в Telegram</span><select id="sTg"><option value="1">Да</option><option value="0">Нет</option></select></label>
     <p class="note">Задаёт галочку «Напоминать в Telegram» у новой задачи. У существующих задач галочка не меняется.</p></div>
     <div class="grp" id="syncSect">Синхронизация через GitHub</div>
@@ -2031,6 +2067,7 @@ function renderSettings(){const v=$('#vSettings'),cs=settings.categories;
   $('#sFlash').value=lsGet('planner.doneFlash')==='1'?'1':'0';$('#sFlash').onchange=e=>{lsSet('planner.doneFlash',e.target.value);toast('Сохранено');};
   $('#sTheme').value=lsGet('planner.theme')||'light';$('#sTheme').onchange=e=>{lsSet('planner.theme',e.target.value);applyTheme();};
   $('#sEvery').value=String(syncEvery());$('#sEvery').onchange=e=>{lsSet('planner.syncEvery',e.target.value);toast('Сохранено');};
+  $('#sAlert').value=alertMode();$('#sAlert').onchange=e=>{lsSet('planner.alertMode',e.target.value);toast('Сохранено');};
   $('#sTg').value=tgDefault()?'1':'0';$('#sTg').onchange=e=>{settings.tgDefault=e.target.value==='1';saveSettings();toast('Сохранено');};
   $('#sWeek').onchange=async e=>{settings.weekStart=+e.target.value;await saveSettings();for(const it of items.filter(x=>isQuota(x)&&x.schedule.per==='week'))await saveItem(it);};
   $('#catAdd').onclick=async()=>{const n=await askText('Новая категория','','Например, Дача');if(!n)return;if(cs.includes(n)){toast('Такая категория уже есть');return;}cs.push(n);catTouch(n);await saveSettings();renderSettings();};
