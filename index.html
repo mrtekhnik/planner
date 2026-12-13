@@ -133,7 +133,7 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .it.drag{position:relative;z-index:3;box-shadow:0 8px 22px rgba(0,0,0,.25);border-color:var(--accent);background:var(--accSoft)}
 body.dragging{user-select:none;-webkit-user-select:none}
 body.dragging .it:not(.drag){opacity:.85}
-.it .st{color:#e0a100}
+.it .st{color:#e0a100}.it.star:not(.sel):not(.drag){box-shadow:inset 3px 0 0 #e0a100}
 .it.star .tx{font-weight:600}
 .it .mt .tm{color:var(--ink);font-weight:600}
 .mv{width:44px;height:44px;flex:none;color:var(--chk);display:flex;align-items:center;justify-content:center;border-radius:10px}
@@ -271,7 +271,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 .icg{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:2px}
 .icg button{height:44px;font-size:26px;line-height:1;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--ink)}.icg button:active{background:var(--accSoft)}
 .icg.mono button{font-size:24px;font-family:'Segoe UI Symbol','Noto Sans Symbols 2','Noto Sans Symbols','Noto Sans Math',system-ui,sans-serif}
-.icempty{color:var(--muted);padding:20px 4px;text-align:center}
+.icempty{color:var(--muted);padding:20px 4px;text-align:center}.icbox{position:relative}.icmenu{position:absolute;left:50%;transform:translateX(-50%);z-index:2;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);padding:6px;display:flex;flex-direction:column;min-width:200px}.icmenu b{font-size:28px;text-align:center;padding:4px}.icmenu button{min-height:44px;text-align:left;padding:0 12px;border-radius:8px;color:var(--ink)}.icmenu button:active{background:var(--accSoft)}.icfoot{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;padding:12px 0}.icg button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .icrow{display:flex;gap:6px;align-items:flex-start}.icrow>textarea,.icrow>input{flex:1;min-width:0}
 .icb{width:42px;height:42px;flex:none;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--accent);display:flex;align-items:center;justify-content:center}.icb svg{width:22px;height:22px}
 #ov{position:fixed;inset:0;overscroll-behavior:contain;z-index:50;background:rgba(10,15,20,.5);display:flex;align-items:center;justify-content:center;padding:8px}
@@ -412,11 +412,12 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.90',APP_DATE='13.12.2026';
+const APP_VERSION='2.91',APP_DATE='13.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const IC={
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   smile:'<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c.9 1.3 2.1 2 3.5 2s2.6-.7 3.5-2"/><circle cx="9" cy="10" r=".9"/><circle cx="15" cy="10" r=".9"/>',
   dots:'<circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/>',
   back:'<path d="M15 5l-7 7 7 7"/>',plus:'<path d="M12 5v14M5 12h14"/>',check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
@@ -755,31 +756,65 @@ const icRecent=()=>{try{return JSON.parse(lsGet('planner.iconsRecent')||'[]');}c
 function icRemember(v){const l=[v,...icRecent().filter(x=>x!==v)].slice(0,24);lsSet('planner.iconsRecent',JSON.stringify(l));}
 function icCopy(v){const fb=()=>{const t=document.createElement('textarea');t.value=v;t.setAttribute('readonly','');t.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.appendChild(t);t.select();let ok=false;try{ok=document.execCommand('copy');}catch(e){}t.remove();return ok;};
   return navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(v).then(()=>true,()=>fb()):Promise.resolve(fb());}
-// copy:true — раздел «Значки»: нажатие копирует, окно остаётся; иначе — возвращает выбранный значок
+// copy:true — раздел «Значки»: нажатие копирует, окно остаётся; иначе — возвращает выбранный значок.
+// Отбор (только на этом устройстве): скрытые категории (⚙), скрытые значки и «Избранное» — по долгому нажатию на значок
+const icLS=k=>{try{return JSON.parse(lsGet('planner.'+k)||'[]');}catch(e){return [];}},icSave=(k,v)=>lsSet('planner.'+k,JSON.stringify(v));
 function pickIcon(copy){return new Promise(res=>{const ov=document.createElement('div');ov.className='icov';
-  ov.innerHTML=`<div class="icbox" role="dialog" aria-label="Значки"><div class="ichd"><h3>Значки</h3><span class="ok"></span><button class="ibtn icx" aria-label="Закрыть">${ic('x')}</button></div>
+  ov.innerHTML=`<div class="icbox" role="dialog" aria-label="Значки"><div class="ichd"><h3>Значки</h3><span class="ok"></span><button class="ibtn icset" aria-label="Какие категории показывать">${ic('gear')}</button><button class="ibtn icx" aria-label="Закрыть">${ic('x')}</button></div>
     <input class="icq" type="search" placeholder="Поиск: деньги, машина, стрелка, звезда" enterkeyhint="search">
-    <div class="seg ictab"><button data-t="c" class="on">Цветные</button><button data-t="m">Монохромные</button></div><div class="iccat"></div><div class="iclist"><p class="icempty">Загрузка…</p></div></div>`;
-  document.body.appendChild(ov);const q=x=>ov.querySelector(x),L=q('.iclist');let D=null,tabk='c',okT=0;
+    <div class="seg ictab"><button data-t="c" class="on">Цветные</button><button data-t="m">Монохромные</button></div><div class="iccat"></div><div class="iclist"><p class="icempty">Загрузка…</p></div><div class="icmenu hidden"></div></div>`;
+  document.body.appendChild(ov);const q=x=>ov.querySelector(x),L=q('.iclist'),M=q('.icmenu');let D=null,tabk='c',view='grid',okT=0,lp=0,lpDone=false;
   const done=v=>{ov.remove();res(v);};
+  const say=t=>{const o=q('.ok');o.textContent=t;clearTimeout(okT);okT=setTimeout(()=>{o.textContent='';},1800);};
   ov.onclick=e=>{if(e.target===ov)done(null);};q('.icx').onclick=()=>done(null);
   const btn=(v,t)=>`<button data-v="${esc(v)}"${t?` title="${esc(t)}"`:''}>${esc(v)}</button>`;
-  const draw=()=>{if(!D)return;const qq=q('.icq').value.trim().toLowerCase(),words=qq.split(/\s+/).filter(Boolean);let h='',cats=[];
-    if(words.length){const hit=[],mh=[],ws=' ';   // сначала — совпадение целым словом, потом — с начала слова, потом — внутри слова
+  const sec=(id,n,b,mono)=>b?`<h4 data-ci="${id}">${esc(n)}</h4><div class="icg${mono?' mono':''}">${b}</div>`:'';
+  const draw=()=>{if(!D)return;M.classList.add('hidden');const hidC=new Set(icLS('iconsHideCats')),hid=new Set(icLS('iconsHidden')),fav=icLS('iconsFav');
+    const C=D.c.filter(([n])=>!hidC.has('c:'+n)),Mo=D.m.filter(([n])=>!hidC.has('m:'+n));let h='',cats=[];
+    q('.icq').classList.toggle('hidden',view!=='grid');q('.ictab').classList.toggle('hidden',view!=='grid');
+    if(view==='set'){// какие категории показывать
+      const row=(k,n)=>`<label class="ckrow"><input type="checkbox" data-hc="${esc(k)}"${hidC.has(k)?'':' checked'}> ${esc(n)}</label>`;
+      h=`<h4>Цветные</h4>${D.c.map(([n,l])=>row('c:'+n,`${n} · ${l.length}`)).join('')}<h4>Монохромные</h4>${D.m.map(([n,str])=>row('m:'+n,`${n} · ${[...str].length}`)).join('')}
+        <p class="note">Снятая галочка прячет категорию из списка и поиска. Ничего не удаляется — галочку можно вернуть. Отдельный значок прячется долгим нажатием на него.</p><button class="btn block icback">Готово</button>`;
+      L.innerHTML=h;q('.iccat').innerHTML='';L.querySelectorAll('[data-hc]').forEach(c=>c.onchange=()=>{const s2=new Set(icLS('iconsHideCats'));if(c.checked)s2.delete(c.dataset.hc);else s2.add(c.dataset.hc);icSave('iconsHideCats',[...s2]);});
+      q('.icback').onclick=()=>{view='grid';draw();};return;}
+    if(view==='hid'){h=hid.size?`<h4>Скрытые — нажмите, чтобы вернуть</h4><div class="icg">${[...hid].map(v=>btn(v)).join('')}</div>`:'<p class="icempty">Скрытых значков нет</p>';
+      L.innerHTML=h+'<button class="btn block icback">Назад</button>';q('.iccat').innerHTML='';q('.icback').onclick=()=>{view='grid';draw();};return;}
+    const qq=q('.icq').value.trim().toLowerCase(),words=qq.split(/\s+/).filter(Boolean);
+    if(words.length){const hit=[],mh=[];   // сначала — совпадение целым словом, потом — с начала слова, потом — внутри слова
       const rank=k=>{const t=' '+k+' ';let r=0;for(const w of words){if(!k.includes(w))return -1;r+=t.includes(' '+w+' ')?0:t.includes(' '+w)?1:3;}return r;};
-      for(const [,l] of D.c)for(const [e,k] of l){const r=rank(k);if(r>=0)hit.push([r,btn(e,k.split(' ').slice(0,3).join(' '))]);}
-      hit.sort((a,b)=>a[0]-b[0]);hit.forEach((x,i)=>hit[i]=x[1]);
-      for(const [n,str] of D.m)if(words.every(w=>n.toLowerCase().includes(w)))mh.push(...[...str].map(c=>btn(c)));else if([...str].includes(qq))mh.push(btn(qq));
-      h=(hit.length?`<h4>Цветные</h4><div class="icg">${hit.join('')}</div>`:'')+(mh.length?`<h4>Монохромные</h4><div class="icg mono">${mh.join('')}</div>`:'')||'<p class="icempty">Ничего не найдено</p>';}
-    else{const rc=icRecent();if(rc.length){h+=`<h4 data-ci="r">Недавние</h4><div class="icg">${rc.map(v=>btn(v)).join('')}</div>`;cats.push(['r','Недавние']);}
-      const src=tabk==='c'?D.c.map(([n,l])=>[n,l.map(([e,k])=>btn(e,k.split(' ').slice(0,3).join(' '))).join('')]):D.m.map(([n,str])=>[n,[...str].map(c=>btn(c)).join('')]);
-      src.forEach(([n,b],i)=>{h+=`<h4 data-ci="${i}">${esc(n)}</h4><div class="icg${tabk==='m'?' mono':''}">${b}</div>`;cats.push([i,n]);});}
-    L.innerHTML=h;L.scrollTop=0;q('.iccat').innerHTML=cats.map(([i,n])=>`<button data-ci="${i}">${esc(n)}</button>`).join('');};
+      for(const [,l] of C)for(const [e,k] of l){if(hid.has(e))continue;const r=rank(k);if(r>=0)hit.push([r,btn(e,k.split(' ').slice(0,3).join(' '))]);}
+      hit.sort((a,b)=>a[0]-b[0]);
+      for(const [n,str] of Mo){const l=[...str].filter(c=>!hid.has(c));if(words.every(w=>n.toLowerCase().includes(w)))mh.push(...l.map(c=>btn(c)));else if(l.includes(qq))mh.push(btn(qq));}
+      h=sec('s','Цветные',hit.map(x=>x[1]).join(''))+sec('s2','Монохромные',mh.join(''),true)||'<p class="icempty">Ничего не найдено</p>';}
+    else{if(fav.length){h+=sec('f','★ Избранное',fav.map(v=>btn(v)).join(''));cats.push(['f','★ Избранное']);}
+      const rc=icRecent().filter(v=>!hid.has(v));if(rc.length){h+=sec('r','Недавние',rc.map(v=>btn(v)).join(''));cats.push(['r','Недавние']);}
+      const src=tabk==='c'?C.map(([n,l])=>[n,l.filter(([e])=>!hid.has(e)).map(([e,k])=>btn(e,k.split(' ').slice(0,3).join(' '))).join('')]):Mo.map(([n,str])=>[n,[...str].filter(c=>!hid.has(c)).map(c=>btn(c)).join('')]);
+      src.forEach(([n,b],i)=>{if(!b)return;h+=sec(i,n,b,tabk==='m');cats.push([i,n]);});
+      const nc=D[tabk].length-src.filter(([,b])=>b).length;
+      h+=`<div class="icfoot">${hid.size?`<button class="lnk sm ichid">Скрытые значки (${hid.size})</button>`:''}${nc?`<button class="lnk sm icsetl">Скрыто категорий: ${nc}</button>`:''}</div>`;}
+    L.innerHTML=h;L.scrollTop=0;q('.iccat').innerHTML=cats.map(([i,n])=>`<button data-ci="${i}">${esc(n)}</button>`).join('');
+    const hb=q('.ichid');if(hb)hb.onclick=()=>{view='hid';draw();};const sb=q('.icsetl');if(sb)sb.onclick=()=>{view='set';draw();};};
+  q('.icset').onclick=()=>{view=view==='set'?'grid':'set';draw();};
   q('.iccat').onclick=e=>{const b=e.target.closest('[data-ci]');if(!b)return;const h=L.querySelector(`h4[data-ci="${b.dataset.ci}"]`);if(h)L.scrollTop=h.offsetTop-L.offsetTop;};
   q('.ictab').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;tabk=b.dataset.t;q('.ictab').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));q('.icq').value='';draw();};
   q('.icq').oninput=draw;q('.icq').onkeydown=e=>{if(isEnter(e)){e.preventDefault();q('.icq').blur();}};
-  L.onclick=async e=>{const b=e.target.closest('[data-v]');if(!b)return;const v=b.dataset.v;icRemember(v);
-    if(!copy)return done(v);const ok=await icCopy(v);const o=q('.ok');o.textContent=ok?`Скопировано ${v}`:'Не удалось скопировать';clearTimeout(okT);okT=setTimeout(()=>{o.textContent='';},1800);};
+  // долгое нажатие — меню значка: в избранное / скрыть
+  const menu=b=>{const v=b.dataset.v,fav=icLS('iconsFav'),isF=fav.includes(v),r=b.getBoundingClientRect(),br=q('.icbox').getBoundingClientRect();
+    M.innerHTML=`<b>${esc(v)}</b><button data-m="f">${isF?'Убрать из избранного':'★ В избранное'}</button><button data-m="h">Скрыть</button>`;M.classList.remove('hidden');
+    M.style.top=Math.max(8,Math.min(br.height-150,r.bottom-br.top+4))+'px';
+    M.onclick=e=>{const k=(e.target.closest('[data-m]')||{}).dataset;if(!k||!k.m)return;
+      if(k.m==='f'){icSave('iconsFav',isF?fav.filter(x=>x!==v):[...fav,v]);say(isF?'Убрано из избранного':'В избранном');}
+      else{icSave('iconsHidden',[...new Set([...icLS('iconsHidden'),v])]);icSave('iconsFav',fav.filter(x=>x!==v));say(`Скрыто ${v}`);}
+      draw();};};
+  L.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-v]');if(!b||view!=='grid')return;lpDone=false;clearTimeout(lp);lp=setTimeout(()=>{lpDone=true;menu(b);},500);});
+  for(const ev of ['pointerup','pointercancel','pointerleave'])L.addEventListener(ev,()=>clearTimeout(lp));
+  L.addEventListener('scroll',()=>clearTimeout(lp),{passive:true});
+  L.addEventListener('contextmenu',e=>{if(e.target.closest('[data-v]'))e.preventDefault();});
+  L.onclick=async e=>{const b=e.target.closest('[data-v]');if(!b)return;if(lpDone){lpDone=false;return;}M.classList.add('hidden');const v=b.dataset.v;
+    if(view==='hid'){icSave('iconsHidden',icLS('iconsHidden').filter(x=>x!==v));say(`Возвращён ${v}`);return draw();}
+    icRemember(v);if(!copy)return done(v);const ok=await icCopy(v);say(ok?`Скопировано ${v}`:'Не удалось скопировать');};
+  q('.icbox').addEventListener('click',e=>{if(!e.target.closest('.icmenu')&&!e.target.closest('[data-v]'))M.classList.add('hidden');});
   loadIcons().then(d=>{D=d;draw();},()=>{L.innerHTML='<p class="icempty">Не удалось загрузить значки. Проверьте интернет и откройте ещё раз.</p>';});});}
 // кнопка ☺ у поля названия: выбранный значок встаёт в начало
 function iconBtnHTML(){return `<button type="button" class="icb" aria-label="Значок в начало названия" title="Значок">${ic('smile')}</button>`;}
@@ -993,7 +1028,7 @@ function renderLists(){const today=todayStr(),names=listNames();let h='';
   h+=`<button class="btn block lnew">+ Новый список</button>`;
   const v=$('#listsList');v.innerHTML=h;
   v.querySelectorAll('.lcard').forEach(c=>{const n=c.dataset.l;
-    c.querySelector('.ltog').onclick=()=>{listClosed[n]=!listClosed[n];if(!listClosed[n])delete listClosed[n];lsSet('planner.listClosed',JSON.stringify(listClosed));renderLists();};
+    c.querySelector('.ltog').onclick=()=>{listAdding=null;listClosed[n]=!listClosed[n];if(!listClosed[n])delete listClosed[n];lsSet('planner.listClosed',JSON.stringify(listClosed));renderLists();};
     c.querySelector('.ladd2').onclick=()=>{delete listClosed[n];lsSet('planner.listClosed',JSON.stringify(listClosed));listAdding=n;renderLists();};
     c.querySelector('.lmenu').onclick=()=>listMenu(n);
     const ld=c.querySelector('.ldone');if(ld)ld.onclick=()=>{listDoneOpen[n]=!listDoneOpen[n];renderLists();};});
@@ -1345,6 +1380,10 @@ async function doMove(it){const today=todayStr(),rep=isRepeat(it),sec=sectionOf(
     :[{k:'today',l:'Сегодня'},{k:'tomorrow',l:'Завтра'},...weekOpts(),{k:'date',l:'Выбрать дату…'},{k:'none',l:'Без даты'}];
   const k=await choose('Перенести',it.text+(rep?'\nУ повторяющегося дела переносится только текущий срок.':''),opts);if(!k)return;
   let date=null;if(k==='date'){date=await askDate('Перенести на',rep?addDays(today,1):today,addDays(today,1));if(!date)return;}
+  // пункт списка в дела: убрать из списка или оставить в списке (тогда в дела идёт копия)
+  if(it.list&&!rep&&k!=='none'&&!isClosed(it)){const m=await choose('Пункт списка',`«${it.text}» → ${k==='date'?fmtDay(date,today):WHERE_TXT[k]}`,[{k:'move',l:'Убрать из списка',cls:'pri'},{k:'copy',l:'Оставить в списке'}]);if(!m)return;
+    if(m==='copy'){const c=clone(it),now=Date.now();Object.assign(c,{id:uid(),created:now,updated:now});delete c.list;delete c.order;delete c.star;await moveTo(c,k,date);await saveItem(c);render();
+      return showUndo(`Добавлено в дела ${k==='date'?'на '+fmtDay(date,today):WHERE_TXT[k]}, в списке осталось`,()=>removeItem(c.id).then(render));}}
   const before=clone(it);await moveTo(it,k,date);it.moves=(it.moves|0)+1;await saveItem(it);render();
   showUndo(`Перенесено ${k==='date'?'на '+fmtDay(date,today):WHERE_TXT[k]}`,()=>putRaw(before));}
 async function doStar(it){const today=todayStr(),sec=sectionOf(it,today),on=!it.star;
