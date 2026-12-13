@@ -191,20 +191,21 @@ body.dragging .it:not(.drag){opacity:.85}
 .ibtn2{width:48px;height:44px;border-radius:10px;background:var(--soft);font-size:24px;font-weight:700}
 .calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
 .calgrid .wd{text-align:center;font-size:12px;color:var(--muted);padding:2px 0}
-.cd{height:50px;border-radius:10px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0}
+.cd{height:50px;padding-bottom:3px;border-radius:10px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0}
 .cd span{font-weight:600}
 .cd small{display:flex;gap:2px;height:16px;align-items:center}
 .cd .dot{font-style:normal;font-size:11px;background:var(--accent);color:#fff;border-radius:8px;padding:0 5px;line-height:16px}
 .cd .rp{width:7px;height:7px;border-radius:50%;background:var(--chk)}
 .cd .dn{font-style:normal;font-size:12px;color:var(--ok)}
 .cd.out{opacity:.45}
-.calrow{display:flex;gap:8px;align-items:center}.calrow .seg{flex:1}.calcbtn{flex:none;min-height:38px;padding:0 14px}
-.cd.pr{box-shadow:inset 0 -4px 0 var(--foldLine)}.yd.pr{box-shadow:inset 0 -3px 0 var(--foldLine)}
+.calrow{display:flex;gap:8px;align-items:center}.calrow .seg{flex:1}.calmk .calcbtn{margin-left:auto;border-color:var(--accent);color:var(--accent)}
+.cd.pr{position:relative}.cd.pr::after{content:'';position:absolute;left:7px;right:7px;bottom:2px;height:3px;border-radius:3px;background:color-mix(in srgb,var(--accent) 75%,var(--card))}.yd.pr{box-shadow:inset 0 -3px 0 var(--foldLine)}
 .cd .mkd{width:7px;height:7px;border-radius:50%;border:2px solid var(--accent);box-sizing:border-box}
 .cd.rng{background:var(--accSoft)}.cd.ra{border:2px solid var(--accent)}
 .dcalc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0}.dcalc p{margin:6px 0}
 .calch{display:flex;align-items:center;justify-content:space-between}.calcr{font-size:calc(var(--fs) + 2px)}
 .calcn{display:flex;gap:8px;align-items:center}.calcn span{font-weight:600}.calcn input{width:90px;flex:none}.calcn .seg{flex:1}
+.cst{margin:8px 0}.cst div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid var(--line)}.cst div:first-child{border-top:0}.cst span{color:var(--muted)}.cst b{font-weight:600;text-align:right}.ckrow{display:flex;gap:8px;align-items:center;margin:10px 0}.ckrow input{width:20px;height:20px}
 .calcb{display:flex;gap:8px;flex-wrap:wrap}.calcb .btn{flex:1}
 .grp.mkh{margin-top:16px}.grp.mkh span{flex:1}.grp.mkh .plus{color:var(--accent);font-size:22px;font-weight:600;width:40px;height:32px;display:flex;align-items:center;justify-content:center}
 .mkr{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin:6px 0;cursor:pointer;display:flex;flex-direction:column;gap:1px}
@@ -214,7 +215,7 @@ body.dragging .it:not(.drag){opacity:.85}
 .cd.we{background:var(--card)4ec}.cd.we span{color:var(--we)}
 .nodue .cd .dot,.norp .cd .rp,.nodn .cd .dn{display:none}
 .calmk{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0 2px;font-size:14px;color:var(--muted)}
-.calmk .chip{min-height:34px;padding:0 12px;border-radius:17px;border:1px solid var(--line);background:var(--card);font-size:14px}
+.calmk .chip{min-height:34px;padding:0 11px;border-radius:17px;border:1px solid var(--line);background:var(--card);font-size:14px}
 .calmk .chip.on{background:var(--accSoft);border-color:var(--accent);color:var(--accent);font-weight:600}
 .cd.today{border:2px solid var(--accent)}
 .cd.sel{background:var(--accSoft)}
@@ -395,7 +396,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.86',APP_DATE='13.12.2026';
+const APP_VERSION='2.87',APP_DATE='13.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1469,7 +1470,7 @@ function calCell(d,map,today,month,mm){const l=map[d]||[],mk=(mm||{})[d],rg=dcal
   return `<button class="cd${wdOf(d)>=6?' we':''}${month&&d.slice(0,7)!==month?' out':''}${d===today?' today':''}${d===calSel&&!dcalc?' sel':''}${mk&&mk.p.length?' pr':''}${rg?' rng':''}${dcalc&&(d===dcalc.a||d===dcalc.b)?' ra':''}" data-d="${d}"><span>${+d.slice(8)}</span><small>${due?`<i class="dot">${due}</i>`:''}${rp?'<i class="rp"></i>':''}${dn?'<i class="dn">✓</i>':''}${mk&&mk.d.length?'<i class="mkd"></i>':''}</small></button>`;}
 function renderCal(){const today=todayStr();if(!calSel)calSel=today;if(!calMonth)calMonth=calSel.slice(0,7);
   const y=+calMonth.slice(0,4),m=+calMonth.slice(5,7);let h='',title,map;
-  const seg=`<div class="calrow"><div class="seg calmode">${[['week','Неделя'],['month','Месяц'],['year','Год']].map(([k,l])=>`<button data-cm="${k}" class="${calMode===k?'on':''}">${l}</button>`).join('')}</div>${calMode==='year'?'':`<button class="btn calcbtn${dcalc?' pri':''}" id="calcBtn">Расчёт</button>`}</div>`;
+  const seg=`<div class="calrow"><div class="seg calmode">${[['week','Неделя'],['month','Месяц'],['year','Год']].map(([k,l])=>`<button data-cm="${k}" class="${calMode===k?'on':''}">${l}</button>`).join('')}</div></div>`;
   if(calMode==='year'){
     map=calMap(`${y}-01-01`,`${y}-12-31`);const ymm=markMap(`${y}-01-01`,`${y}-12-31`);
     h=seg+`<div class="calnav"><button class="ibtn2" data-sh="-1" aria-label="Предыдущий год">‹</button><b>${y}</b><button class="ibtn2" data-sh="1" aria-label="Следующий год">›</button></div><div class="calyear">`;
@@ -1489,11 +1490,11 @@ function renderCal(){const today=todayStr();if(!calSel)calSel=today;if(!calMonth
     h+='</div>';
     if(dcalc){h+=calcHTML(today);}else{
     // метки на днях — каждую можно убрать (запоминается на этом устройстве)
-    h+=`<div class="calmk"><span>Метки:</span>${[['due','Дела'],['rp','Повторы'],['dn','Сделано']].map(([k,l])=>`<button class="chip${calMk.has(k)?' on':''}" data-mk="${k}">${l}</button>`).join('')}</div>`;
+    h+=`<div class="calmk">${[['due','Дела'],['rp','Повторы'],['dn','Сделано']].map(([k,l])=>`<button class="chip${calMk.has(k)?' on':''}" data-mk="${k}">${l}</button>`).join('')}${lsGet('planner.calcBtn')==='0'?'':'<button class="chip calcbtn" id="calcBtn">Расчёт</button>'}</div>`;
     const l=(map[calSel]||[]).sort((a,b)=>((a[0].schedule||{}).time||'99')<((b[0].schedule||{}).time||'99')?-1:1);
     h+=`<div class="grp"><span>${esc(planTitle(calSel+'d',today))}</span><span class="n">${l.length}</span></div>`;
     h+=l.map(([it,st])=>`<div class="cl calit${st!=='due'?' cdone':''}" data-id="${esc(it.id)}"><span>${st==='done'?'✓ ':st==='skipped'?'– ':''}${esc(it.text)}<br><small class="note">${[isTime((it.schedule||{}).time)?it.schedule.time:'',isRepeat(it)?'↻ '+repeatText(it.schedule):'',st==='skipped'?'пропущено':'',it.category||''].filter(Boolean).map(esc).join(' · ')}</small></span></div>`).join('')||'<p class="note">Дел нет.</p>';
-    const dm2=mm[calSel];if(dm2)h+=[...dm2.p,...dm2.d].map(m=>`<div class="mkr mkday" data-id="${esc(m.id)}"><b>${esc(m.text)}</b><span class="mks">${esc(markState(m,calSel).t.replace(/^прошло 0.*/,''))}</span></div>`).join('');
+    const dm2=mm[calSel];if(dm2)h+=[...dm2.p,...dm2.d].map(m=>`<div class="mkr mkday" data-id="${esc(m.id)}"><b>${esc(m.text)}</b>${m.hide?'':`<span class="mks">${esc(markState(m,calSel).t)}</span>`}${m.note?`<small class="note">${esc(m.note)}</small>`:''}</div>`).join('');
     h+=`<button class="btn block" id="calAdd">+ Дело на ${esc(fmtDay(calSel,today))}</button>`;
     h+=marksHTML(today);}}
   const v=$('#vCal');v.innerHTML=h;
@@ -1539,7 +1540,7 @@ function markState(m,today){const a=m.date,e=m.end&&m.end>a?m.end:null;
   if(today===a)return {t:'сегодня',k:0,n:0};
   const n=diffDays(a,today),ym=n>=60?ymText(a,today):'';return {t:`прошло ${plDays(n)}`+(ym?` · ${ym}`:''),k:2,n};}
 function markDates(m){const f=d=>`${+d.slice(8)} ${MONF[+d.slice(5,7)-1]}`+(d.slice(0,4)!==todayStr().slice(0,4)?' '+d.slice(0,4):'');return m.end&&m.end>m.date?`${f(m.date)} – ${f(m.end)}`:f(m.date);}
-function marksHTML(today){const l=marks().map(m=>[m,markState(m,today)]).sort((x,y)=>x[1].k-y[1].k||(x[1].k===2?x[1].n-y[1].n:x[1].n-y[1].n));
+function marksHTML(today){const l=marks().filter(m=>!m.hide).map(m=>[m,markState(m,today)]).sort((x,y)=>x[1].k-y[1].k||(x[1].k===2?x[1].n-y[1].n:x[1].n-y[1].n));
   return `<div class="grp mkh"><span>Счётчики</span><button class="plus" id="mkAdd" aria-label="Новый счётчик">+</button></div>`+
     (l.map(([m,st])=>`<div class="mkr${st.k===0?' now':''}" data-id="${esc(m.id)}"><b>${esc(m.text)}</b><span class="mks">${esc(st.t)}</span><small class="note">${esc(markDates(m))}${m.note?' · '+esc(m.note):''}</small></div>`).join('')
     ||'<p class="note">Добавьте дату или период — здесь будет видно, сколько осталось или прошло.</p>');}
@@ -1554,9 +1555,10 @@ function editMark(m,def){const isNew=!m||!!m._new;if(m)delete m._new;m=m||{id:'m
     <label class="fld"><span>Дата (начало)</span><input type="date" class="f-md"></label>
     <label class="fld"><span>По (для периода — необязательно)</span><input type="date" class="f-me"></label>
     <label class="fld"><span>Заметка</span><textarea class="f-mn" rows="2" maxlength="2000"></textarea></label>
-    <p class="note f-mx"></p></div>
+    <label class="ckrow"><input type="checkbox" class="f-mh"> Показывать в «Счётчиках»</label>
+    <p class="note f-mx"></p><p class="note">Без галочки — просто заметка на дне: отметка в календаре и текст при выборе дня.</p></div>
     <div class="mbar">${isNew?'':'<button class="btn dng" data-a="x">Удалить</button>'}<button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok">Сохранить</button></div>`;
-    const q=x=>box.querySelector(x);q('.f-mt').value=m.text;q('.f-md').value=m.date;q('.f-me').value=m.end||'';q('.f-mn').value=m.note||'';
+    const q=x=>box.querySelector(x);q('.f-mt').value=m.text;q('.f-md').value=m.date;q('.f-me').value=m.end||'';q('.f-mn').value=m.note||'';q('.f-mh').checked=!m.hide;
     const prev=()=>{const d=q('.f-md').value,e=q('.f-me').value;q('.f-mx').textContent=d?markState({date:d,end:e&&e>d?e:null},todayStr()).t:'';};
     q('.f-md').oninput=q('.f-me').oninput=prev;prev();
     q('.f-mt').onkeydown=e=>{if(isEnter(e)){e.preventDefault();q('[data-a=ok]').click();}};
@@ -1565,7 +1567,7 @@ function editMark(m,def){const isNew=!m||!!m._new;if(m)delete m._new;m=m||{id:'m
     q('[data-a=ok]').onclick=async()=>{const t=q('.f-mt').value.trim(),d=q('.f-md').value,e=q('.f-me').value;
       if(!t){q('.f-mt').focus();toast('Введите название');return;}if(!d){toast('Укажите дату');return;}
       if(e&&e<d){toast('«По» раньше начала');return;}
-      Object.assign(m,{text:t,date:d,end:e&&e>d?e:null,note:q('.f-mn').value.trim()});await saveItem(m);close();renderCal();};
+      Object.assign(m,{text:t,date:d,end:e&&e>d?e:null,note:q('.f-mn').value.trim(),hide:!q('.f-mh').checked});await saveItem(m);close();renderCal();};
     if(isNew)setTimeout(()=>q('.f-mt').focus(),50);});}
 // ---- Расчёт дат: два касания по дням — сколько между ними; от первой даты — «+ N дней»
 let dcalc=null;   // null — выключен; {a,b}
@@ -1581,8 +1583,8 @@ function calcHTML(today){const f=d=>`${wdShort(d)}, ${+d.slice(8)} ${MONF[+d.sli
       <div id="calcRes">${calcRes()}</div></div>`;}
   const a=dcalc.a<dcalc.b?dcalc.a:dcalc.b,b=dcalc.a<dcalc.b?dcalc.b:dcalc.a,n=diffDays(a,b),wk=Math.floor(n/7),rd=n%7;
   return h+`<p><b>${f(a)}</b> → <b>${f(b)}</b></p>
-    <p class="calcr"><b>${plDays(n)}</b>${wk?` · ${wk} ${plural(wk,'неделя','недели','недель')}${rd?` ${plDays(rd)}`:''}`:''}${n>=60?` · ${ymText(a,b)}`:''}</p>
-    <p class="note">Рабочих дней (пн–пт, обе даты включительно): ${workDays(a,b)} · календарных включительно: ${n+1}</p>
+    <div class="cst"><div><span>Между датами</span><b>${plDays(n)}</b></div>${wk?`<div><span>Это</span><b>${wk} ${plural(wk,'неделя','недели','недель')}${rd?` ${plDays(rd)}`:''}</b></div>`:''}${n>=60?`<div><span>Или</span><b>${ymText(a,b)}</b></div>`:''}
+      <div><span>С обеими датами</span><b>${plDays(n+1)}</b></div><div><span>Из них рабочих (пн–пт)</span><b>${plDays(workDays(a,b))}</b></div></div>
     <div class="calcb"><button class="btn" id="calcMk">Сделать периодом</button><button class="btn" id="calcReset">Заново</button></div></div>`;}
 const wdShort=d=>WD[wdOf(d)];
 function calcRes(){const n=dcalc.n||0;if(!n)return '';const r=dcalc.w?addWork(dcalc.a,n):addDays(dcalc.a,n);
@@ -1811,6 +1813,7 @@ function renderSettings(){const v=$('#vSettings'),cs=settings.categories;
   v.innerHTML=`<div class="grp">Вид</div><div class="sect"><label class="fld"><span>Тема</span><select id="sTheme">${THEMES.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></label>
       <label class="fld"><span>Размер строк и текста</span><select id="sSize"><option value="sm">Мелкий</option><option value="md">Обычный</option><option value="lg">Крупный</option><option value="xl">Очень крупный</option></select></label>
       <label class="fld"><span>Строка поиска в «Плане»</span><select id="sSearch"><option value="1">Показывать</option><option value="0">Скрыть</option></select></label>
+      <label class="fld"><span>Кнопка «Расчёт» в календаре</span><select id="sCalc"><option value="1">Показывать</option><option value="0">Скрыть</option></select></label>
       <label class="fld"><span>Отметка «Готово»</span><select id="sFlash"><option value="0">Дело сразу уходит в выполненные</option><option value="1">Сначала полсекунды видна птичка</option></select></label></div>
     <div class="grp">Категории</div>${cs.map((c,i)=>`<div class="cl" data-i="${i}"><span>${esc(c)}</span>
     <button data-a="u" aria-label="Выше" ${i?'':'disabled'}>${ic('up')}</button><button data-a="d" aria-label="Ниже" ${i<cs.length-1?'':'disabled'}>${ic('down')}</button>
@@ -1840,6 +1843,7 @@ function renderSettings(){const v=$('#vSettings'),cs=settings.categories;
   $('#sRvH').value=String(reviewHour());$('#sRvH').onchange=e=>{lsSet('planner.reviewHour',e.target.value);toast('Сохранено');};
   $('#sSize').value=lsGet('planner.size')||'md';$('#sSize').onchange=e=>{lsSet('planner.size',e.target.value);applyTheme();};
   $('#sSearch').value=lsGet('planner.planSearch')==='0'?'0':'1';$('#sSearch').onchange=e=>{lsSet('planner.planSearch',e.target.value);if(e.target.value==='0'){$('#q').value='';$('#catSel').value='';}applySearchRow();};
+  $('#sCalc').value=lsGet('planner.calcBtn')==='0'?'0':'1';$('#sCalc').onchange=e=>{lsSet('planner.calcBtn',e.target.value);toast('Сохранено');};
   $('#sFlash').value=lsGet('planner.doneFlash')==='1'?'1':'0';$('#sFlash').onchange=e=>{lsSet('planner.doneFlash',e.target.value);toast('Сохранено');};
   $('#sTheme').value=lsGet('planner.theme')||'light';$('#sTheme').onchange=e=>{lsSet('planner.theme',e.target.value);applyTheme();};
   $('#sEvery').value=String(syncEvery());$('#sEvery').onchange=e=>{lsSet('planner.syncEvery',e.target.value);toast('Сохранено');};
