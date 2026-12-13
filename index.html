@@ -422,7 +422,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.95',APP_DATE='13.12.2026';
+const APP_VERSION='2.96',APP_DATE='13.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -581,7 +581,22 @@ function showAlert(a){alCur=a;let b=document.getElementById('alertBar');if(!b){b
   b.querySelector('[data-a=done]').onclick=async()=>{const it=byId(a.id);fin();if(!it)return;if(a.slot){if(!((it.doneT||{})[a.slot]))await toggleSlot(it,a.slot);}else await doDone(it);};
   b.querySelector('[data-a=later]').onclick=()=>{alMark(a.key,Date.now()+10*60000);fin();};
   b.querySelector('[data-a=x]').onclick=fin;}
-setInterval(checkAlerts,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(checkAlerts,500);});
+// пропущенное раньше чем 2 часа назад (пока приложение было закрыто) — одно окно-сводка при открытии, а не пачка плашек
+function missedSince(from){const out=[],today=todayStr(),mode=alertMode(),lim=Date.now()-120*60000;if(mode==='off'||!from)return out;
+  const d0=ymd(new Date(Math.max(from,Date.now()-3*864e5))),inR=(d,t)=>{const x=Date.parse(`${d}T${t}:00`);return x>from&&x<=lim;};
+  for(const it of items){if(it.archived||!isTask(it)||(mode==='notg'&&it.telegram===true))continue;
+    if(isTimeRem(it)){for(const d of remDates(it,d0,today))for(const sl of remSlots(it,d))if(sl.t&&!sl.done&&inR(d,sl.t))out.push({d,t:sl.t,text:it.text});continue;}
+    const sc=it.schedule||{};if(!isTime(sc.time)||it.list)continue;
+    if(isRepeat(it)){for(let o=nextOcc(sc,d0),g=0;o&&o<=today&&g<10;o=nextOcc(sc,addDays(o,1)),g++)if((it.done||{})[o]!=='done'&&inR(o,sc.time))out.push({d:o,t:sc.time,text:it.text});}
+    else if(sc.type==='once'&&!isClosed(it)&&inR(sc.date,sc.time))out.push({d:sc.date,t:sc.time,text:it.text});}
+  return out.sort((a,b)=>(a.d+a.t)<(b.d+b.t)?-1:1);}
+let missedDone=false;
+function checkMissed(){if(missedDone||modalClose||document.hidden)return;missedDone=true;const last=+(lsGet('planner.lastSeen')||0),l=missedSince(last);seenNow();if(!l.length)return;const today=todayStr();
+  modal((box,close)=>{box.innerHTML=`<h3>Пропущено с прошлого раза: ${l.length}</h3><div class="mscroll">${l.slice(0,30).map(x=>`<div class="rvl no"><span>${esc(x.text)}</span><small>${esc(x.d===today?'сегодня':fmtDay(x.d,today))} ${x.t}</small></div>`).join('')}${l.length>30?`<p class="note">и ещё ${l.length-30}</p>`:''}
+    <p class="note">Несделанные дела — в «Дне»; пропущенное время у напоминаний «По времени» сгорает.</p></div><div class="mbtns"><button class="btn pri" data-a="ok">Понятно</button></div>`;box.querySelector('[data-a=ok]').onclick=()=>close(true);});}
+const seenNow=()=>lsSet('planner.lastSeen',String(Date.now()));
+setInterval(()=>{if(!document.hidden&&missedDone)seenNow();},60000);
+setInterval(checkAlerts,20000);document.addEventListener('visibilitychange',()=>{if(document.hidden){if(missedDone)seenNow();}else{missedDone=false;setTimeout(()=>{checkMissed();checkAlerts();},700);}});
 // счётчик на вкладке 🔔: напоминания на сегодня, ещё не отмеченные
 function updRemBadge(){const btn=document.querySelector('.tscroll [data-t=rem]');if(!btn)return;const today=todayStr();let n=0;
   for(const it of items){if(it.archived||!it.rem||!isTask(it))continue;
@@ -909,7 +924,7 @@ let renderLater=false,drag=null;
 function render(){if(drag){renderLater=true;return;}renderLater=false;lastToday=todayStr();
   if(!screen&&tab==='today')renderToday();else if(!screen&&tab==='all')renderAll();else if(!screen&&tab==='rem')renderRem();else if(!screen&&tab==='lists')renderLists();
   else if(screen==='archive')renderArchive();else if(screen==='settings')renderSettings();else if(screen==='cal')renderCal();else if(screen==='done')renderDone();else if(screen==='reviews')renderReviews();
-  updRemBadge();checkAlerts();}
+  updRemBadge();checkAlerts();if(!missedDone)setTimeout(checkMissed,900);}
 const isTask=it=>!it.kind||it.kind==='task';
 const overdueMode=()=>settings.overdueMode||'carry';
 const dm=s=>{const d=parseD(s);return `${d.getDate()}.${pad(d.getMonth()+1)}`;};
@@ -1197,10 +1212,7 @@ function renderRem(){const today=todayStr(),act=items.filter(it=>!it.archived&&i
   L.querySelectorAll('.rtr').forEach(b=>b.onclick=()=>{const it=byId(b.dataset.id);if(it)editItem(it);});
   L.querySelectorAll('[data-rk]').forEach(b=>b.onclick=e=>{const a=e.target.closest('[data-radd]');
     const m=e.target.closest('[data-rg]');if(m)return remGroupMenu(m.dataset.rg);
-    if(a){if(a.dataset.g!==undefined||b.matches('.rgh'))return editItem(null,null,{rem:a.dataset.radd,group:a.dataset.g||''});
-      return (async()=>{const k=await choose(a.dataset.radd==='due'?'До срока':'По времени','',[{k:'r',l:'Новое напоминание',cls:'pri'},{k:'g',l:'Новая группа'}]);if(!k)return;
-        if(k==='r')return editItem(null,null,{rem:a.dataset.radd});
-        const g=await askText('Новая группа','','Например, «Выпуск токенов»',true);if(!g||!g.trim())return;editItem(null,null,{rem:a.dataset.radd,group:g.trim()});})();}
+    if(a)return editItem(null,null,{rem:a.dataset.radd,group:a.dataset.g||''});
     const k=b.dataset.rk;remOpen[k]=!isO(k);lsSet('planner.remOpen',JSON.stringify(remOpen));renderRem();});
   updFold();}
 // меню группы: переименовать (у всех напоминаний группы), убрать группу (напоминания остаются — без группы)
@@ -1441,6 +1453,11 @@ async function doMove(it){const today=todayStr(),rep=isRepeat(it),sec=sectionOf(
       return showUndo(`Добавлено в дела ${k==='date'?'на '+fmtDay(date,today):WHERE_TXT[k]}, в списке осталось`,()=>removeItem(c.id).then(render));}}
   const before=clone(it);await moveTo(it,k,date);it.moves=(it.moves|0)+1;await saveItem(it);render();
   showUndo(`Перенесено ${k==='date'?'на '+fmtDay(date,today):WHERE_TXT[k]}`,()=>putRaw(before));}
+// напоминание — в группу: существующая, новая или без группы (новое напоминание не создаётся)
+async function toRemGroup(it){const gs=remGroups().filter(g=>g!==it.rgroup);
+  const k=await choose('В группу',`«${it.text}»`,[...gs.map(g=>({k:'g:'+g,l:g})),{k:'new',l:'Новая группа…',cls:gs.length?'':'pri'},...(it.rgroup?[{k:'none',l:'Без группы'}]:[])]);if(!k)return;
+  let g=k==='none'?'':k.startsWith('g:')?k.slice(2):((await askText('Новая группа','','Например, «Выпуск токенов»',true))||'').trim();if(k==='new'&&!g)return;
+  const before=clone(it);if(g)it.rgroup=g;else delete it.rgroup;await saveItem(it);render();showUndo(g?`В группе «${g}»`:'Без группы',()=>putRaw(before));}
 async function toList(it){const l=listNames().filter(n=>n!==it.list);const to=await choose('В другой список',`«${it.text}»`,l.map(n=>({k:n,l:n})));if(!to)return;
   const before=clone(it);it.list=to;it.order=Math.max(0,...items.filter(x=>x.list===to).map(x=>x.order|0))+1000;await saveItem(it);render();showUndo(`Перенесено в «${to}»`,()=>putRaw(before));}
 async function doStar(it){const today=todayStr(),sec=sectionOf(it,today),on=!it.star;
@@ -1459,8 +1476,8 @@ async function doDuplicate(it){const now=Date.now(),cp={...clone(it),id:uid(),do
   await saveItem(cp);render();showUndo('Создана копия',()=>removeItem(cp.id));}
 async function itemMenu(it){const today=todayStr(),rep=isRepeat(it)&&!isClosed(it),sec=sectionOf(it,today);
   const k=await choose(it.text,'',[{k:'e',l:'Изменить'},...(sec?[{k:'*',l:it.star?'Убрать «главная»':'★ Сделать главной'}]:[]),
-    ...(isClosed(it)&&!isOneOff(it)?[]:[{k:'m',l:'Перенести…'}]),...(it.list&&listNames().length>1?[{k:'ls',l:'В другой список…'}]:[]),...(rep?[{k:'k',l:'Пропустить этот срок'}]:[]),{k:'d',l:'Дублировать'},...(it.rem?[{k:'td',l:'Сделать обычным делом'}]:[{k:'r',l:'Сделать напоминанием…'}]),{k:'s',l:'Выбрать несколько…'},{k:'a',l:'В архив'},{k:'x',l:'Удалить',cls:'dng'}]);
-  if(k==='s')startSelect(it);else if(k==='x')doDelete(it);else if(k==='e')editItem(it);else if(k==='r')editItem(it,null,{rem:'due'});else if(k==='td')toTask(it);else if(k==='*')doStar(it);else if(k==='m')doMove(it);else if(k==='ls')toList(it);else if(k==='k')doSkip(it);else if(k==='d')doDuplicate(it);else if(k==='a')doArchive(it);}
+    ...(isClosed(it)&&!isOneOff(it)?[]:[{k:'m',l:'Перенести…'}]),...(it.list&&listNames().length>1?[{k:'ls',l:'В другой список…'}]:[]),...(it.rem?[{k:'grp',l:it.rgroup?`Группа: ${it.rgroup}…`:'В группу…'}]:[]),...(rep?[{k:'k',l:'Пропустить этот срок'}]:[]),{k:'d',l:'Дублировать'},...(it.rem?[{k:'td',l:'Сделать обычным делом'}]:[{k:'r',l:'Сделать напоминанием…'}]),{k:'s',l:'Выбрать несколько…'},{k:'a',l:'В архив'},{k:'x',l:'Удалить',cls:'dng'}]);
+  if(k==='s')startSelect(it);else if(k==='x')doDelete(it);else if(k==='e')editItem(it);else if(k==='r')editItem(it,null,{rem:'due'});else if(k==='td')toTask(it);else if(k==='*')doStar(it);else if(k==='m')doMove(it);else if(k==='ls')toList(it);else if(k==='grp')toRemGroup(it);else if(k==='k')doSkip(it);else if(k==='d')doDuplicate(it);else if(k==='a')doArchive(it);}
 // «Спланировать»: выбор из всего списка с поиском — на сегодня, на эту неделю или на следующую
 const PLAN_T={today:['Сегодня','Взять на сегодня','На сегодня взято'],tomorrow:['Завтра','На завтра','На завтра взято'],week:['Неделя','На эту неделю','На эту неделю взято'],nextweek:['След. нед.','На следующую неделю','На следующую неделю взято']};
 function planCands(target,today){const ws=weekStartOf(today),nws=addDays(ws,7),lim=addDays(today,7),cand=[],G=['Сегодня','Эта неделя','Следующая неделя','Ближайшие дни','Позже','Без даты'],tm=addDays(today,1);
