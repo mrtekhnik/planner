@@ -133,7 +133,6 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .it.drag{position:relative;z-index:3;box-shadow:0 8px 22px rgba(0,0,0,.25);border-color:var(--accent);background:var(--accSoft)}
 body.dragging{user-select:none;-webkit-user-select:none}
 body.dragging .it:not(.drag){opacity:.85}
-.it.star{border-color:#f0b429;background:var(--card)af0}
 .it .st{color:#e0a100}
 .it.star .tx{font-weight:600}
 .it .mt .tm{color:var(--ink);font-weight:600}
@@ -339,7 +338,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 #mbox.edit .mbar{padding-top:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}#mbox.edit .mbar .btn{min-height:42px}
 .rs b{margin-right:6px}
 #remList .grp.tg .plus,#remList .dayh .plus{margin-left:auto}#remList .grp.tg .n{margin-right:auto}#remList .grp.tg .plus{color:var(--accent);font-size:22px;font-weight:600;width:40px;height:36px;display:flex;align-items:center;justify-content:center}
-.rsl{cursor:pointer}.rsl .rck{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center}.rsl .rck i{width:var(--chkS);height:var(--chkS);border:2px solid var(--chk);border-radius:6px;display:flex;align-items:center;justify-content:center}
+.rgm{width:36px;height:36px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--accent)}.rgm svg{width:18px;height:18px}.rsl{cursor:pointer}.rsl .rck{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center}.rsl .rck i{width:var(--chkS);height:var(--chkS);border:2px solid var(--chk);border-radius:6px;display:flex;align-items:center;justify-content:center}
 .rsl.on .rck i{background:var(--ok);border-color:var(--ok);color:#fff}.rsl.on .rck svg.i{width:18px;height:18px;stroke-width:3}.rsl .dn-t{padding-left:2px}.rsl.on .dn-t,.rsl.past .dn-t{color:var(--muted)}.rsl b{margin-right:6px}
 .rtr{cursor:pointer}.rtr .rmeta,.dnr .rmeta{display:block;color:var(--muted);font-size:var(--fsS);margin-top:2px}.rnote .dn-t{color:var(--muted);cursor:default;font-size:var(--fsS)}.rs.past:not(.on) span{color:var(--muted)}
 .rr{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:6px;font-size:16px}
@@ -400,7 +399,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.88',APP_DATE='13.12.2026';
+const APP_VERSION='2.89',APP_DATE='13.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -755,7 +754,7 @@ function setScreen(){const main=$('#main'),root=!screen;
   $('#vToday').classList.toggle('hidden',!(root&&tab==='today'));$('#vAll').classList.toggle('hidden',!(root&&tab==='all'));$('#vRem').classList.toggle('hidden',!(root&&tab==='rem'));$('#vLists').classList.toggle('hidden',!(root&&tab==='lists'));$('#selBtn').classList.toggle('hidden',!root||tab==='rem');
   for(const s of Object.keys(SCREENS))$('#v'+s[0].toUpperCase()+s.slice(1)).classList.toggle('hidden',screen!==s);
   $('#tabs').classList.toggle('hidden',!root);$('#addBar').classList.toggle('hidden',!root||selMode||tab==='rem'||tab==='lists');$('#selBar').classList.toggle('hidden',!root||!selMode);main.classList.toggle('noadd',!root||tab==='rem'||tab==='lists');$('#stack').classList.toggle('noadd',!root||tab==='rem'||tab==='lists');
-  $('#backBtn').classList.toggle('hidden',root);$('#calToday').classList.toggle('hidden',screen!=='cal');for(const b of ['#menuBtn','#syncBtn','#calBtn'])$(b).classList.toggle('hidden',!root);if(!root||!['all','lists'].includes(tab))$('#foldBtn').classList.add('hidden');
+  $('#backBtn').classList.toggle('hidden',root);$('#calToday').classList.toggle('hidden',screen!=='cal');for(const b of ['#menuBtn','#syncBtn','#calBtn'])$(b).classList.toggle('hidden',!root);if(!root||!['all','lists','rem','today'].includes(tab))$('#foldBtn').classList.add('hidden');
   $('#title').textContent=SCREENS[screen]||'Задачи';
   document.querySelectorAll('#tscroll button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));{const on=$('#tscroll button.on');if(on&&on.scrollIntoView)try{on.scrollIntoView({block:'nearest',inline:'nearest'});}catch(e){}}
   if(lastTab!==tab){lastTab=tab;addWhen=null;}renderAddWhen();render();}
@@ -852,7 +851,7 @@ function renderToday(){const today=todayStr(),ws=weekStartOf(today),g={od:[],day
   h+=`<div class="grp tg" id="doneTg">${showDone?'▾':'▸'} Выполнено на этой неделе<span class="n">${done.length}</span></div>`;
   if(showDone)h+=done.map(it=>rowHTML(it,today,'done')).join('');
   $('#todayList').innerHTML=h;renderBkLine();
-  $('#doneTg').onclick=()=>{showDone=!showDone;lsSet('planner.showDone',showDone?'1':'0');renderToday();};
+  $('#doneTg').onclick=()=>{showDone=!showDone;lsSet('planner.showDone',showDone?'1':'0');renderToday();};updFold();
   $('#planDay').onclick=()=>planDay('today');}
 // «План»: всё по датам; прошедшее и сегодняшнее — в «Сегодня»
 function planKey(it,today){const sc=it.schedule||{type:'none'};
@@ -966,6 +965,10 @@ function updFold(){const fb=$('#foldBtn');let all=null;
     fb.onclick=()=>{const open=!all;for(const k of keys)planOpen[k]=open;savePlanOpen();renderAll();};}
   else if(!screen&&tab==='lists'){const l=listNames();all=l.every(n=>!listClosed[n]);
     fb.onclick=()=>{listClosed={};if(all)for(const n of l)listClosed[n]=true;lsSet('planner.listClosed',JSON.stringify(listClosed));renderLists();};}
+  else if(!screen&&tab==='rem'){const ks=['today','due','time',...items.filter(it=>!it.archived&&it.rem&&it.rgroup).map(it=>'g:'+(isTimeRem(it)?'time':'due')+':'+it.rgroup)],isO=k=>k in remOpen?!!remOpen[k]:true;all=ks.length?ks.every(isO):null;
+    fb.onclick=()=>{for(const k of ks)remOpen[k]=!all;lsSet('planner.remOpen',JSON.stringify(remOpen));renderRem();};}
+  else if(!screen&&tab==='today'&&document.getElementById('doneTg')){all=showDone;
+    fb.onclick=()=>{showDone=!showDone;lsSet('planner.showDone',showDone?'1':'0');renderToday();};}
   fb.classList.toggle('hidden',all===null);if(all!==null){fb.title=fb.ariaLabel=all?'Свернуть все':'Раскрыть все';fb.innerHTML=ic(all?'collapse':'fold');}}
 async function addToList(l,text){const now=Date.now(),o=Math.max(0,...items.filter(x=>x.list===l).map(x=>x.order|0))+1000;
   await saveItem({id:uid(),kind:'task',text,note:'',category:null,list:l,schedule:{type:'none'},remindBefore:0,remindTime:null,done:{},archived:false,created:now,updated:now,telegram:false,order:o});}
@@ -1035,7 +1038,7 @@ function renderRem(){const today=todayStr(),act=items.filter(it=>!it.archived&&i
   const folder=(key,title,cnt,add)=>`<div class="grp tg rfold" data-rk="${key}">${arw(key)} ${title}<span class="n">${cnt}</span>${add?`<button class="plus" data-radd="${add}" aria-label="Новое напоминание">+</button>`:''}</div>`;
   const groups=(kind,list,row)=>{const free=list.filter(it=>!it.rgroup),by={};for(const it of list)if(it.rgroup)(by[it.rgroup]=by[it.rgroup]||[]).push(it);
     let x=free.map(row).join('');for(const g of Object.keys(by).sort((a,b)=>a.localeCompare(b,'ru'))){const k='g:'+kind+':'+g;
-      x+=`<div class="dayh wi rgh" data-rk="${esc(k)}" data-c="${by[g].length}"><span>${arw(k)} ${esc(g)}</span><span class="n">${by[g].length}</span><button class="plus" data-radd="${kind}" data-g="${esc(g)}" aria-label="Новое напоминание в группе «${esc(g)}»">+</button></div>`+(isO(k)?by[g].map(row).join(''):'');}
+      x+=`<div class="dayh wi rgh" data-rk="${esc(k)}" data-c="${by[g].length}"><span>${arw(k)} ${esc(g)}</span><span class="n">${by[g].length}</span><button class="plus" data-radd="${kind}" data-g="${esc(g)}" aria-label="Новое напоминание в группе «${esc(g)}»">+</button><button class="rgm" data-rg="${esc(g)}" aria-label="Группа: действия">${ic('dots')}</button></div>`+(isO(k)?by[g].map(row).join(''):'');}
     return x;};
   let h='';
   {const d=new Date(today+'T12:00:00'),n=slots.length+dueToday.length;h+=folder('today',`Сегодня · ${WD[wdOf(today)]}, ${d.getDate()} ${MONF[d.getMonth()]}`,n);
@@ -1053,8 +1056,20 @@ function renderRem(){const today=todayStr(),act=items.filter(it=>!it.archived&&i
   L.querySelectorAll('.rsl').forEach(b=>b.onclick=()=>{const it=byId(b.dataset.id);if(it)toggleSlot(it,b.dataset.k);});
   L.querySelectorAll('.rtr').forEach(b=>b.onclick=()=>{const it=byId(b.dataset.id);if(it)editItem(it);});
   L.querySelectorAll('[data-rk]').forEach(b=>b.onclick=e=>{const a=e.target.closest('[data-radd]');
-    if(a)return editItem(null,null,{rem:a.dataset.radd,group:a.dataset.g||''});
-    const k=b.dataset.rk;remOpen[k]=!isO(k);lsSet('planner.remOpen',JSON.stringify(remOpen));renderRem();});}
+    const m=e.target.closest('[data-rg]');if(m)return remGroupMenu(m.dataset.rg);
+    if(a){if(a.dataset.g!==undefined||b.matches('.rgh'))return editItem(null,null,{rem:a.dataset.radd,group:a.dataset.g||''});
+      return (async()=>{const k=await choose(a.dataset.radd==='due'?'До срока':'По времени','',[{k:'r',l:'Новое напоминание',cls:'pri'},{k:'g',l:'Новая группа'}]);if(!k)return;
+        if(k==='r')return editItem(null,null,{rem:a.dataset.radd});
+        const g=await askText('Новая группа','','Например, «Выпуск токенов»');if(!g||!g.trim())return;editItem(null,null,{rem:a.dataset.radd,group:g.trim()});})();}
+    const k=b.dataset.rk;remOpen[k]=!isO(k);lsSet('planner.remOpen',JSON.stringify(remOpen));renderRem();});
+  updFold();}
+// меню группы: переименовать (у всех напоминаний группы), убрать группу (напоминания остаются — без группы)
+async function remGroupMenu(g){const l=items.filter(it=>!it.archived&&it.rem&&it.rgroup===g);
+  const k=await choose(g,`${l.length} ${plural(l.length,'напоминание','напоминания','напоминаний')}`,[{k:'ren',l:'Переименовать'},{k:'del',l:'Убрать группу'}]);if(!k)return;
+  if(k==='ren'){const t=(await askText('Название группы',g)||'').trim();if(!t||t===g)return;for(const it of l){it.rgroup=t;await saveItem(it);}
+    for(const pre of ['g:due:','g:time:'])if((pre+g) in remOpen){remOpen[pre+t]=remOpen[pre+g];delete remOpen[pre+g];}lsSet('planner.remOpen',JSON.stringify(remOpen));toast('Переименовано');}
+  else{if(!await confirmBox('Убрать группу?',`«${g}»: напоминания останутся, но без группы`,'Убрать'))return;for(const it of l){delete it.rgroup;await saveItem(it);}toast('Группа убрана');}
+  render();}
 let remOpen=(()=>{try{return JSON.parse(lsGet('planner.remOpen')||'{}')||{};}catch(e){return {};}})();
 // группы напоминаний — по уже заданным (общий список для «До срока» и «По времени»)
 const remGroups=()=>[...new Set(items.filter(it=>!it.archived&&it.rem&&it.rgroup).map(it=>it.rgroup))].sort((a,b)=>a.localeCompare(b,'ru'));
@@ -1281,7 +1296,7 @@ async function doMove(it){const today=todayStr(),rep=isRepeat(it),sec=sectionOf(
   const before=clone(it);await moveTo(it,k,date);it.moves=(it.moves|0)+1;await saveItem(it);render();
   showUndo(`Перенесено ${k==='date'?'на '+fmtDay(date,today):WHERE_TXT[k]}`,()=>putRaw(before));}
 async function doStar(it){const today=todayStr(),sec=sectionOf(it,today),on=!it.star;
-  if(on)for(const o of items)if(o!==it&&o.star&&sectionOf(o,today)===sec){o.star=false;await saveItem(o);}
+  if(on&&items.filter(o=>o!==it&&o.star&&!o.archived&&!isClosed(o)&&sectionOf(o,today)===sec).length>=3){toast('Главных уже три — снимите отметку с одной');return;}
   it.star=on;await saveItem(it);render();toast(on?'Главная задача':'Снята отметка «главная»');}
 // удаление навсегда (с «Отменить»); у синхронизированной задачи удаление уходит и на другие устройства
 async function unpurge(ids){let n=0;for(const id of ids)if(purged[id]){delete purged[id];n++;}if(n)await dbPut('meta',{key:'purged',value:purged}).catch(()=>{});}
