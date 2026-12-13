@@ -95,11 +95,11 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 #allList .dayh.emp{color:var(--muted);font-weight:500;border-bottom:0;min-height:34px}#allList .dayh.emp .plus{opacity:.45}#allList .dayh.emp.we span:first-child{color:var(--muted)}
 #allList .dayh.dch{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-top:6px;margin-bottom:6px;padding:0 4px 0 10px;min-height:42px}
 #allList .dayh.dch.dcho{border-radius:10px 10px 0 0;margin-bottom:0}
-#allList .dayh .tdl{display:inline-block;background:var(--accent);color:#fff;border-radius:10px;padding:1px 8px;margin-right:3px;font-weight:600;line-height:1.35}#allList .dayh.dch.today{background:var(--todayBg);color:var(--todayInk);border-color:var(--foldLine)}#allList .dayh.today span:first-child{color:var(--todayInk)}#allList .dayh.today .tdl{color:#fff}
+#allList .dayh .tdl{display:inline-block;background:var(--accent);color:#fff;border-radius:10px;padding:1px 8px;margin-right:3px;font-weight:600;line-height:1.35}#allList .dayh.dch.today{background:var(--todayBg);color:var(--todayInk)}#allList .dayh.today span:first-child{color:var(--todayInk)}#allList .dayh.today .tdl{color:#fff}
 #allList .it.cr,#allList .dnr.cr{margin:0 0 0 13px;border-radius:0;border-top:0;min-height:44px}
 #allList .it.cr.crf,#allList .dnr.cr.crf{border-top:1px solid var(--line);border-radius:10px 10px 0 0;margin-top:6px}
 #allList .it.cr.crl,#allList .dnr.cr.crl{border-radius:0 0 10px 10px;margin-bottom:6px}#allList .cr.crf.crl{border-radius:10px}
-#allList .it.cr.crt{border-color:var(--foldLine)}#allList .dayh.dch.today,#allList .cr.crt:not(.sel):not(.drag){box-shadow:inset 3px 0 0 color-mix(in srgb,var(--accent) 50%,var(--card))}
+#allList .dayh.dch.today,#allList .cr.crt:not(.sel):not(.drag){box-shadow:inset 3px 0 0 color-mix(in srgb,var(--accent) 50%,var(--card))}
 /* «День» и «Списки» — тот же вид: шапка-папка, полоса слева со скруглением внизу, дела строками в одной карточке */
 #todayList .grp.big{display:flex;align-items:center;gap:8px;min-height:44px;margin:10px 0 0;padding:0 4px 0 10px;background:var(--foldBg);border-left:5px solid var(--accent);border-radius:12px 12px 0 0;color:var(--foldInk);font-size:15px;font-weight:700}
 #todayList .grp.big:first-child{margin-top:2px}#todayList .grp.big .n{background:var(--card);color:var(--foldInk2)}#todayList .grp.big.od{color:var(--danger);border-left-color:var(--danger)}
@@ -149,7 +149,7 @@ body.dragging .it:not(.drag){opacity:.85}
 .lcard{margin:0 0 4px}.lcard .lsec:empty{display:none}.lhead.fold{padding:0}
 .ltog{flex:1;min-width:0;display:flex;align-items:center;gap:8px;text-align:left;padding:0 10px;min-height:46px;font-size:16px;color:var(--foldInk)}
 .ltog b{font-weight:700}.ltog .n{font-size:12px;font-weight:600;background:var(--card);color:var(--foldInk2);border-radius:10px;padding:0 7px}
-.ladd2,.lmenu{width:44px;height:46px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--foldInk2)}.ladd2 svg{width:24px;height:24px}.lmenu svg{width:20px;height:20px}
+.ladd2,.lmenu{width:44px;height:46px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--accent)}.ladd2{font-size:22px;font-weight:600}.lmenu svg{width:20px;height:20px}
 .lform{display:flex;align-items:flex-end;gap:6px;padding:0;margin:0 0 5px}.lform .lok{display:none}.lform:focus-within .lok{display:block}
 .lform .lin{flex:1;min-width:0;min-height:44px;height:44px;padding:11px 12px;resize:none;line-height:1.3;overflow-y:auto;border:1px solid var(--line2);border-radius:10px;background:var(--card);font:inherit;color:var(--ink)}
 .lform .lin:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:var(--accent)}.lform .lok{height:44px;min-height:44px;padding:0 14px;flex:none}
@@ -245,7 +245,7 @@ body.dragging .it:not(.drag){opacity:.85}
 #busy>div{background:var(--card);border-radius:14px;padding:18px 24px;font-weight:600;box-shadow:0 10px 40px rgba(0,0,0,.3)}
 .sect .inp2{width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--field)}
 html.mlock,html.mlock body{overflow:hidden}
-html.kbopen,html.kbopen body{height:var(--vvh,100%);overflow:hidden}
+html.kbopen{height:calc(var(--vvTop,0px) + var(--vvh,100%));overflow:hidden}html.kbopen body{height:var(--vvh,100%);overflow:hidden;margin-top:var(--vvTop,0px)}
 html.kbopen body{display:flex;flex-direction:column}
 html.kbopen header.top,html.kbopen .tabs{flex:none}
 html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;box-sizing:border-box;padding-bottom:calc(var(--addH) + 24px)}
@@ -383,7 +383,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.84',APP_DATE='13.12.2026';
+const APP_VERSION='2.85',APP_DATE='13.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -651,18 +651,21 @@ function visArea(){const vv=hostVV();if(!vv)return {top:0,bottom:innerHeight};le
   const top=Math.max(0,vv.offsetTop-fy),bottom=Math.min(innerHeight,vv.offsetTop+vv.height-fy);return {top,bottom:Math.max(top+120,bottom)};}
 // строка ввода поднимается над клавиатурой только при её открытии/закрытии (resize), а не при каждой прокрутке —
 // иначе список дёргается; окно «Дело» подстраивается и при прокрутке видимой области
-let vvRaf=0,lastKb=-1;
+let vvRaf=0,lastKb=-1,panT=0;   // panT: выравнивание по сдвигу видимой области — после того, как сдвиг закончился (без дёрганья)
 // Пока открыта клавиатура, страница по высоте равна видимой части, а прокручивается только список (main):
 // прокрутка не уходит в окно лаунчера, экран не сдвигается, строка ввода стоит на месте.
-function setKbMode(on,visBottom){const r=document.documentElement,m=$('#main'),was=r.classList.contains('kbopen');
-  r.style.setProperty('--vvh',Math.round(visBottom)+'px');if(on===was)return;
-  if(on){const y=window.scrollY;r.classList.add('kbopen');m.scrollTop=y;
+// телефон, открыв клавиатуру, иногда ещё и сдвигает видимую область вниз к полю — тогда шапка уезжала за верх, а снизу
+// оставалась пустая полоса. Страница повторяет видимую область целиком: сверху отступ на сдвиг (--vvTop), высота — видимая часть
+function kbFit(a){const r=document.documentElement;r.style.setProperty('--vvTop',(r.classList.contains('kbopen')?Math.round(a.top):0)+'px');r.style.setProperty('--vvh',Math.round(a.bottom-(r.classList.contains('kbopen')?a.top:0))+'px');}
+function setKbMode(on,a){const r=document.documentElement,m=$('#main'),was=r.classList.contains('kbopen'),visBottom=a.bottom;
+  if(on===was){kbFit(a);return;}
+  if(on){const y=window.scrollY;r.classList.add('kbopen');kbFit(a);m.scrollTop=y;
     // браузер успевает прокрутить страницу к полю ввода (поле в середине списка) — шапка и вкладки уезжали вверх; возвращаем их,
     // а к полю прокручиваем сам список
     window.scrollTo(0,0);requestAnimationFrame(()=>{const a=document.activeElement;if(!a||!m.contains(a)||!/^(INPUT|TEXTAREA)$/.test(a.tagName))return;
       const ar=a.getBoundingClientRect(),mr=m.getBoundingClientRect(),lim=Math.min(mr.bottom,visBottom)-12;
       if(ar.bottom>lim)m.scrollTop+=ar.bottom-lim;else if(ar.top<mr.top+8)m.scrollTop-=mr.top+8-ar.top;});}
-  else{const y=m.scrollTop;r.classList.remove('kbopen');window.scrollTo(0,y);}}
+  else{const y=m.scrollTop;r.classList.remove('kbopen');kbFit(a);window.scrollTo(0,y);}}
 const scroller=()=>document.documentElement.classList.contains('kbopen')?$('#main'):null;
 function scrollList(dy){const sc=scroller();if(sc)sc.scrollTop+=dy;else window.scrollBy(0,dy);}
 // Касание списка / даты / времени при открытой клавиатуре: клавиатура, закрываясь, сдвигает окно, и Android сразу закрывает
@@ -674,7 +677,8 @@ $('#mbox').addEventListener('touchstart',e=>{const el=e.target.closest&&e.target
   let n=0;const open=()=>{if(!el.isConnected)return;el.focus({preventScroll:true});try{if(el.showPicker)el.showPicker();else el.click();}catch(_){el.click();}};
   const wait=()=>{if(lastKb<=60)return setTimeout(open,80);if(++n>=20)return open();setTimeout(wait,30);};setTimeout(wait,30);},{passive:false,capture:true});
 function vvSync(e){if(vvRaf)return;vvRaf=requestAnimationFrame(()=>{vvRaf=0;const a=visArea();
-  if(!e||e.type==='resize'){const kb=Math.max(0,Math.round(innerHeight-a.bottom));if(Math.abs(kb-lastKb)>2){lastKb=kb;document.documentElement.style.setProperty('--kb',kb+'px');setKbMode(kb>60,a.bottom);}}
+  if(!e||e.type==='resize'){const kb=Math.max(0,Math.round(innerHeight-a.bottom));if(Math.abs(kb-lastKb)>2){lastKb=kb;document.documentElement.style.setProperty('--kb',kb+'px');setKbMode(kb>60,a);}}
+  else if(document.documentElement.classList.contains('kbopen')){clearTimeout(panT);panT=setTimeout(()=>{if(!document.documentElement.classList.contains('kbopen'))return;const b=visArea();kbFit(b);document.documentElement.style.setProperty('--kb',Math.max(0,Math.round(innerHeight-b.bottom))+'px');},250);}
   fitOverlay();});}
 {const vv=hostVV();if(vv){vv.addEventListener('resize',vvSync);vv.addEventListener('scroll',vvSync);}}
 window.addEventListener('resize',vvSync);
@@ -904,7 +908,7 @@ let listClosed=(()=>{try{return JSON.parse(lsGet('planner.listClosed')||'{}')||{
 function renderLists(){const today=todayStr(),names=listNames();let h='';
   for(const n of names){const all=items.filter(it=>it.list===n&&!it.archived&&isTask(it)),open=all.filter(it=>!isClosed(it)).sort(byOrder),done=all.filter(isClosed).sort((a,b)=>(closedDay(b)||'')<(closedDay(a)||'')?-1:1),cl=!!listClosed[n];
     // каждый список — отдельная карточка: шапка (свернуть, название, количество, «+», «⋯»), внутри — пункты строками
-    h+=`<div class="lcard${cl?' lcl':''}" data-l="${esc(n)}"><div class="lhead fold"><button class="ltog" aria-label="${cl?'Развернуть':'Свернуть'}">${cl?'▸':'▾'} <b>${esc(n)}</b>${open.length?`<span class="n">${open.length}</span>`:''}</button><button class="ladd2" aria-label="Новый пункт в «${esc(n)}»">${ic('plus')}</button><button class="lmenu" aria-label="Список: действия">${ic('dots')}</button></div>`;
+    h+=`<div class="lcard${cl?' lcl':''}" data-l="${esc(n)}"><div class="lhead fold"><button class="ltog" aria-label="${cl?'Развернуть':'Свернуть'}">${cl?'▸':'▾'} <b>${esc(n)}</b>${open.length?`<span class="n">${open.length}</span>`:''}</button><button class="ladd2" aria-label="Новый пункт в «${esc(n)}»">+</button><button class="lmenu" aria-label="Список: действия">${ic('dots')}</button></div>`;
     if(!cl){h+=`<div class="gl"><div class="sec lsec" data-l="${esc(n)}">`+open.map(it=>rowHTML(it,today,'list')).join('')+'</div>';
       // внизу списка — всегда строка ввода нового пункта (форма: Enter с клавиатуры работает и при наборе слов)
       h+=`<form class="lform" data-l="${esc(n)}" autocomplete="off"><textarea class="lin" rows="1" maxlength="500" placeholder="+ Новый пункт" enterkeyhint="done" data-l="${esc(n)}"></textarea><button class="btn pri sm lok" type="submit">Добавить</button></form>`;
