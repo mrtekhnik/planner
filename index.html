@@ -99,7 +99,7 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 #allList .it.cr,#allList .dnr.cr{margin:0 0 0 13px;border-radius:0;border-top:0;min-height:44px}
 #allList .it.cr.crf,#allList .dnr.cr.crf{border-top:1px solid var(--line);border-radius:10px 10px 0 0;margin-top:6px}
 #allList .it.cr.crl,#allList .dnr.cr.crl{border-radius:0 0 10px 10px;margin-bottom:6px}#allList .cr.crf.crl{border-radius:10px}
-#allList .it.cr.crt{border-color:var(--foldLine)}
+#allList .it.cr.crt{border-color:var(--foldLine)}#allList .dayh.dch.today,#allList .cr.crt:not(.sel):not(.drag){box-shadow:inset 3px 0 0 color-mix(in srgb,var(--accent) 50%,var(--card))}
 /* «День» и «Списки» — тот же вид: шапка-папка, полоса слева со скруглением внизу, дела строками в одной карточке */
 #todayList .grp.big{display:flex;align-items:center;gap:8px;min-height:44px;margin:10px 0 0;padding:0 4px 0 10px;background:var(--foldBg);border-left:5px solid var(--accent);border-radius:12px 12px 0 0;color:var(--foldInk);font-size:15px;font-weight:700}
 #todayList .grp.big:first-child{margin-top:2px}#todayList .grp.big .n{background:var(--card);color:var(--foldInk2)}#todayList .grp.big.od{color:var(--danger);border-left-color:var(--danger)}
@@ -383,7 +383,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.83',APP_DATE='13.12.2026';
+const APP_VERSION='2.84',APP_DATE='13.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -785,7 +785,8 @@ function rowHTML(it,today,ctx){// ctx: day | week | od | plan | done
     else if(c.E){const late=c.E<today&&!isQuota(it);
       if(ctx==='day'||ctx==='od'){if(late){if(overdueMode()!=='carry')parts.push(`<span class="od">${esc(sinceText(c.E,today))}</span>`);}
         else if(c.E>today){const n=diffDays(today,c.E);parts.push(`<span class="tod">срок ${esc(fmtDay(c.E,today))} — через ${n} ${plural(n,'день','дня','дней')}</span>`);}}
-      else if(ctx!=='plang'||late)parts.push(`<span class="${late?'od':c.E===today?'tod':''}">${esc(fmtDay(c.E,today))}</span>`);}
+      else if(ctx==='plang'){if(late&&overdueMode()!=='carry')parts.push(`<span class="od">${esc(sinceText(c.E,today))}</span>`);}
+      else parts.push(`<span class="${late?'od':c.E===today?'tod':''}">${esc(fmtDay(c.E,today))}</span>`);}
     if(it.snoozedUntil&&isRepeat(it))parts.push(`<span>перенесено на ${esc(fmtDay(it.snoozedUntil,today))}</span>`);
     if(isRepeat(it))parts.push(ctx==='plang'?`<span title="${esc(repeatText(sc))}">↻</span>`:`<span>↻ ${esc(repeatText(sc))}</span>`);
     if(isQuota(it))parts.push(`<span>${esc(quotaText(it,today))}</span>`);
