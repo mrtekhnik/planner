@@ -111,6 +111,10 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 #todayList .sec>.it:first-child:last-child,.lcard .lsec>.it:first-child:last-child{border-radius:10px}
 #todayList .sec .sec-empty{margin:4px 2px}
 .lcard:not(.lcl) .lhead.fold{border-radius:12px 12px 0 0}
+.pqrow{display:flex;gap:6px;flex:none;margin:0 0 6px}.pqrow .pq{flex:1;min-width:0;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--field)}
+.pqadd{width:46px;height:46px;flex:none;border-radius:10px;background:var(--accent);color:#fff;font-size:26px;font-weight:600;display:flex;align-items:center;justify-content:center}
+#mbox .grp.pg{display:flex;align-items:center;gap:8px;background:var(--foldBg);color:var(--foldInk2);border-left:4px solid var(--accent);border-radius:8px;padding:6px 10px;margin:12px 0 4px;font-weight:700}
+#mbox .grp.pg .n{background:var(--card);color:var(--foldInk2);border-radius:10px;padding:0 7px;font-size:12px}
 .pnew-add{display:block;width:100%;text-align:left;padding:12px;margin:0 0 6px;border:1px dashed var(--accent);border-radius:10px;color:var(--accent);font-weight:600;background:var(--accSoft)}
 .pnew-add b{font-weight:700}
 #vSettings .sfold{cursor:pointer;margin-top:10px}#vSettings .sfold.open{border-radius:12px 12px 0 0}
@@ -415,7 +419,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.92',APP_DATE='13.12.2026';
+const APP_VERSION='2.93',APP_DATE='13.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1445,13 +1449,15 @@ async function copyDone(it,target){const now=Date.now(),n={id:uid(),kind:'task',
 async function planDay(target){target=PLAN_T[target]?target:'today';const today=todayStr(),picked=new Set(),fresh=[];   // fresh — новые дела, набранные прямо здесь
   const ok=await modal((box,close)=>{box.classList.add('edit');
     box.innerHTML=`<h3>Спланировать</h3><div class="seg s-tgt" style="flex:none;margin:0 0 8px">${Object.keys(PLAN_T).map(k=>`<button data-v="${k}">${PLAN_T[k][0]}</button>`).join('')}</div>
-      <input type="search" class="pq" placeholder="Найти или новое дело" enterkeyhint="done" style="width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;margin:0 0 6px;background:var(--field);flex:none"><div class="mscroll"></div>
+      <div class="pqrow"><input type="search" class="pq" placeholder="Найти или новое дело" enterkeyhint="done"><button class="pqadd" aria-label="Новое дело" title="Новое дело">+</button></div><div class="mscroll"></div>
       <div class="mbar"><button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok"></button></div>`;
     const okb=box.querySelector('[data-a=ok]'),lab=()=>{const n=picked.size+fresh.length;okb.textContent=PLAN_T[target][1]+(n?` (${n})`:'');};
     // поле сверху: ищет среди дел; если такого нет — «+ Новое дело «…»» (Enter или нажатие), оно сразу отмечено
     const addFresh=()=>{const q=box.querySelector('.pq'),t=q.value.trim();if(!t)return;
       const ex=[...box.querySelectorAll('.mscroll .pick[data-id]')].find(b=>(b.dataset.t||b.closest('[data-t]')&&b.closest('[data-t]').dataset.t)===t.toLowerCase());   // такое дело уже есть — просто отметить его
       if(ex){picked.add(ex.dataset.id);q.value='';draw(true);q.focus();return;}if(!fresh.some(x=>normText(x)===normText(t)))fresh.push(t);q.value='';draw(true);q.focus();};
+    box.querySelector('.pqadd').addEventListener('pointerdown',e=>e.preventDefault());
+    box.querySelector('.pqadd').onclick=()=>{const q=box.querySelector('.pq');if(q.value.trim())return addFresh();q.placeholder='Новое дело — введите и нажмите «Готово»';q.focus();};
     const filt=()=>{const v=box.querySelector('.pq').value.trim().toLowerCase(),na=box.querySelector('.pnew-add');
       if(na){const exact=v&&([...box.querySelectorAll('.mscroll [data-t]')].some(b=>b.dataset.t===v)||fresh.some(x=>x.toLowerCase()===v));na.classList.toggle('hidden',!v||exact);na.querySelector('b').textContent=box.querySelector('.pq').value.trim();}box.querySelectorAll('.mscroll [data-t]').forEach(b=>b.classList.toggle('hidden',!!v&&!b.dataset.t.includes(v)));
       box.querySelectorAll('.pg').forEach(g=>{let n=g.nextElementSibling,any=false;while(n&&!n.classList.contains('pg')){if(!n.classList.contains('hidden'))any=true;n=n.nextElementSibling;}g.classList.toggle('hidden',!any);});};
@@ -1463,6 +1469,8 @@ async function planDay(target){target=PLAN_T[target]?target:'today';const today=
         h+=`<button class="pick" data-id="${esc(it.id)}" data-t="${esc(it.text.toLowerCase())}"><i></i><span>${esc(it.text)}${cd?`<small> · сделано ${esc(fmtDay(cd,today))}</small>`:c.E&&c.E!==today&&g!=='Эта неделя'&&g!=='Следующая неделя'?`<small> · ${esc(fmtDay(c.E,today))}</small>`:''}</span></button>`;}
       h=`<button class="pnew-add hidden">+ Новое дело «<b></b>»</button>`+(fresh.length?`<div class="grp pg">Новые</div>`+fresh.map((t,i)=>`<div class="pw pfr"><button class="pick on" data-fr="${i}"><i></i><span>${esc(t)}</span></button><button class="px" data-fr="${i}" aria-label="Убрать">${ic('x')}</button></div>`).join(''):'')+(h||(fresh.length?'':'<p class="note">Нечего добавить — всё уже запланировано. Новое дело можно написать в поле сверху.</p>'));
       const m=box.querySelector('.mscroll');m.innerHTML=h;m.scrollTop=0;
+      // у заголовков разделов — число дел
+      m.querySelectorAll('.pg').forEach(g=>{let n=0;for(let e=g.nextElementSibling;e&&!e.classList.contains('pg');e=e.nextElementSibling)if(e.matches('.pick,.pw'))n++;g.innerHTML=`<span>${g.textContent}</span><span class="n">${n}</span>`;});
       m.querySelector('.pnew-add').onclick=addFresh;
       m.querySelectorAll('.pfr .px').forEach(b=>b.onclick=()=>{fresh.splice(+b.dataset.fr,1);draw(true);});
       m.querySelectorAll('.pfr .pick').forEach(b=>b.onclick=()=>{fresh.splice(+b.dataset.fr,1);draw(true);});
