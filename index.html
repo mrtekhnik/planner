@@ -172,6 +172,7 @@ body.dragging .it:not(.drag){opacity:.85}
 .pw.gone{justify-content:space-between;color:var(--muted);font-size:14px;min-height:44px;padding:0 2px}
 .pick.on i{background:var(--ok);border-color:var(--ok);box-shadow:inset 0 0 0 3px var(--card)}
 .pick small{color:var(--muted)}
+.pick.off{opacity:.5;cursor:default}.pick.off i{border-style:dashed}
 #catSel{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 8px;background:var(--card);max-width:42%}
 .dayh{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;margin:8px 0 4px;padding:0 4px;font-size:var(--fsH);font-weight:700;color:var(--ink);text-align:left;border-bottom:1px solid var(--line)}
 .dayh span:first-child{flex:1}
@@ -423,7 +424,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.02',APP_DATE='14.12.2026';
+const APP_VERSION='3.03',APP_DATE='14.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1507,21 +1508,21 @@ async function itemMenu(it){const today=todayStr(),rep=isRepeat(it)&&!isClosed(i
 // «Спланировать»: выбор из всего списка с поиском — на сегодня, на эту неделю или на следующую
 const PLAN_T={today:['Сегодня','Взять на сегодня','На сегодня взято'],tomorrow:['Завтра','На завтра','На завтра взято'],week:['Неделя','На эту неделю','На эту неделю взято'],nextweek:['След. нед.','На следующую неделю','На следующую неделю взято']};
 let planDate=null;   // «Спланировать» на конкретную дату (кнопка 📅)
+// «Спланировать»: один и тот же список на всех вкладках (порядок разделов всегда одинаковый); вкладка меняет только «куда».
+// Третий элемент: null — можно перенести; 'here' — уже стоит на выбранный срок; 'rep'/'per' — повтор/период нельзя «на неделю» (через «Перенести»)
 function planCands(target,today){const ws=weekStartOf(today),nws=addDays(ws,7),lim=addDays(today,7),cand=[],G=['Сегодня','Эта неделя','Следующая неделя','Ближайшие дни','Позже','Без даты'],tm=target==='date'&&planDate?planDate:addDays(today,1),toDay=target==='tomorrow'||target==='date';
   const [t0,t1]=target==='week'?[ws,addDays(ws,6)]:target==='nextweek'?[nws,addDays(nws,6)]:[null,null];
-  for(const it of items){if(it.archived||!isPlanTask(it)||isClosed(it))continue;const s=sectionOf(it,today);
-    // на завтра можно перенести и сегодняшнее (вечером — что не успел); в остальных случаях сегодняшнее не предлагаем
-    if(s==='day'||s==='od'){if(toDay)cand.push([it,'Сегодня']);continue;}
-    const sc=it.schedule||{type:'none'},c=calc(it,today);
-    if(toDay&&c.E===tm)continue;
-    if(t0){// на неделю — только разовые, «на неделю» и без даты; повторы и «с … по …» переносятся через «Перенести»
-      if(isRepeat(it)||!['none','once','week'].includes(sc.type))continue;
-      if(sc.type==='week'&&(sc.week<=ws?ws:sc.week)===t0)continue;
-      if(sc.type==='once'&&c.E&&c.E>=t0&&c.E<=t1)continue;}
-    if(sc.type==='week')cand.push([it,sc.week<=ws?'Эта неделя':sc.week===nws?'Следующая неделя':'Позже']);
-    else if(!c.E)cand.push([it,'Без даты']);else cand.push([it,c.E<=lim?'Ближайшие дни':'Позже']);}
+  for(const it of items){if(it.archived||!isPlanTask(it)||isClosed(it))continue;const s=sectionOf(it,today),sc=it.schedule||{type:'none'},c=calc(it,today),now=s==='day'||s==='od';
+    const g=now?'Сегодня':sc.type==='week'?(sc.week<=ws?'Эта неделя':sc.week===nws?'Следующая неделя':'Позже'):!c.E?'Без даты':c.E<=lim?'Ближайшие дни':'Позже';
+    let f=null;
+    if(target==='today')f=now?'here':null;
+    else if(toDay)f=!now&&c.E===tm?'here':null;
+    else{const wk=sc.type==='week'?(sc.week<=ws?ws:sc.week):null;
+      if((wk&&wk===t0)||(!wk&&c.E&&c.E>=t0&&c.E<=t1&&!(s==='od'))||(target==='week'&&s==='day'))f='here';
+      else if(isRepeat(it))f='rep';else if(!['none','once','week'].includes(sc.type))f='per';}
+    cand.push([it,g,f]);}
   cand.sort((a,b)=>G.indexOf(a[1])-G.indexOf(b[1])||((calc(a[0],today).E||'9')<(calc(b[0],today).E||'9')?-1:1));
-  for(const it of doneSuggest())cand.push([it,'Без даты']);   // выполненные ранее — в конце «Без даты»
+  for(const it of doneSuggest())cand.push([it,'Без даты',null]);   // выполненные ранее — в конце «Без даты»
   return cand;}
 // выполненные разовые дела — чтобы взять ещё раз (создаётся новое дело с тем же текстом); одинаковые тексты — один раз, свежие сверху;
 // тексты, которые уже есть среди невыполненных, и «убранные из списка» не предлагаем
@@ -1555,11 +1556,13 @@ async function planDay(target){target=PLAN_T[target]?target:'today';planDate=nul
       box.querySelectorAll('.pg').forEach(g=>{let n=g.nextElementSibling,any=false;while(n&&!n.classList.contains('pg')){if(!n.classList.contains('hidden'))any=true;n=n.nextElementSibling;}g.classList.toggle('hidden',!any);});};
     const draw=keep=>{if(!keep)picked.clear();box.querySelectorAll('.s-tgt [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===target));
       const cand=planCands(target,today);let h='',last='';
-      for(const [it,g] of cand){if(g!==last){h+=`<div class="grp pg">${g}</div>`;last=g;}
+      const HERE={today:'уже на сегодня',tomorrow:'уже на завтра',week:'уже на этой неделе',nextweek:'уже на след. неделе',date:'уже на эту дату'};
+      for(const [it,g,f] of cand){if(g!==last){h+=`<div class="grp pg">${g}</div>`;last=g;}
         const c=calc(it,today),cd=isDoneSugg(it)?closedDay(it):null;
         if(cd||g==='Без даты'){h+=`<div class="pw" data-t="${esc(it.text.toLowerCase())}"><button class="pick${picked.has(it.id)?' on':''}" data-id="${esc(it.id)}"${cd?' data-copy="1"':''}><i></i><span>${esc(it.text)}${cd?`<em class="dbg">✓ сделано ${esc(fmtDay(cd,today))}</em>`:''}</span></button><button class="pe" data-id="${esc(it.id)}" aria-label="Изменить текст">${ic('edit')}</button><button class="px" data-id="${esc(it.id)}" aria-label="Убрать из списка">${ic('x')}</button></div>`;continue;}
+        if(f){h+=`<button class="pick off" disabled data-t="${esc(it.text.toLowerCase())}"><i></i><span>${esc(it.text)}<small> · ${f==='here'?HERE[target]:f==='rep'?'повтор — через «Перенести»':'период — через «Перенести»'}</small></span></button>`;continue;}
         h+=`<button class="pick" data-id="${esc(it.id)}" data-t="${esc(it.text.toLowerCase())}"><i></i><span>${esc(it.text)}${cd?`<small> · сделано ${esc(fmtDay(cd,today))}</small>`:c.E&&c.E!==today&&g!=='Эта неделя'&&g!=='Следующая неделя'?`<small> · ${esc(fmtDay(c.E,today))}</small>`:''}</span></button>`;}
-      h=`<button class="pnew-add hidden">+ Новое дело «<b></b>»</button>`+(fresh.length?`<div class="grp pg">Новые</div>`+fresh.map((t,i)=>`<div class="pw pfr"><button class="pick on" data-fr="${i}"><i></i><span>${esc(t)}</span></button><button class="px" data-fr="${i}" aria-label="Убрать">${ic('x')}</button></div>`).join(''):'')+(h||(fresh.length?'':'<p class="note">Нечего добавить — всё уже запланировано. Новое дело можно написать в поле сверху.</p>'));
+      h=`<button class="pnew-add hidden">+ Новое дело «<b></b>»</button>`+(fresh.length?`<div class="grp pg">Новые</div>`+fresh.map((t,i)=>`<div class="pw pfr"><button class="pick on" data-fr="${i}"><i></i><span>${esc(t)}</span></button><button class="px" data-fr="${i}" aria-label="Убрать">${ic('x')}</button></div>`).join(''):'')+(h||(fresh.length?'':'<p class="note">Дел пока нет. Новое дело можно написать в поле сверху.</p>'));
       const m=box.querySelector('.mscroll');m.innerHTML=h;m.scrollTop=0;
       // у заголовков разделов — число дел
       m.querySelectorAll('.pg').forEach(g=>{let n=0;for(let e=g.nextElementSibling;e&&!e.classList.contains('pg');e=e.nextElementSibling)if(e.matches('.pick,.pw'))n++;g.innerHTML=`<span>${g.textContent}</span><span class="n">${n}</span>`;});
@@ -1580,7 +1583,7 @@ async function planDay(target){target=PLAN_T[target]?target:'today';planDate=nul
       lab();filt();};
     // 📅 — настоящее поле даты поверх кнопки: касание открывает системный выбор (при открытой клавиатуре — сначала она закрывается, см. touchstart в #mbox)
     const di=box.querySelector('.pdti'),setD=()=>{if(!isDate(di.value)||di.value<di.min)return;planDate=di.value;target='date';draw(true);};di.min=addDays(today,1);
-    const pre=()=>{if(!di.value)di.value=planDate||addDays(today,14);};di.addEventListener('pointerdown',pre);di.addEventListener('focus',pre);
+    const pre=()=>{di.value=planDate||'';};   // открывается на выбранной дате; если её нет — поле пустое (система откроет текущий месяц, а любой выбор — это изменение)di.addEventListener('pointerdown',pre);di.addEventListener('focus',pre);
     di.addEventListener('click',()=>{if(isPC())try{di.showPicker();}catch(e){}});di.addEventListener('change',setD);di.addEventListener('input',setD);
     box.querySelectorAll('.s-tgt button').forEach(b=>b.onclick=()=>{if(b.dataset.v!==target){target=b.dataset.v;draw();}});
     box.querySelector('.pq').oninput=()=>{filt();lab();};draw();
