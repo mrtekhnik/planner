@@ -172,7 +172,9 @@ body.dragging .it:not(.drag){opacity:.85}
 .pw.gone{justify-content:space-between;color:var(--muted);font-size:14px;min-height:44px;padding:0 2px}
 .pick.on i{background:var(--ok);border-color:var(--ok);box-shadow:inset 0 0 0 3px var(--card)}
 .pick small{color:var(--muted)}
-.pick.off{opacity:.5;cursor:default}.pick.off i{border-style:dashed}
+.pick.off{opacity:.5;cursor:default}
+.mscroll:not(.srch) .pfo{display:none}#mbox .grp.pg[data-g]{cursor:pointer;user-select:none}
+h3.pttl{display:flex;align-items:center;justify-content:space-between;gap:8px}h3.pttl .pfold{width:40px;height:40px;margin:-6px -6px -6px 0}.pick.off i{border-style:dashed}
 #catSel{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 8px;background:var(--card);max-width:42%}
 .dayh{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;margin:8px 0 4px;padding:0 4px;font-size:var(--fsH);font-weight:700;color:var(--ink);text-align:left;border-bottom:1px solid var(--line)}
 .dayh span:first-child{flex:1}
@@ -424,7 +426,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.03',APP_DATE='14.12.2026';
+const APP_VERSION='3.04',APP_DATE='14.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1011,6 +1013,7 @@ function planTitle(k,today){if(k==='z')return 'Без даты';const d=k.slice(
 // Поиск и фильтр категории показывают все задачи списком по датам.
 // «План»: что раскрыто — дни (d:<дата>), «На неделю» (w:<неделя>), «Позже», «Без даты»; по умолчанию всё свёрнуто, запоминается
 let laterKeys=[];
+let planFold=(()=>{try{const a=JSON.parse(lsGet('planner.planFold')||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}})();   // свёрнутые разделы в «Спланировать»
 const laterSort=(a,b)=>a[0]!==b[0]?(a[0]==='w'?-1:1):a.slice(1)<b.slice(1)?-1:1;   // «Позже»: сначала недели (они ближе), потом месяцы — «w2027-01-11» раньше «m2027-01»   // группы внутри «Позже» (недели и месяцы) — для «Раскрыть все»
 let planOpen=(()=>{try{return JSON.parse(lsGet('planner.planOpen')||'{}')||{};}catch(e){return {};}})();
 function savePlanOpen(){const t=todayStr(),ws=weekStartOf(t),o={};for(const [k,v] of Object.entries(planOpen)){if(k.startsWith('d:')&&k.slice(2)<t)continue;if(k.startsWith('W:')){if(k.slice(2)>=ws)o[k]=!!v;continue;}if(v)o[k]=true;}planOpen=o;lsSet('planner.planOpen',JSON.stringify(o));}
@@ -1517,9 +1520,8 @@ function planCands(target,today){const ws=weekStartOf(today),nws=addDays(ws,7),l
     let f=null;
     if(target==='today')f=now?'here':null;
     else if(toDay)f=!now&&c.E===tm?'here':null;
-    else{const wk=sc.type==='week'?(sc.week<=ws?ws:sc.week):null;
-      if((wk&&wk===t0)||(!wk&&c.E&&c.E>=t0&&c.E<=t1&&!(s==='od'))||(target==='week'&&s==='day'))f='here';
-      else if(isRepeat(it))f='rep';else if(!['none','once','week'].includes(sc.type))f='per';}
+    else if(g===(target==='week'?'Эта неделя':'Следующая неделя'))f='here';   // серым — только раздел самой выбранной недели; из «Сегодня» и «Ближайших дней» на неделю перенести можно
+    else if(isRepeat(it))f='rep';else if(!['none','once','week'].includes(sc.type))f='per';
     cand.push([it,g,f]);}
   cand.sort((a,b)=>G.indexOf(a[1])-G.indexOf(b[1])||((calc(a[0],today).E||'9')<(calc(b[0],today).E||'9')?-1:1));
   for(const it of doneSuggest())cand.push([it,'Без даты',null]);   // выполненные ранее — в конце «Без даты»
@@ -1539,7 +1541,7 @@ async function copyDone(it,target,date){const now=Date.now(),n={id:uid(),kind:'t
   if(target&&target!=='none')await moveTo(n,target,date);await saveItem(n);return n;}
 async function planDay(target){target=PLAN_T[target]?target:'today';planDate=null;const today=todayStr(),picked=new Set(),fresh=[];   // fresh — новые дела, набранные прямо здесь
   const ok=await modal((box,close)=>{box.classList.add('edit');
-    box.innerHTML=`<h3>Спланировать</h3><div class="seg s-tgt" style="flex:none;margin:0 0 8px">${Object.keys(PLAN_T).map(k=>`<button data-v="${k}">${PLAN_T[k][0]}</button>`).join('')}<label data-v="date" class="pdt" title="Другая дата"><span class="pdtl">${ic('cal')}</span><input type="date" class="pdti" aria-label="Другая дата"></label></div>
+    box.innerHTML=`<h3 class="pttl">Спланировать<button class="ibtn pfold"></button></h3><div class="seg s-tgt" style="flex:none;margin:0 0 8px">${Object.keys(PLAN_T).map(k=>`<button data-v="${k}">${PLAN_T[k][0]}</button>`).join('')}<label data-v="date" class="pdt" title="Другая дата"><span class="pdtl">${ic('cal')}</span><input type="date" class="pdti" aria-label="Другая дата"></label></div>
       <div class="pqrow"><input type="search" class="pq" placeholder="Найти или новое дело" enterkeyhint="done"><button class="pqadd" aria-label="Новое дело" title="Новое дело">+</button></div><div class="mscroll"></div>
       <div class="mbar"><button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok"></button></div>`;
     const tl=()=>target==='date'?'На '+(planDate<addDays(today,330)?fmtDay(planDate,today).replace(/ \d{4}$/,''):fmtDay(planDate,today)):PLAN_T[target][1];
@@ -1551,13 +1553,13 @@ async function planDay(target){target=PLAN_T[target]?target:'today';planDate=nul
       if(ex){picked.add(ex.dataset.id);q.value='';if(nf!==true){draw(true);q.focus();}return;}if(!fresh.some(x=>normText(x)===normText(t)))fresh.push(t);q.value='';if(nf!==true){draw(true);q.focus();}};
     box.querySelector('.pqadd').addEventListener('pointerdown',e=>e.preventDefault());
     box.querySelector('.pqadd').onclick=()=>{const q=box.querySelector('.pq');if(q.value.trim())return addFresh();q.placeholder='Новое дело — введите и нажмите «Готово»';q.focus();};
-    const filt=()=>{const v=box.querySelector('.pq').value.trim().toLowerCase(),na=box.querySelector('.pnew-add');
+    const filt=()=>{const v=box.querySelector('.pq').value.trim().toLowerCase(),na=box.querySelector('.pnew-add');box.querySelector('.mscroll').classList.toggle('srch',!!v);   // при поиске свёрнутые разделы тоже ищутся
       if(na){const exact=v&&([...box.querySelectorAll('.mscroll [data-t]')].some(b=>b.dataset.t===v)||fresh.some(x=>x.toLowerCase()===v));na.classList.toggle('hidden',!v||exact);na.querySelector('b').textContent=box.querySelector('.pq').value.trim();}box.querySelectorAll('.mscroll [data-t]').forEach(b=>b.classList.toggle('hidden',!!v&&!b.dataset.t.includes(v)));
       box.querySelectorAll('.pg').forEach(g=>{let n=g.nextElementSibling,any=false;while(n&&!n.classList.contains('pg')){if(!n.classList.contains('hidden'))any=true;n=n.nextElementSibling;}g.classList.toggle('hidden',!any);});};
     const draw=keep=>{if(!keep)picked.clear();box.querySelectorAll('.s-tgt [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===target));
       const cand=planCands(target,today);let h='',last='';
       const HERE={today:'уже на сегодня',tomorrow:'уже на завтра',week:'уже на этой неделе',nextweek:'уже на след. неделе',date:'уже на эту дату'};
-      for(const [it,g,f] of cand){if(g!==last){h+=`<div class="grp pg">${g}</div>`;last=g;}
+      for(const [it,g,f] of cand){if(g!==last){h+=`<div class="grp pg" data-g="${g}">${g}</div>`;last=g;}
         const c=calc(it,today),cd=isDoneSugg(it)?closedDay(it):null;
         if(cd||g==='Без даты'){h+=`<div class="pw" data-t="${esc(it.text.toLowerCase())}"><button class="pick${picked.has(it.id)?' on':''}" data-id="${esc(it.id)}"${cd?' data-copy="1"':''}><i></i><span>${esc(it.text)}${cd?`<em class="dbg">✓ сделано ${esc(fmtDay(cd,today))}</em>`:''}</span></button><button class="pe" data-id="${esc(it.id)}" aria-label="Изменить текст">${ic('edit')}</button><button class="px" data-id="${esc(it.id)}" aria-label="Убрать из списка">${ic('x')}</button></div>`;continue;}
         if(f){h+=`<button class="pick off" disabled data-t="${esc(it.text.toLowerCase())}"><i></i><span>${esc(it.text)}<small> · ${f==='here'?HERE[target]:f==='rep'?'повтор — через «Перенести»':'период — через «Перенести»'}</small></span></button>`;continue;}
@@ -1565,7 +1567,12 @@ async function planDay(target){target=PLAN_T[target]?target:'today';planDate=nul
       h=`<button class="pnew-add hidden">+ Новое дело «<b></b>»</button>`+(fresh.length?`<div class="grp pg">Новые</div>`+fresh.map((t,i)=>`<div class="pw pfr"><button class="pick on" data-fr="${i}"><i></i><span>${esc(t)}</span></button><button class="px" data-fr="${i}" aria-label="Убрать">${ic('x')}</button></div>`).join(''):'')+(h||(fresh.length?'':'<p class="note">Дел пока нет. Новое дело можно написать в поле сверху.</p>'));
       const m=box.querySelector('.mscroll');m.innerHTML=h;m.scrollTop=0;
       // у заголовков разделов — число дел
-      m.querySelectorAll('.pg').forEach(g=>{let n=0;for(let e=g.nextElementSibling;e&&!e.classList.contains('pg');e=e.nextElementSibling)if(e.matches('.pick,.pw'))n++;g.innerHTML=`<span>${g.textContent}</span><span class="n">${n}</span>`;});
+      m.querySelectorAll('.pg').forEach(g=>{let n=0;const k=g.dataset.g,cl=k&&planFold.includes(k);for(let e=g.nextElementSibling;e&&!e.classList.contains('pg');e=e.nextElementSibling){if(e.matches('.pick,.pw'))n++;if(k)e.classList.toggle('pfo',cl);}
+        g.innerHTML=`<span>${k?(cl?'▸ ':'▾ '):''}${g.textContent}</span><span class="n">${n}</span>`;if(k)g.onclick=()=>{planFold=cl?planFold.filter(x=>x!==k):[...planFold,k];lsSet('planner.planFold',JSON.stringify(planFold));draw(true);};});
+      // свернуть/развернуть все разделы
+      const gs=[...m.querySelectorAll('.pg[data-g]')].map(g=>g.dataset.g),allO=gs.every(k=>!planFold.includes(k)),fb=box.querySelector('.pfold');
+      fb.innerHTML=ic(allO?'collapse':'fold');fb.title=fb.ariaLabel=allO?'Свернуть все':'Раскрыть все';fb.classList.toggle('hidden',!gs.length);
+      fb.onclick=()=>{planFold=allO?gs:[];lsSet('planner.planFold',JSON.stringify(planFold));draw(true);};
       m.querySelector('.pnew-add').onclick=addFresh;
       m.querySelectorAll('.pfr .px').forEach(b=>b.onclick=()=>{fresh.splice(+b.dataset.fr,1);draw(true);});
       m.querySelectorAll('.pfr .pick').forEach(b=>b.onclick=()=>{fresh.splice(+b.dataset.fr,1);draw(true);});
