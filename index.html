@@ -423,7 +423,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.01',APP_DATE='14.12.2026';
+const APP_VERSION='3.02',APP_DATE='14.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1009,7 +1009,8 @@ function planTitle(k,today){if(k==='z')return 'Без даты';const d=k.slice(
 // «План»: эта и следующая неделя по дням (касание дня — новая задача на этот день), дальше «Позже» и «Без даты».
 // Поиск и фильтр категории показывают все задачи списком по датам.
 // «План»: что раскрыто — дни (d:<дата>), «На неделю» (w:<неделя>), «Позже», «Без даты»; по умолчанию всё свёрнуто, запоминается
-let laterKeys=[];   // группы внутри «Позже» (недели и месяцы) — для «Раскрыть все»
+let laterKeys=[];
+const laterSort=(a,b)=>a[0]!==b[0]?(a[0]==='w'?-1:1):a.slice(1)<b.slice(1)?-1:1;   // «Позже»: сначала недели (они ближе), потом месяцы — «w2027-01-11» раньше «m2027-01»   // группы внутри «Позже» (недели и месяцы) — для «Раскрыть все»
 let planOpen=(()=>{try{return JSON.parse(lsGet('planner.planOpen')||'{}')||{};}catch(e){return {};}})();
 function savePlanOpen(){const t=todayStr(),ws=weekStartOf(t),o={};for(const [k,v] of Object.entries(planOpen)){if(k.startsWith('d:')&&k.slice(2)<t)continue;if(k.startsWith('W:')){if(k.slice(2)>=ws)o[k]=!!v;continue;}if(v)o[k]=true;}planOpen=o;lsSet('planner.planOpen',JSON.stringify(o));}
 function togglePlan(k){planOpen[k]=!planOpen[k];savePlanOpen();renderAll();}
@@ -1046,7 +1047,7 @@ function renderAll(){const today=todayStr(),q=searchQ.trim().toLowerCase();
     if(later.length){const lim=addDays(weekStartOf(addDays(today,28)),7),B={};   // граница — по целым неделям, около месяца вперёд
       for(const it of later){const sc=it.schedule||{type:'none'},d=sc.type==='week'&&!it.snoozedUntil?sc.week:planKey(it,today).slice(0,10);
         const k=d<lim?'w'+weekStartOf(d):'m'+d.slice(0,7);(B[k]=B[k]||[]).push(it);}
-      const ks=Object.keys(B).sort((a,b)=>a.slice(1)<b.slice(1)?-1:1);laterKeys=ks.map(k=>'L:'+k);
+      const ks=Object.keys(B).sort(laterSort);laterKeys=ks.map(k=>'L:'+k);
       h+=`<div class="grp tg" data-tg="later">${planOpen.later?'▾':'▸'} Позже<span class="n">${later.length}</span></div>`;
       if(planOpen.later)for(const k of ks){const l=B[k].sort(byDate(today)),K='L:'+k,o=!!planOpen[K];let title;
         if(k[0]==='w'){const a=k.slice(1),b=addDays(a,6);title=a.slice(5,7)===b.slice(5,7)?`${+a.slice(8)}–${+b.slice(8)} ${MONF[+b.slice(5,7)-1]}`:`${+a.slice(8)} ${MON[+a.slice(5,7)-1]} – ${+b.slice(8)} ${MONF[+b.slice(5,7)-1]}`;}
@@ -1540,12 +1541,13 @@ async function planDay(target){target=PLAN_T[target]?target:'today';planDate=nul
     box.innerHTML=`<h3>Спланировать</h3><div class="seg s-tgt" style="flex:none;margin:0 0 8px">${Object.keys(PLAN_T).map(k=>`<button data-v="${k}">${PLAN_T[k][0]}</button>`).join('')}<label data-v="date" class="pdt" title="Другая дата"><span class="pdtl">${ic('cal')}</span><input type="date" class="pdti" aria-label="Другая дата"></label></div>
       <div class="pqrow"><input type="search" class="pq" placeholder="Найти или новое дело" enterkeyhint="done"><button class="pqadd" aria-label="Новое дело" title="Новое дело">+</button></div><div class="mscroll"></div>
       <div class="mbar"><button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok"></button></div>`;
-    const tl=()=>target==='date'?'На '+fmtDay(planDate,today):PLAN_T[target][1];
-    const okb=box.querySelector('[data-a=ok]'),lab=()=>{const n=picked.size+fresh.length;okb.textContent=tl()+(n?` (${n})`:'');const pb=box.querySelector('.pdtl');if(pb)pb.innerHTML=target==='date'&&planDate?esc(dm(planDate)):ic('cal');};
+    const tl=()=>target==='date'?'На '+(planDate<addDays(today,330)?fmtDay(planDate,today).replace(/ \d{4}$/,''):fmtDay(planDate,today)):PLAN_T[target][1];
+    const pend=()=>{const v=box.querySelector('.pq').value.trim().toLowerCase();return v&&![...box.querySelectorAll('.mscroll [data-t]')].some(e=>e.dataset.t.includes(v))&&!fresh.some(x=>x.toLowerCase()===v)?1:0;};   // набранный текст, которого нет среди дел, — нижняя кнопка добавит его сама (если что-то нашлось — это был поиск)
+    const okb=box.querySelector('[data-a=ok]'),lab=()=>{const n=picked.size+fresh.length+pend();okb.textContent=tl()+(n?` (${n})`:'');const pb=box.querySelector('.pdtl');if(pb)pb.innerHTML=target==='date'&&planDate?esc(dm(planDate)):ic('cal');};
     // поле сверху: ищет среди дел; если такого нет — «+ Новое дело «…»» (Enter или нажатие), оно сразу отмечено
-    const addFresh=()=>{const q=box.querySelector('.pq'),t=q.value.trim();if(!t)return;
+    const addFresh=nf=>{const q=box.querySelector('.pq'),t=q.value.trim();if(!t)return;
       const ex=[...box.querySelectorAll('.mscroll .pick[data-id]')].find(b=>(b.dataset.t||b.closest('[data-t]')&&b.closest('[data-t]').dataset.t)===t.toLowerCase());   // такое дело уже есть — просто отметить его
-      if(ex){picked.add(ex.dataset.id);q.value='';draw(true);q.focus();return;}if(!fresh.some(x=>normText(x)===normText(t)))fresh.push(t);q.value='';draw(true);q.focus();};
+      if(ex){picked.add(ex.dataset.id);q.value='';if(nf!==true){draw(true);q.focus();}return;}if(!fresh.some(x=>normText(x)===normText(t)))fresh.push(t);q.value='';if(nf!==true){draw(true);q.focus();}};
     box.querySelector('.pqadd').addEventListener('pointerdown',e=>e.preventDefault());
     box.querySelector('.pqadd').onclick=()=>{const q=box.querySelector('.pq');if(q.value.trim())return addFresh();q.placeholder='Новое дело — введите и нажмите «Готово»';q.focus();};
     const filt=()=>{const v=box.querySelector('.pq').value.trim().toLowerCase(),na=box.querySelector('.pnew-add');
@@ -1581,9 +1583,9 @@ async function planDay(target){target=PLAN_T[target]?target:'today';planDate=nul
     const pre=()=>{if(!di.value)di.value=planDate||addDays(today,14);};di.addEventListener('pointerdown',pre);di.addEventListener('focus',pre);
     di.addEventListener('click',()=>{if(isPC())try{di.showPicker();}catch(e){}});di.addEventListener('change',setD);di.addEventListener('input',setD);
     box.querySelectorAll('.s-tgt button').forEach(b=>b.onclick=()=>{if(b.dataset.v!==target){target=b.dataset.v;draw();}});
-    box.querySelector('.pq').oninput=filt;draw();
+    box.querySelector('.pq').oninput=()=>{filt();lab();};draw();
     box.querySelector('.pq').addEventListener('keydown',e=>{if(isEnter(e)){e.preventDefault();addFresh();}});
-    box.querySelector('[data-a=c]').onclick=()=>close(false);okb.onclick=()=>close(true);});
+    box.querySelector('[data-a=c]').onclick=()=>close(false);okb.onclick=()=>{if(pend())addFresh(true);close(true);};});
   if(!ok||!(picked.size+fresh.length))return;const befores=[],made=[],pd=target==='date'?planDate:null;
   for(const t of fresh){const now=Date.now(),n={id:uid(),kind:'task',text:t,note:'',category:null,schedule:{type:'none'},remindBefore:0,remindTime:null,done:{},archived:false,created:now,updated:now,telegram:tgDefault()};
     await moveTo(n,target,pd);await saveItem(n);made.push(n.id);}
