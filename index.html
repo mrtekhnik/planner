@@ -325,7 +325,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg button{min-height:44px;padding:0 12px;border-radius:10px;background:var(--soft);font-size:14px;font-weight:600}
 .seg button.on{background:var(--accent);color:#fff}
-.s-tgt{flex-wrap:nowrap;position:relative;gap:3px}.s-tgt button{flex:1 1 auto;min-width:0;padding:0 3px;white-space:nowrap;font-size:min(var(--fs),14px)}.s-tgt .pdt{flex:0 0 auto;min-width:38px;padding:0 5px}.s-tgt .pdt svg{width:20px;height:20px}.s-tgt .pdti{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none}
+.s-tgt{flex-wrap:nowrap;position:relative;gap:3px}.s-tgt button{flex:1 1 auto;min-width:0;padding:0 3px;white-space:nowrap;font-size:min(var(--fs),14px)}.s-tgt .pdt{flex:0 0 auto;min-width:38px;padding:0 5px}.s-tgt .pdt svg{width:20px;height:20px}.s-tgt .pdt{position:relative;display:flex;align-items:center;justify-content:center;border-radius:10px;background:var(--soft);color:var(--ink);font-weight:600;font-size:min(var(--fs),14px);cursor:pointer;min-height:38px}.s-tgt .pdt.on{background:var(--accent);color:#fff}.s-tgt .pdti{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;margin:0;cursor:pointer}
 .wds{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .wds button{height:44px;border-radius:10px;background:var(--soft);font-weight:600;font-size:14px}
 .wds button.on{background:var(--accent);color:#fff}
@@ -423,7 +423,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.00',APP_DATE='14.12.2026';
+const APP_VERSION='3.01',APP_DATE='14.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1537,11 +1537,11 @@ async function copyDone(it,target,date){const now=Date.now(),n={id:uid(),kind:'t
   if(target&&target!=='none')await moveTo(n,target,date);await saveItem(n);return n;}
 async function planDay(target){target=PLAN_T[target]?target:'today';planDate=null;const today=todayStr(),picked=new Set(),fresh=[];   // fresh — новые дела, набранные прямо здесь
   const ok=await modal((box,close)=>{box.classList.add('edit');
-    box.innerHTML=`<h3>Спланировать</h3><div class="seg s-tgt" style="flex:none;margin:0 0 8px">${Object.keys(PLAN_T).map(k=>`<button data-v="${k}">${PLAN_T[k][0]}</button>`).join('')}<button data-v="date" class="pdt" aria-label="Другая дата" title="Другая дата">${ic('cal')}</button><input type="date" class="pdti" tabindex="-1" aria-hidden="true"></div>
+    box.innerHTML=`<h3>Спланировать</h3><div class="seg s-tgt" style="flex:none;margin:0 0 8px">${Object.keys(PLAN_T).map(k=>`<button data-v="${k}">${PLAN_T[k][0]}</button>`).join('')}<label data-v="date" class="pdt" title="Другая дата"><span class="pdtl">${ic('cal')}</span><input type="date" class="pdti" aria-label="Другая дата"></label></div>
       <div class="pqrow"><input type="search" class="pq" placeholder="Найти или новое дело" enterkeyhint="done"><button class="pqadd" aria-label="Новое дело" title="Новое дело">+</button></div><div class="mscroll"></div>
       <div class="mbar"><button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok"></button></div>`;
     const tl=()=>target==='date'?'На '+fmtDay(planDate,today):PLAN_T[target][1];
-    const okb=box.querySelector('[data-a=ok]'),lab=()=>{const n=picked.size+fresh.length;okb.textContent=tl()+(n?` (${n})`:'');const pb=box.querySelector('.pdt');if(pb)pb.innerHTML=target==='date'&&planDate?esc(dm(planDate)):ic('cal');};
+    const okb=box.querySelector('[data-a=ok]'),lab=()=>{const n=picked.size+fresh.length;okb.textContent=tl()+(n?` (${n})`:'');const pb=box.querySelector('.pdtl');if(pb)pb.innerHTML=target==='date'&&planDate?esc(dm(planDate)):ic('cal');};
     // поле сверху: ищет среди дел; если такого нет — «+ Новое дело «…»» (Enter или нажатие), оно сразу отмечено
     const addFresh=()=>{const q=box.querySelector('.pq'),t=q.value.trim();if(!t)return;
       const ex=[...box.querySelectorAll('.mscroll .pick[data-id]')].find(b=>(b.dataset.t||b.closest('[data-t]')&&b.closest('[data-t]').dataset.t)===t.toLowerCase());   // такое дело уже есть — просто отметить его
@@ -1551,7 +1551,7 @@ async function planDay(target){target=PLAN_T[target]?target:'today';planDate=nul
     const filt=()=>{const v=box.querySelector('.pq').value.trim().toLowerCase(),na=box.querySelector('.pnew-add');
       if(na){const exact=v&&([...box.querySelectorAll('.mscroll [data-t]')].some(b=>b.dataset.t===v)||fresh.some(x=>x.toLowerCase()===v));na.classList.toggle('hidden',!v||exact);na.querySelector('b').textContent=box.querySelector('.pq').value.trim();}box.querySelectorAll('.mscroll [data-t]').forEach(b=>b.classList.toggle('hidden',!!v&&!b.dataset.t.includes(v)));
       box.querySelectorAll('.pg').forEach(g=>{let n=g.nextElementSibling,any=false;while(n&&!n.classList.contains('pg')){if(!n.classList.contains('hidden'))any=true;n=n.nextElementSibling;}g.classList.toggle('hidden',!any);});};
-    const draw=keep=>{if(!keep)picked.clear();box.querySelectorAll('.s-tgt button').forEach(b=>b.classList.toggle('on',b.dataset.v===target));
+    const draw=keep=>{if(!keep)picked.clear();box.querySelectorAll('.s-tgt [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===target));
       const cand=planCands(target,today);let h='',last='';
       for(const [it,g] of cand){if(g!==last){h+=`<div class="grp pg">${g}</div>`;last=g;}
         const c=calc(it,today),cd=isDoneSugg(it)?closedDay(it):null;
@@ -1576,9 +1576,11 @@ async function planDay(target){target=PLAN_T[target]?target:'today';planDate=nul
         w.removeAttribute('data-t');w.className='pw gone';w.innerHTML=`<span>«${esc(it.text)}» ${dn?'убрано из списка':'удалено'}</span><button class="lnk sm">Вернуть</button>`;
         w.querySelector('button').onclick=async()=>{await undo();render();draw(true);};});
       lab();filt();};
-    const di=box.querySelector('.pdti');di.min=addDays(today,1);
-    di.onchange=()=>{if(!isDate(di.value))return;planDate=di.value;target='date';draw();};
-    box.querySelectorAll('.s-tgt button').forEach(b=>b.onclick=()=>{if(b.dataset.v==='date'){di.value=planDate||addDays(today,14);try{di.showPicker();}catch(e){di.focus();di.click();}return;}if(b.dataset.v!==target){target=b.dataset.v;draw();}});
+    // 📅 — настоящее поле даты поверх кнопки: касание открывает системный выбор (при открытой клавиатуре — сначала она закрывается, см. touchstart в #mbox)
+    const di=box.querySelector('.pdti'),setD=()=>{if(!isDate(di.value)||di.value<di.min)return;planDate=di.value;target='date';draw(true);};di.min=addDays(today,1);
+    const pre=()=>{if(!di.value)di.value=planDate||addDays(today,14);};di.addEventListener('pointerdown',pre);di.addEventListener('focus',pre);
+    di.addEventListener('click',()=>{if(isPC())try{di.showPicker();}catch(e){}});di.addEventListener('change',setD);di.addEventListener('input',setD);
+    box.querySelectorAll('.s-tgt button').forEach(b=>b.onclick=()=>{if(b.dataset.v!==target){target=b.dataset.v;draw();}});
     box.querySelector('.pq').oninput=filt;draw();
     box.querySelector('.pq').addEventListener('keydown',e=>{if(isEnter(e)){e.preventDefault();addFresh();}});
     box.querySelector('[data-a=c]').onclick=()=>close(false);okb.onclick=()=>close(true);});
