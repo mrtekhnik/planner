@@ -360,7 +360,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 #mbox.edit .mbar{padding-top:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}#mbox.edit .mbar .btn{min-height:42px}
 .rs b{margin-right:6px}
 #remList .grp.tg .plus,#remList .dayh .plus{margin-left:auto}#remList .grp.tg .n{margin-right:auto}#remList .grp.tg .plus{color:var(--accent);font-size:22px;font-weight:600;width:40px;height:36px;display:flex;align-items:center;justify-content:center}
-.rgm{width:36px;height:36px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--accent)}.rgm svg{width:18px;height:18px}.rsl{cursor:pointer}.rsl .rck{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center}.rsl .rck i{width:var(--chkS);height:var(--chkS);border:2px solid var(--chk);border-radius:6px;display:flex;align-items:center;justify-content:center}
+.rgnew{margin-top:14px}.rgh.rge span:first-child{color:var(--muted)}.rgm{width:36px;height:36px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--accent)}.rgm svg{width:18px;height:18px}.rsl{cursor:pointer}.rsl .rck{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center}.rsl .rck i{width:var(--chkS);height:var(--chkS);border:2px solid var(--chk);border-radius:6px;display:flex;align-items:center;justify-content:center}
 .rsl.on .rck i{background:var(--ok);border-color:var(--ok);color:#fff}.rsl.on .rck svg.i{width:18px;height:18px;stroke-width:3}.rsl .dn-t{padding-left:2px}.rsl.on .dn-t,.rsl.past .dn-t{color:var(--muted)}.rsl b{margin-right:6px}
 .rtr{cursor:pointer}.rtr .rmeta,.dnr .rmeta{display:block;color:var(--muted);font-size:var(--fsS);margin-top:2px}.rnote .dn-t{color:var(--muted);cursor:default;font-size:var(--fsS)}.rs.past:not(.on) span{color:var(--muted)}
 .rr{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:6px;font-size:16px}
@@ -423,7 +423,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.98',APP_DATE='14.12.2026';
+const APP_VERSION='2.99',APP_DATE='14.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1130,12 +1130,15 @@ function updFold(){const fb=$('#foldBtn');let all=null;
 async function addToList(l,text){const now=Date.now(),o=Math.max(0,...items.filter(x=>x.list===l).map(x=>x.order|0))+1000;
   await saveItem({id:uid(),kind:'task',text,note:'',category:null,list:l,schedule:{type:'none'},remindBefore:0,remindTime:null,done:{},archived:false,created:now,updated:now,telegram:false,order:o});}
 async function listMenu(n){const l=listNames(),i=l.indexOf(n),cnt=items.filter(it=>it.list===n&&!it.archived).length;
-  const k=await choose(n,'',[{k:'ren',l:'Переименовать'},...(i>0?[{k:'up',l:'Выше'}]:[]),...(i<l.length-1?[{k:'down',l:'Ниже'}]:[]),{k:'del',l:cnt?'Удалить (сначала уберите пункты)':'Удалить список'}]);
+  const k=await choose(n,'',[{k:'ren',l:'Переименовать'},...(i>0?[{k:'up',l:'Выше'}]:[]),...(i<l.length-1?[{k:'down',l:'Ниже'}]:[]),{k:'del',l:cnt?`Удалить список и ${cnt} ${plural(cnt,'пункт','пункта','пунктов')}`:'Удалить список'}]);
   if(!k)return;
   if(k==='ren'){const t=await askText('Название списка',n,'',true);if(!t||t===n)return;if(l.includes(t)){toast('Такой список уже есть');return;}
     for(const it of items.filter(x=>x.list===n)){it.list=t;await saveItem(it);}l[i]=t;settings.lists=l;}
   else if(k==='up'||k==='down'){const j=k==='up'?i-1:i+1;[l[i],l[j]]=[l[j],l[i]];settings.lists=l;}
-  else if(k==='del'){if(cnt){toast('В списке есть пункты');return;}l.splice(i,1);settings.lists=l;}
+  else if(k==='del'){const its=items.filter(x=>x.list===n&&!x.archived);
+    if(its.length&&!await confirmBox(`Удалить список «${n}»?`,`Вместе с ним удалятся ${its.length} ${plural(its.length,'пункт','пункта','пунктов')}. Можно отменить сразу после удаления.`,'Удалить',true))return;
+    const before=its.map(clone),pos=i;for(const it of its)await removeItem(it.id);l.splice(i,1);settings.lists=l;await saveSettings();renderLists();
+    showUndo(`Список «${n}» удалён`,async()=>{for(const b of before)await putRaw(b);const l2=listNames().filter(x=>x!==n);l2.splice(pos,0,n);settings.lists=l2;await saveSettings();render();});return;}
   await saveSettings();renderLists();}
 // «Без даты» — склад записей: невыполненные без срока и выполненные ранее, у всех одинаково: нажатие — окно «Дело», × и стрелка «Запланировать»
 function doneRowHTML(it,today){const cd=isDoneSugg(it)?closedDay(it):null;return `<div class="dnr${cd?'':' open'}" data-id="${esc(it.id)}">${selMode&&cd?`<span class="hdl" aria-label="Перетащить">${ic('grip')}</span><span class="chk-ph"></span>`:''}<span class="dn-t">${esc(it.text)}${cd?`<em class="dbg">✓ сделано ${esc(fmtDay(cd,today))}</em>`:(it.moves|0)>=5?`<small class="od" title="Сколько раз переносили"> ⇥${it.moves}</small>`:''}</span><button class="dn-x" aria-label="Убрать из списка">${ic('x')}</button><button class="dn-take" aria-label="Запланировать">${ic('move')}</button></div>`;}
@@ -1194,7 +1197,8 @@ function renderRem(){const today=todayStr(),act=items.filter(it=>!it.archived&&i
   const trRow=it=>{const n=remNext(it,today);return `<div class="dnr rtr" data-id="${esc(it.id)}"><span class="dn-t">${esc(it.text)}<small class="rmeta">${esc(remWhen(it))}${n&&n!==today?` · ближайшее ${esc(fmtDay(n,today))}`:''}${it.telegram===true?'':' · без Telegram'}</small></span></div>`;};
   const folder=(key,title,cnt,add)=>`<div class="grp tg rfold" data-rk="${key}">${arw(key)} ${title}<span class="n">${cnt}</span>${add?`<button class="plus" data-radd="${add}" aria-label="Новое напоминание">+</button>`:''}</div>`;
   const groups=(kind,list,row)=>{const free=list.filter(it=>!it.rgroup),by={};for(const it of list)if(it.rgroup)(by[it.rgroup]=by[it.rgroup]||[]).push(it);
-    let x=free.map(row).join('');for(const g of Object.keys(by).sort((a,b)=>a.localeCompare(b,'ru'))){const k='g:'+kind+':'+g;
+    for(const g of items.filter(x=>isRGrp(x)&&!x.archived&&x.rem===kind))if(!by[g.text]&&!list.some(it=>it.rgroup===g.text))by[g.text]=[];
+    let x=free.map(row).join('');for(const g of Object.keys(by).sort((a,b)=>a.localeCompare(b,'ru'))){const k='g:'+kind+':'+g;if(!by[g].length){x+=`<div class="dayh wi rgh rge" data-rk="${esc(k)}" data-c="0"><span>${esc(g)}</span><span class="n">0</span><button class="plus" data-radd="${kind}" data-g="${esc(g)}" aria-label="Новое напоминание в группе «${esc(g)}»">+</button><button class="rgm" data-rg="${esc(g)}" aria-label="Группа: действия">${ic('dots')}</button></div>`;continue;}
       x+=`<div class="dayh wi rgh" data-rk="${esc(k)}" data-c="${by[g].length}"><span>${arw(k)} ${esc(g)}</span><span class="n">${by[g].length}</span><button class="plus" data-radd="${kind}" data-g="${esc(g)}" aria-label="Новое напоминание в группе «${esc(g)}»">+</button><button class="rgm" data-rg="${esc(g)}" aria-label="Группа: действия">${ic('dots')}</button></div>`+(isO(k)?by[g].map(row).join(''):'');}
     return x;};
   let h='';
@@ -1202,12 +1206,14 @@ function renderRem(){const today=todayStr(),act=items.filter(it=>!it.archived&&i
     if(isO('today'))h+=n?slots.map(slotRow).join('')+dueToday.map(it=>rowHTML(it,today,'rem')).join(''):empty('На сегодня напоминаний нет');}
   const drOpen=dr.filter(it=>!isClosed(it)).sort((a,b)=>(calc(a,today).E||'9')<(calc(b,today).E||'9')?-1:1);
   h+=folder('due','До срока',drOpen.length,'due');
-  if(isO('due'))h+=drOpen.length?groups('due',drOpen,it=>rowHTML(it,today,'rem')):empty('Оплаты, подписки, токены: напомнить заранее, висит, пока не отмечено «Готово»');
+  const hasG=k=>items.some(x=>isRGrp(x)&&!x.archived&&x.rem===k);
+  if(isO('due'))h+=drOpen.length||hasG('due')?groups('due',drOpen,it=>rowHTML(it,today,'rem')):empty('Оплаты, подписки, токены: напомнить заранее, висит, пока не отмечено «Готово»');
   const trs=tr.slice().sort((a,b)=>a.text.localeCompare(b.text,'ru'));
   h+=folder('time','По времени',tr.length,'time');
-  if(isO('time'))h+=tr.length?groups('time',trs,trRow):empty('Одно или несколько времён в день. Пропущенное время сгорает');
+  if(isO('time'))h+=tr.length||hasG('time')?groups('time',trs,trRow):empty('Одно или несколько времён в день. Пропущенное время сгорает');
   h=h.replace(/<div class="(it|dnr)( |")/g,'<div class="$1 wi$2');
   const L=$('#remList');L.innerHTML=h;decoratePlan(L);
+  L.insertAdjacentHTML('beforeend','<button class="btn block rgnew">+ Новая группа</button>');L.querySelector('.rgnew').onclick=newRemGroup;
   L.insertAdjacentHTML('afterbegin',`<button id="remAdd" aria-label="Новое напоминание" title="Новое напоминание">${ic('plus')}</button>`);
   $('#remAdd').onclick=()=>editItem(null,null,{rem:'due'});
   L.querySelectorAll('.rsl').forEach(b=>b.onclick=()=>{const it=byId(b.dataset.id);if(it)toggleSlot(it,b.dataset.k);});
@@ -1218,15 +1224,32 @@ function renderRem(){const today=todayStr(),act=items.filter(it=>!it.archived&&i
     const k=b.dataset.rk;remOpen[k]=!isO(k);lsSet('planner.remOpen',JSON.stringify(remOpen));renderRem();});
   updFold();}
 // меню группы: переименовать (у всех напоминаний группы), убрать группу (напоминания остаются — без группы)
-async function remGroupMenu(g){const l=items.filter(it=>!it.archived&&it.rem&&it.rgroup===g);
+async function remGroupMenu(g){const l=items.filter(it=>!it.archived&&it.rem&&it.rgroup===g&&!isRGrp(it)),mk=items.filter(it=>isRGrp(it)&&it.text===g);
   const k=await choose(g,`${l.length} ${plural(l.length,'напоминание','напоминания','напоминаний')}`,[{k:'ren',l:'Переименовать'},{k:'del',l:'Убрать группу'}]);if(!k)return;
-  if(k==='ren'){const t=(await askText('Название группы',g,'',true)||'').trim();if(!t||t===g)return;for(const it of l){it.rgroup=t;await saveItem(it);}
+  if(k==='ren'){const t=(await askText('Название группы',g,'',true)||'').trim();if(!t||t===g)return;if(remGroups().includes(t)){toast('Такая группа уже есть');return;}for(const it of l){it.rgroup=t;await saveItem(it);}for(const m of mk){m.text=t;await saveItem(m);}
     for(const pre of ['g:due:','g:time:'])if((pre+g) in remOpen){remOpen[pre+t]=remOpen[pre+g];delete remOpen[pre+g];}lsSet('planner.remOpen',JSON.stringify(remOpen));toast('Переименовано');}
-  else{if(!await confirmBox('Убрать группу?',`«${g}»: напоминания останутся, но без группы`,'Убрать'))return;for(const it of l){delete it.rgroup;await saveItem(it);}toast('Группа убрана');}
+  else{if(l.length&&!await confirmBox('Убрать группу?',`«${g}»: напоминания останутся, но без группы`,'Убрать'))return;for(const it of l){delete it.rgroup;await saveItem(it);}for(const m of mk)await removeItem(m.id);toast('Группа убрана');}
   render();}
 let remOpen=(()=>{try{return JSON.parse(lsGet('planner.remOpen')||'{}')||{};}catch(e){return {};}})();
 // группы напоминаний — по уже заданным (общий список для «До срока» и «По времени»)
-const remGroups=()=>[...new Set(items.filter(it=>!it.archived&&it.rem&&it.rgroup).map(it=>it.rgroup))].sort((a,b)=>a.localeCompare(b,'ru'));
+const isRGrp=it=>it.kind==='rgroup';
+const remGroups=()=>[...new Set([...items.filter(it=>!it.archived&&it.rem&&it.rgroup&&!isRGrp(it)).map(it=>it.rgroup),...items.filter(it=>isRGrp(it)&&!it.archived).map(it=>it.text)])].sort((a,b)=>a.localeCompare(b,'ru'));
+// новая группа: название → папка («До срока» / «По времени») → какие напоминания сразу перенести (можно ни одного — будет пустая)
+async function newRemGroup(){const name=((await askText('Новая группа','','Например, «Выпуск токенов»',true))||'').trim();if(!name)return;
+  if(remGroups().includes(name)){toast('Такая группа уже есть');return;}
+  const kind=await choose(`«${name}»`,'В какой папке',[{k:'due',l:'До срока',cls:'pri'},{k:'time',l:'По времени'}]);if(!kind)return;
+  const now=Date.now();await saveItem({id:'rg-'+uid(),kind:'rgroup',rem:kind,text:name,note:'',category:null,schedule:{type:'none'},remindBefore:0,remindTime:null,done:{},archived:false,created:now,updated:now,telegram:false});
+  remOpen['g:'+kind+':'+name]=true;lsSet('planner.remOpen',JSON.stringify(remOpen));
+  const cand=items.filter(it=>!it.archived&&isTask(it)&&it.rem&&(kind==='time')===isTimeRem(it)&&it.rgroup!==name).sort((a,b)=>a.text.localeCompare(b.text,'ru'));
+  if(!cand.length){render();toast(`Группа «${name}» создана`);return;}
+  const picked=new Set();const ok=await modal((box,close)=>{box.classList.add('edit');
+    box.innerHTML=`<h3>В группу «${esc(name)}»</h3><p class="note" style="margin:0 0 6px">Отметьте напоминания, которые перенести. Можно ни одного — группа останется пустой.</p><div class="mscroll">${cand.map(it=>`<button class="pick" data-id="${esc(it.id)}"><i></i><span>${esc(it.text)}${it.rgroup?`<small> · сейчас в «${esc(it.rgroup)}»</small>`:''}</span></button>`).join('')}</div>
+      <div class="mbar"><button class="btn" data-a="c">Пустая группа</button><button class="btn pri" data-a="ok">Перенести</button></div>`;
+    const okb=box.querySelector('[data-a=ok]'),lab=()=>{okb.textContent='Перенести'+(picked.size?` (${picked.size})`:'');okb.disabled=!picked.size;};lab();
+    box.querySelectorAll('.pick').forEach(b=>b.onclick=()=>{const id=b.dataset.id;picked.has(id)?picked.delete(id):picked.add(id);b.classList.toggle('on',picked.has(id));lab();});
+    box.querySelector('[data-a=c]').onclick=()=>close(false);okb.onclick=()=>close(true);});
+  if(ok)for(const id of picked){const it=byId(id);if(it){it.rgroup=name;await saveItem(it);}}
+  render();toast(ok&&picked.size?`Перенесено в «${name}»: ${picked.size}`:`Группа «${name}» создана`);}
 function renderDone(){const today=todayStr(),l=items.filter(it=>!it.archived&&isTask(it)&&!isTimeRem(it)&&closedDay(it)&&(isOneOff(it)?isClosed(it):true))
     .sort((a,b)=>(closedDay(b)<closedDay(a)?-1:closedDay(b)>closedDay(a)?1:b.updated-a.updated));
   let h='',last='';for(const it of l){const d=closedDay(it);if(d!==last){h+=`<div class="grp"><span>${esc(planTitle(d+'d',today))}</span></div>`;last=d;}h+=rowHTML(it,today,'done');}
