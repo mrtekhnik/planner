@@ -426,7 +426,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.04',APP_DATE='14.12.2026';
+const APP_VERSION='3.05',APP_DATE='14.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1012,7 +1012,7 @@ function planTitle(k,today){if(k==='z')return 'Без даты';const d=k.slice(
 // «План»: эта и следующая неделя по дням (касание дня — новая задача на этот день), дальше «Позже» и «Без даты».
 // Поиск и фильтр категории показывают все задачи списком по датам.
 // «План»: что раскрыто — дни (d:<дата>), «На неделю» (w:<неделя>), «Позже», «Без даты»; по умолчанию всё свёрнуто, запоминается
-let laterKeys=[];
+let laterKeys=[],remHasDone=false;
 let planFold=(()=>{try{const a=JSON.parse(lsGet('planner.planFold')||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}})();   // свёрнутые разделы в «Спланировать»
 const laterSort=(a,b)=>a[0]!==b[0]?(a[0]==='w'?-1:1):a.slice(1)<b.slice(1)?-1:1;   // «Позже»: сначала недели (они ближе), потом месяцы — «w2027-01-11» раньше «m2027-01»   // группы внутри «Позже» (недели и месяцы) — для «Раскрыть все»
 let planOpen=(()=>{try{return JSON.parse(lsGet('planner.planOpen')||'{}')||{};}catch(e){return {};}})();
@@ -1127,7 +1127,7 @@ function updFold(){const fb=$('#foldBtn');let all=null;
     fb.onclick=()=>{const open=!all;for(const k of keys)planOpen[k]=open;savePlanOpen();renderAll();};}
   else if(!screen&&tab==='lists'){const l=listNames();all=l.every(n=>!listClosed[n]);
     fb.onclick=()=>{listClosed={};if(all)for(const n of l)listClosed[n]=true;lsSet('planner.listClosed',JSON.stringify(listClosed));renderLists();};}
-  else if(!screen&&tab==='rem'){const ks=['today','due','time',...items.filter(it=>!it.archived&&it.rem&&it.rgroup).map(it=>'g:'+(isTimeRem(it)?'time':'due')+':'+it.rgroup)],isO=k=>k in remOpen?!!remOpen[k]:true;all=ks.length?ks.every(isO):null;
+  else if(!screen&&tab==='rem'){const ks=['today','due','time',...(remHasDone?['tdone']:[]),...items.filter(it=>!it.archived&&it.rem&&it.rgroup).map(it=>'g:'+(isTimeRem(it)?'time':'due')+':'+it.rgroup)],isO=k=>k==='tdone'?!!remOpen[k]:k in remOpen?!!remOpen[k]:true;all=ks.length?ks.every(isO):null;
     fb.onclick=()=>{for(const k of ks)remOpen[k]=!all;lsSet('planner.remOpen',JSON.stringify(remOpen));renderRem();};}
   else if(!screen&&tab==='today'&&document.getElementById('doneTg')){all=showDone;
     fb.onclick=()=>{showDone=!showDone;lsSet('planner.showDone',showDone?'1':'0');renderToday();};}
@@ -1207,8 +1207,15 @@ function renderRem(){const today=todayStr(),act=items.filter(it=>!it.archived&&i
       x+=`<div class="dayh wi rgh" data-rk="${esc(k)}" data-c="${by[g].length}"><span>${arw(k)} ${esc(g)}</span><span class="n">${by[g].length}</span><button class="plus" data-radd="${kind}" data-g="${esc(g)}" aria-label="Новое напоминание в группе «${esc(g)}»">+</button><button class="rgm" data-rg="${esc(g)}" aria-label="Группа: действия">${ic('dots')}</button></div>`+(isO(k)?by[g].map(row).join(''):'');}
     return x;};
   let h='';
-  {const d=new Date(today+'T12:00:00'),n=slots.length+dueToday.length;h+=folder('today',`Сегодня · ${WD[wdOf(today)]}, ${d.getDate()} ${MONF[d.getMonth()]}`,n);
-    if(isO('today'))h+=n?slots.map(slotRow).join('')+dueToday.map(it=>rowHTML(it,today,'rem')).join(''):empty('На сегодня напоминаний нет');}
+  // «Сегодня»: невыполненные сверху; выполненные сегодня — свёрнутой строкой «✓ Выполнено (N)» (как в «Дне»); новая отметка раскрывает её один раз
+  {const d=new Date(today+'T12:00:00'),sOpen=slots.filter(x=>!x[1].done),sDone=slots.filter(x=>x[1].done),
+    dDone=dr.filter(it=>closedDay(it)===today&&!dueToday.includes(it)),n=sOpen.length+dueToday.length,nd=sDone.length+dDone.length;
+    const keys=[...sDone.map(x=>'s:'+x[1].key),...dDone.map(it=>'i:'+it.id)];let seen={};try{seen=JSON.parse(lsGet('planner.remDoneSeen')||'{}')||{};}catch(e){}
+    const old=seen.day===today?seen.keys||[]:[];if(keys.some(k=>!old.includes(k)))remOpen.tdone=true,lsSet('planner.remOpen',JSON.stringify(remOpen));
+    lsSet('planner.remDoneSeen',JSON.stringify({day:today,keys}));remHasDone=nd>0;
+    h+=folder('today',`Сегодня · ${WD[wdOf(today)]}, ${d.getDate()} ${MONF[d.getMonth()]}`,n);
+    if(isO('today')){h+=n?sOpen.map(slotRow).join('')+dueToday.map(it=>rowHTML(it,today,'rem')).join(''):empty(nd?'Всё сделано ✓':'На сегодня напоминаний нет');
+      if(nd){const o=!!remOpen.tdone;h+=`<div class="dayh wi rdone" data-rk="tdone" data-c="${nd}"><span>${o?'▾':'▸'} ✓ Выполнено</span><span class="n">${nd}</span></div>`+(o?sDone.map(slotRow).join('')+dDone.map(it=>rowHTML(it,today,'done')).join(''):'');}}}
   const drOpen=dr.filter(it=>!isClosed(it)).sort((a,b)=>(calc(a,today).E||'9')<(calc(b,today).E||'9')?-1:1);
   h+=folder('due','До срока',drOpen.length,'due');
   const hasG=k=>items.some(x=>isRGrp(x)&&!x.archived&&x.rem===k);
@@ -1226,7 +1233,7 @@ function renderRem(){const today=todayStr(),act=items.filter(it=>!it.archived&&i
   L.querySelectorAll('[data-rk]').forEach(b=>b.onclick=e=>{const a=e.target.closest('[data-radd]');
     const m=e.target.closest('[data-rg]');if(m)return remGroupMenu(m.dataset.rg);
     if(a)return editItem(null,null,{rem:a.dataset.radd,group:a.dataset.g||''});
-    const k=b.dataset.rk;remOpen[k]=!isO(k);lsSet('planner.remOpen',JSON.stringify(remOpen));renderRem();});
+    const k=b.dataset.rk;remOpen[k]=k==='tdone'?!remOpen[k]:!isO(k);lsSet('planner.remOpen',JSON.stringify(remOpen));renderRem();});
   updFold();}
 // меню группы: переименовать (у всех напоминаний группы), убрать группу (напоминания остаются — без группы)
 async function remGroupMenu(g){const l=items.filter(it=>!it.archived&&it.rem&&it.rgroup===g&&!isRGrp(it)),mk=items.filter(it=>isRGrp(it)&&it.text===g);
