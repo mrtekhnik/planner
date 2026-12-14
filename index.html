@@ -423,7 +423,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='2.97',APP_DATE='14.12.2026';
+const APP_VERSION='2.98',APP_DATE='14.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -599,11 +599,11 @@ const seenNow=()=>lsSet('planner.lastSeen',String(Date.now()));
 setInterval(()=>{if(!document.hidden&&missedDone)seenNow();},60000);
 setInterval(()=>{checkAlerts();updRemBadge();},20000);document.addEventListener('visibilitychange',()=>{if(document.hidden){if(missedDone)seenNow();}else{missedDone=false;setTimeout(()=>{checkMissed();checkAlerts();},700);}});
 // счётчик на вкладке 🔔: напоминания на сегодня, ещё не отмеченные
-// цвет: синий — всё ещё впереди; янтарный — хотя бы одно время уже наступило (или срок сегодня/прошёл), а не отмечено
+// цвет: синий — всё ещё впереди; янтарный — хотя бы одно время уже наступило (или срок сегодня/прошёл), а не отмечено; срок сегодня со временем — наступил, когда пришло время
 function updRemBadge(){const btn=document.querySelector('.tscroll [data-t=rem]');if(!btn)return;const today=todayStr(),d=new Date(),nowT=`${pad(d.getHours())}:${pad(d.getMinutes())}`;let n=0,late=false;
   for(const it of items){if(it.archived||!it.rem||!isTask(it))continue;
     if(isTimeRem(it)){if(remDates(it,today,today).length)for(const x of remSlots(it,today))if(!x.done){n++;if(!x.t||x.t<=nowT)late=true;}}
-    else{const s=sectionOf(it,today);if((s==='day'||s==='od')&&!isClosed(it)){n++;const E=calc(it,today).E;if(!E||E<=today)late=true;}}}
+    else{const s=sectionOf(it,today);if((s==='day'||s==='od')&&!isClosed(it)){n++;const E=calc(it,today).E,tm=(it.schedule||{}).time;if(!E||E<today||(E===today&&!(isTime(tm)&&tm>nowT)))late=true;}}}
   let b=btn.querySelector('.tbadge');if(!b){b=document.createElement('b');b.className='tbadge';btn.appendChild(b);}
   b.textContent=n>99?'99+':n;b.classList.toggle('hidden',!n);b.classList.toggle('late',late);btn.setAttribute('aria-label',n?`Напоминания: ${n} на сегодня`:'Напоминания');}
 // закончившиеся напоминания по времени (разовое прошло, «по» наступило) — в архив
@@ -1802,7 +1802,7 @@ function editMark(m,def){const isNew=!m||!!m._new;if(m)delete m._new;m=m||{id:'m
       if(!t){q('.f-mt').focus();toast('Введите название');return;}if(!d){toast('Укажите дату');return;}
       if(e&&e<d){toast('«По» раньше начала');return;}
       Object.assign(m,{text:t,date:d,end:e&&e>d?e:null,note:q('.f-mn').value.trim(),hide:!q('.f-mh').checked});await saveItem(m);close();renderCal();};
-    if(isNew)setTimeout(()=>q('.f-mt').focus(),50);});}
+    if(isNew)setTimeout(()=>{const e=q('.f-mt');if(e)e.focus();},50);});}
 // ---- Расчёт дат: два касания по дням — сколько между ними; от первой даты — «+ N дней»
 let dcalc=null;   // null — выключен; {a,b}
 const isWork=d=>wdOf(d)<=5;
