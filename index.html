@@ -130,7 +130,10 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .dropline{height:4px;border-radius:2px;background:var(--accent);margin:2px 6px 5px}
 .sec.droptgt{outline:2px dashed var(--accent);outline-offset:3px;border-radius:12px;background:var(--accSoft);min-height:52px}
 .sec-empty{margin:2px 4px 8px}
-.it.dr{padding-left:0}
+.it.dr{padding-left:0}.it.dr .mv{display:none}   /* в режиме выбора ⋮⋮ слева вместо ⇥ справа — ширина текста та же, строки не «прыгают» */
+#remList .rgh{box-shadow:inset 4px 0 0 color-mix(in srgb,var(--accent) 60%,var(--card))!important;background:color-mix(in srgb,var(--accent) 5%,var(--card))!important}#remList .rgh>span:first-of-type{font-weight:700}
+#remList .rfree>span:first-child{color:var(--muted);font-weight:600}#remList .droptgt{outline:2px dashed var(--accent);outline-offset:-2px}#remList .rdrag{position:relative;z-index:3;box-shadow:0 8px 22px rgba(0,0,0,.25);background:var(--accSoft)!important}
+#remList .rgh .hdl,#remList .rtr .hdl{width:36px;min-height:36px;margin-left:-8px;flex:none}#remList .rgh>.hdl+span{flex:1;min-width:0}
 .ibtn.on{background:var(--barHover);border-radius:10px}
 #syncBtn{position:relative}#syncBtn.err::after{content:'';position:absolute;top:8px;right:8px;width:10px;height:10px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 2px #1e293b}
 .hdl{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;width:44px;min-height:44px;align-self:stretch;margin-left:-6px;flex:none;display:flex;align-items:center;justify-content:center;color:#7d8a9b;touch-action:none;cursor:grab}
@@ -429,7 +432,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.07',APP_DATE='16.12.2026';
+const APP_VERSION='3.08',APP_DATE='16.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -901,7 +904,7 @@ function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
 function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
 const SCREENS={archive:'Архив',settings:'Настройки',cal:'Календарь',done:'Выполненные',reviews:'Итоги недель'};
 function setScreen(){const main=$('#main'),root=!screen;
-  $('#vToday').classList.toggle('hidden',!(root&&tab==='today'));$('#vAll').classList.toggle('hidden',!(root&&tab==='all'));$('#vRem').classList.toggle('hidden',!(root&&tab==='rem'));$('#vLists').classList.toggle('hidden',!(root&&tab==='lists'));$('#selBtn').classList.toggle('hidden',!root||tab==='rem');
+  $('#vToday').classList.toggle('hidden',!(root&&tab==='today'));$('#vAll').classList.toggle('hidden',!(root&&tab==='all'));$('#vRem').classList.toggle('hidden',!(root&&tab==='rem'));$('#vLists').classList.toggle('hidden',!(root&&tab==='lists'));$('#selBtn').classList.toggle('hidden',!root);
   for(const s of Object.keys(SCREENS))$('#v'+s[0].toUpperCase()+s.slice(1)).classList.toggle('hidden',screen!==s);
   $('#tabs').classList.toggle('hidden',!root);$('#addBar').classList.toggle('hidden',!root||selMode||tab==='rem'||tab==='lists');$('#selBar').classList.toggle('hidden',!root||!selMode);main.classList.toggle('noadd',!root||tab==='rem'||tab==='lists');$('#stack').classList.toggle('noadd',!root||tab==='rem'||tab==='lists');
   $('#backBtn').classList.toggle('hidden',root);$('#calToday').classList.toggle('hidden',screen!=='cal');for(const b of ['#menuBtn','#syncBtn','#calBtn'])$(b).classList.toggle('hidden',!root);if(!root||!['all','lists','rem','today'].includes(tab))$('#foldBtn').classList.add('hidden');
@@ -974,7 +977,7 @@ function rowHTML(it,today,ctx){// ctx: day | week | od | plan | done
   if(it.note)parts.push('<span>✎</span>');
   const ck=ckList(it),ckN=ck.filter(x=>x.d).length,ckO=ck.length&&ckOpen.has(it.id);
   if(ck.length)parts.unshift(`<button class="ckc${ckN===ck.length?' full':''}" aria-label="Чек-лист">☑ ${ckN}/${ck.length} ${ckO?'▴':'▾'}</button>`);
-  const star=it.star&&!closed,drag=selMode&&['day','week','od','plan','plang','list'].includes(ctx);   // ⋮⋮ — только в режиме «Выбрать и упорядочить»
+  const star=it.star&&!closed,drag=selMode&&['day','week','od','plan','plang','list','rem'].includes(ctx);   // ⋮⋮ — только в режиме «Выбрать и упорядочить»
   const mv=!(closed&&!isOneOff(it));
   return `<div class="it${ckO?' wrap':''}${closed?' closed':''}${star?' star':''}${drag?' dr':''}${selMode&&sel.has(it.id)?' sel':''}" data-id="${esc(it.id)}">${drag?`<span class="hdl" aria-label="Перетащить">${ic('grip')}</span>`:''}<button class="chk" aria-label="${closed?'Вернуть в работу':'Готово'}"><i>${closed?ic('check'):''}</i></button>
     <div class="body"><div class="tx">${star?'<b class="st">★</b> ':''}${esc(it.text)}</div>${parts.length?`<div class="mt">${parts.join('')}</div>`:''}</div>
@@ -1202,12 +1205,16 @@ function renderRem(){const today=todayStr(),act=items.filter(it=>!it.archived&&i
   // вид как в «Плане»: папки «Сегодня», «До срока», «По времени»; внутри — без группы общим списком, ниже — группы (поле rgroup)
   const isO=k=>k in remOpen?!!remOpen[k]:true,arw=k=>isO(k)?'▾':'▸',empty=t=>`<div class="dnr rnote"><span class="dn-t">${t}</span></div>`;
   const slotRow=([it,sl])=>`<div class="dnr rsl${sl.done?' on':''}${!sl.done&&sl.t&&sl.t<nowT?' past':''}" data-id="${esc(it.id)}" data-k="${esc(sl.key)}"><span class="rck"><i>${sl.done?ic('check'):''}</i></span><span class="dn-t"><b>${sl.t||'за день'}</b> ${esc(it.text)}</span></div>`;
-  const trRow=it=>{const n=remNext(it,today);return `<div class="dnr rtr" data-id="${esc(it.id)}"><span class="dn-t">${esc(it.text)}<small class="rmeta">${esc(remWhen(it))}${n&&n!==today?` · ближайшее ${esc(fmtDay(n,today))}`:''}${it.telegram===true?'':' · без Telegram'}</small></span></div>`;};
+  const trRow=it=>{const n=remNext(it,today);return `<div class="dnr rtr" data-id="${esc(it.id)}">${selMode?`<span class="hdl" aria-label="Перетащить">${ic('grip')}</span>`:''}<span class="dn-t">${esc(it.text)}<small class="rmeta">${esc(remWhen(it))}${n&&n!==today?` · ближайшее ${esc(fmtDay(n,today))}`:''}${it.telegram===true?'':' · без Telegram'}</small></span></div>`;};
   const folder=(key,title,cnt,add)=>`<div class="grp tg rfold" data-rk="${key}">${arw(key)} ${title}<span class="n">${cnt}</span>${add?`<button class="plus" data-radd="${add}" aria-label="Новое напоминание">+</button>`:''}</div>`;
   const groups=(kind,list,row)=>{const free=list.filter(it=>!it.rgroup),by={};for(const it of list)if(it.rgroup)(by[it.rgroup]=by[it.rgroup]||[]).push(it);
     for(const g of items.filter(x=>isRGrp(x)&&!x.archived&&x.rem===kind))if(!by[g.text]&&!list.some(it=>it.rgroup===g.text))by[g.text]=[];
-    let x=free.map(row).join('');for(const g of Object.keys(by).sort((a,b)=>a.localeCompare(b,'ru'))){const k='g:'+kind+':'+g;if(!by[g].length){x+=`<div class="dayh wi rgh rge" data-rk="${esc(k)}" data-c="0"><span>${esc(g)}</span><span class="n">0</span><button class="plus" data-radd="${kind}" data-g="${esc(g)}" aria-label="Новое напоминание в группе «${esc(g)}»">+</button><button class="rgm" data-rg="${esc(g)}" aria-label="Группа: действия">${ic('dots')}</button></div>`;continue;}
-      x+=`<div class="dayh wi rgh" data-rk="${esc(k)}" data-c="${by[g].length}"><span>${arw(k)} ${esc(g)}</span><span class="n">${by[g].length}</span><button class="plus" data-radd="${kind}" data-g="${esc(g)}" aria-label="Новое напоминание в группе «${esc(g)}»">+</button><button class="rgm" data-rg="${esc(g)}" aria-label="Группа: действия">${ic('dots')}</button></div>`+(isO(k)?by[g].map(row).join(''):'');}
+    const gm=g=>items.find(x=>isRGrp(x)&&!x.archived&&x.rem===kind&&x.text===g),go=g=>{const m=gm(g);return [m&&m.top?0:1,m&&isNum(m.ord)?m.ord:1e12];};
+    const gs=Object.keys(by).sort((a,b)=>{const A=go(a),B=go(b);return A[0]-B[0]||A[1]-B[1]||a.localeCompare(b,'ru');}),nTop=gs.filter(g=>go(g)[0]===0).length;
+    const hd=selMode?`<span class="hdl" aria-label="Перетащить группу">${ic('grip')}</span>`:'';
+    const freeH=()=>free.length?(nTop?`<div class="dayh wi rfree" data-kind="${kind}"><span>Без группы</span><span class="n">${free.length}</span></div>`:'')+free.map(row).join(''):'';
+    let x=nTop?'':freeH();gs.forEach((g,i)=>{if(i===nTop&&nTop)x+=freeH();const k='g:'+kind+':'+g;if(!by[g].length){x+=`<div class="dayh wi rgh rge" data-rk="${esc(k)}" data-g="${esc(g)}" data-kind="${kind}" data-c="0">${hd}<span>${esc(g)}</span><span class="n">0</span><button class="plus" data-radd="${kind}" data-g="${esc(g)}" aria-label="Новое напоминание в группе «${esc(g)}»">+</button><button class="rgm" data-rg="${esc(g)}" aria-label="Группа: действия">${ic('dots')}</button></div>`;return;}
+      x+=`<div class="dayh wi rgh" data-rk="${esc(k)}" data-g="${esc(g)}" data-kind="${kind}" data-c="${by[g].length}">${hd}<span>${arw(k)} ${esc(g)}</span><span class="n">${by[g].length}</span><button class="plus" data-radd="${kind}" data-g="${esc(g)}" aria-label="Новое напоминание в группе «${esc(g)}»">+</button><button class="rgm" data-rg="${esc(g)}" aria-label="Группа: действия">${ic('dots')}</button></div>`+(isO(k)?by[g].map(row).join(''):'');});if(nTop&&nTop===gs.length)x+=freeH();
     return x;};
   let h='';
   // «Сегодня»: невыполненные сверху; выполненные сегодня — свёрнутой строкой «✓ Выполнено (N)» (как в «Дне»); новая отметка раскрывает её один раз
@@ -1232,8 +1239,11 @@ function renderRem(){const today=todayStr(),act=items.filter(it=>!it.archived&&i
   L.insertAdjacentHTML('afterbegin',`<button id="remAdd" aria-label="Новое напоминание" title="Новое напоминание">${ic('plus')}</button>`);
   $('#remAdd').onclick=()=>editItem(null,null,{rem:'due'});
   L.querySelectorAll('.rsl').forEach(b=>b.onclick=()=>{const it=byId(b.dataset.id);if(it)toggleSlot(it,b.dataset.k);});
-  L.querySelectorAll('.rtr').forEach(b=>b.onclick=()=>{const it=byId(b.dataset.id);if(it)editItem(it);});
-  L.querySelectorAll('[data-rk]').forEach(b=>b.onclick=e=>{const a=e.target.closest('[data-radd]');
+  L.querySelectorAll('.rtr').forEach(b=>b.onclick=()=>{if(selMode)return;const it=byId(b.dataset.id);if(it)editItem(it);});
+  // для перетаскивания: у каждой строки — папка (due/time) и группа ('' — без группы)
+  {let kd='',g='';for(const e of L.children){if(e.matches('.rfold')){kd=e.dataset.rk;g='';e.dataset.kind=kd;continue;}if(e.matches('.rgh')){g=e.dataset.g;continue;}if(e.matches('.rfree')){g='';continue;}
+    if(e.matches('.it,.dnr')&&e.dataset.id){const it=byId(e.dataset.id);e.dataset.kind=kd==='today'||kd==='tdone'?(it&&isTimeRem(it)?'time':'due'):kd;e.dataset.g=kd==='today'?(it&&it.rgroup||''):g;}}}
+  L.querySelectorAll('[data-rk]').forEach(b=>b.onclick=e=>{if(e.target.closest('.hdl'))return;const a=e.target.closest('[data-radd]');
     const m=e.target.closest('[data-rg]');if(m)return remGroupMenu(m.dataset.rg);
     if(a)return editItem(null,null,{rem:a.dataset.radd,group:a.dataset.g||''});
     const k=b.dataset.rk;remOpen[k]=k==='tdone'?!remOpen[k]:!isO(k);lsSet('planner.remOpen',JSON.stringify(remOpen));renderRem();});
@@ -1701,6 +1711,37 @@ async function endDrag(){if(!drag)return;const {row,sec,moved,tgt}=drag;drag=nul
   const ids=[...sec.querySelectorAll('.it')].map(r=>r.dataset.id);let n=0;
   for(const id of ids){const it=byId(id);n+=1000;if(it&&it.order!==n){it.order=n;await saveItem(it);}}render();}
 ['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,endDrag));
+// «Напоминания», режим «Выбрать и упорядочить»: напоминание за ⋮⋮ — на заголовок группы (в группу) или на «До срока»/«По времени»/«Без группы» (из группы);
+// внутри — всегда по сроку и времени. Группу за ⋮⋮ — выше/ниже, в том числе выше напоминаний без группы
+let rdrag=null;
+const remSt=()=>{const sc=scroller();return sc?sc.scrollTop:scrollY;};
+function remRegion(kind){const L=$('#remList'),out=[];let on=false;for(const e of L.children){if(e.matches('.rfold')){on=e.dataset.rk===kind;if(on)out.push(e);continue;}if(on&&!e.matches('.rgnew'))out.push(e);}return out;}
+document.addEventListener('pointerdown',e=>{const h=e.target.closest('#remList .hdl');if(!h||!selMode)return;e.preventDefault();e.stopPropagation();
+  const el=h.closest('.rgh,.it,.dnr');if(!el)return;rdrag={el,g:el.classList.contains('rgh'),kind:el.dataset.kind,y0:e.clientY,st0:remSt(),moved:false,y:e.clientY};
+  el.classList.add('rdrag');document.body.classList.add('dragging');try{navigator.vibrate&&navigator.vibrate(15);}catch(_){}try{h.setPointerCapture(e.pointerId);}catch(_){}},true);
+function remDragPlace(){const d=rdrag;if(!d)return;const y=d.y;d.el.style.transform=`translateY(${y-d.y0+remSt()-d.st0}px)`;
+  document.querySelectorAll('#remList .droptgt').forEach(x=>x.classList.remove('droptgt'));document.querySelectorAll('#remList .dropline').forEach(x=>x.remove());
+  const reg=remRegion(d.kind);if(!reg.length)return;
+  if(!d.g){const hs=reg.filter(x=>x.matches('.rfold,.rgh,.rfree'));let t=hs[0];for(const x of hs)if(x.getBoundingClientRect().top<=y)t=x;d.tgt=t;if(t)t.classList.add('droptgt');return;}
+  // группа: места между блоками (группы и «без группы»)
+  const sl=[];let lf=false;for(const x of reg){if(x===d.el)continue;if(x.matches('.rgh'))sl.push({g:x.dataset.g,el:x});
+    else if(!lf&&(x.matches('.rfree')||x.matches('.it,.dnr')&&x.dataset.g==='')){sl.push({g:'',el:x});lf=true;}}   // строки без группы идут подряд — блок начинается с первой (или с заголовка «Без группы»)
+  let i=sl.findIndex(s=>s.el.getBoundingClientRect().top+20>y);if(i<0)i=sl.length;d.slots=sl;d.at=i;
+  const ln=document.createElement('div');ln.className='dropline';if(i<sl.length)sl[i].el.before(ln);else{const last=reg[reg.length-1];(last===d.el?d.el:last).after(ln);}}
+document.addEventListener('pointermove',e=>{if(!rdrag)return;e.preventDefault();rdrag.y=e.clientY;if(Math.abs(e.clientY-rdrag.y0)>4)rdrag.moved=true;remDragPlace();},{passive:false});
+setInterval(()=>{if(!rdrag||!rdrag.moved)return;const v=dragEdge(rdrag.y);if(v){scrollList(v);remDragPlace();}},30);
+async function remDragEnd(){const d=rdrag;if(!d)return;rdrag=null;document.body.classList.remove('dragging');d.el.classList.remove('rdrag');d.el.style.transform='';
+  document.querySelectorAll('#remList .droptgt').forEach(x=>x.classList.remove('droptgt'));document.querySelectorAll('#remList .dropline').forEach(x=>x.remove());
+  if(!d.moved){renderRem();return;}
+  if(!d.g){const it=byId(d.el.dataset.id),t=d.tgt;if(!it||!t){renderRem();return;}const to=t.matches('.rgh')?t.dataset.g:'';if((it.rgroup||'')===to){renderRem();return;}
+    const before=clone(it);if(to)it.rgroup=to;else delete it.rgroup;await saveItem(it);render();showUndo(to?`В группу «${to}»`:'Без группы',()=>putRaw(before));return;}
+  const ord=d.slots.map(s=>s.g);ord.splice(d.at,0,d.el.dataset.g);const li=ord.indexOf(''),befores=[],made=[],now=Date.now();
+  for(let p=0;p<ord.length;p++){const g=ord[p];if(!g)continue;let m=items.find(x=>isRGrp(x)&&!x.archived&&x.rem===d.kind&&x.text===g);const top=li>=0&&p<li;
+    if(m&&m.ord===(p+1)*1000&&!!m.top===top)continue;
+    if(m){befores.push(clone(m));}else{m={id:'rg-'+uid(),kind:'rgroup',rem:d.kind,text:g,note:'',category:null,schedule:{type:'none'},remindBefore:0,remindTime:null,done:{},archived:false,created:now,updated:now,telegram:false};made.push(m.id);}
+    m.ord=(p+1)*1000;if(top)m.top=true;else delete m.top;await saveItem(m);}
+  render();if(befores.length||made.length)showUndo('Порядок групп изменён',async()=>{for(const b of befores)await putRaw(b);for(const id of made)await removeItem(id);});}
+['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,remDragEnd));
 // на телефоне пока тянем — страница не прокручивается и браузер не забирает жест себе
 document.addEventListener('touchmove',e=>{if(drag&&e.cancelable)e.preventDefault();},{passive:false});
 
