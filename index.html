@@ -315,7 +315,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 .tgl{display:flex;align-items:center;gap:10px;min-height:44px;margin:2px 0 6px;cursor:pointer}
 .tgl input{width:22px;height:22px;accent-color:var(--accent);flex:none}
 .r-rem summary{min-height:44px;display:flex;align-items:center;gap:4px;font-size:14px;color:var(--muted);cursor:pointer}
-.r-rem summary b{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r-rem summary{align-items:baseline;padding:10px 0}.r-rem summary b{color:var(--ink);font-weight:600}   /* сводка переносится, без многоточия */
 .mbar{flex:none;margin:0 -18px;padding:10px 18px calc(12px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);display:flex;gap:8px}
 .mbar .btn{flex:1}
 .mbar .arcb{flex:0 0 48px;padding:0;color:var(--danger);display:flex;align-items:center;justify-content:center}
@@ -426,7 +426,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.05',APP_DATE='14.12.2026';
+const APP_VERSION='3.06',APP_DATE='16.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -604,7 +604,7 @@ setInterval(()=>{checkAlerts();updRemBadge();},20000);document.addEventListener(
 // счётчик на вкладке 🔔: напоминания на сегодня, ещё не отмеченные
 // цвет: синий — всё ещё впереди; янтарный — хотя бы одно время уже наступило (или срок сегодня/прошёл), а не отмечено; срок сегодня со временем — наступил, когда пришло время
 function updRemBadge(){const btn=document.querySelector('.tscroll [data-t=rem]');if(!btn)return;const today=todayStr(),d=new Date(),nowT=`${pad(d.getHours())}:${pad(d.getMinutes())}`;let n=0,late=false;
-  for(const it of items){if(it.archived||!it.rem||!isTask(it))continue;
+  for(const it of items){if(it.archived||!it.rem||!isTask(it)||it.nobadge)continue;   // «Не считать в цифре на 🔔»
     if(isTimeRem(it)){if(remDates(it,today,today).length)for(const x of remSlots(it,today))if(!x.done){n++;if(!x.t||x.t<=nowT)late=true;}}
     else{const s=sectionOf(it,today);if((s==='day'||s==='od')&&!isClosed(it)){n++;const E=calc(it,today).E,tm=(it.schedule||{}).time;if(!E||E<today||(E===today&&!(isTime(tm)&&tm>nowT)))late=true;}}}
   let b=btn.querySelector('.tbadge');if(!b){b=document.createElement('b');b.className='tbadge';btn.appendChild(b);}
@@ -1913,20 +1913,23 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
     <div class="fld r-tms"><span>Время</span><div class="tms"></div></div>
     <div class="fld r-grp"><span>Группа</span><select class="f-grp"><option value="">— без группы —</option>${remGroups().map(g=>`<option>${esc(g)}</option>`).join('')}<option value="+">Новая группа…</option></select><input class="f-grpn hidden" maxlength="60" placeholder="Название группы, например «Выпуск токенов»" style="margin-top:6px"></div>
     <div class="row2"><div class="fld r-time"><span>Время</span><div class="row"><input type="time" class="f-time"><button class="clr c-time" aria-label="Без времени">${ic('x')}</button></div></div>
-      <label class="fld"><span>Категория</span><select class="f-cat"><option value="">—</option>${cats.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label></div>
+      <label class="fld r-cat"><span>Категория</span><select class="f-cat"><option value="">—</option>${cats.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label></div>
     <details class="r-rem"><summary>Ещё: <b class="rsum"></b></summary>
     <div class="fld r-endk"><span>Окончание</span><div class="row"><select class="f-endk"><option value="never">Никогда</option><option value="date">До даты</option><option value="count">После … повторов</option></select><input type="date" class="f-until"><input type="number" class="f-cnt" min="1" max="999" inputmode="numeric"></div></div>
     <label class="tgl r-keep"><input type="checkbox" class="f-keep"><span>Переносить, пока не отмечу</span></label>
       <label class="fld r-rb"><span>Напомнить заранее, дней (0 — в сам день)</span><input type="number" class="f-rb" min="0" max="365" inputmode="numeric"></label>
       <div class="fld"><span>Во сколько напомнить</span><div class="seg s-rt"><button data-v="day">В этот день</button><button data-v="due">Во время дела</button><button data-v="own">В своё время</button></div>
       <input type="time" class="f-rt" style="margin-top:6px"></div>
-      <label class="tgl"><input type="checkbox" class="f-tg"><span>Напоминать в Telegram</span></label></details>
+      <label class="tgl"><input type="checkbox" class="f-tg"><span>Напоминать в Telegram</span></label>
+      <label class="tgl r-nob"><input type="checkbox" class="f-nob"><span>Не считать в цифре на 🔔</span></label></details>
     <div class="fld r-ck"><span>Чек-лист</span><div class="ckl"></div><button type="button" class="lnk sm ck-add"><b class="ck1">+ Чек-лист</b><b class="ck2">+ пункт</b></button></div>
-    <label class="fld"><span>Примечание</span><textarea class="f-note" rows="1" maxlength="5000"></textarea></label>
+    <label class="fld r-note"><span>Примечание</span><textarea class="f-note" rows="1" maxlength="5000"></textarea></label>
     <p class="err"></p></div>
     <div class="mbar">${isNew?'':`<button class="btn arcb" data-a="arc" aria-label="В архив" title="В архив">${ic('arch')}</button>`}<button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok">Сохранить</button></div>`;
     const q=s=>box.querySelector(s),qa=s=>box.querySelectorAll(s);
-    q('.r-mode').classList.toggle('hidden',!mode);
+    q('.r-mode').classList.toggle('hidden',!mode);q('.r-nob').classList.toggle('hidden',!mode);
+    // напоминание: группа, категория и примечание — под «Ещё» (в деле остаются на виду)
+    if(mode){const d=q('.r-rem');for(const c of ['.r-grp','.r-cat','.r-note'])d.appendChild(q(c));q('.r-time').parentElement.classList.add('one');}
     {const t=q('.f-text'),g=()=>{t.style.height='auto';t.style.height=Math.min(96,t.scrollHeight+2)+'px';};t.addEventListener('input',g);requestAnimationFrame(g);}
     // у напоминания «Первый раз» и «Повтор» — в одну строку (поля «Когда» у него нет)
     if(mode)q('.r-when').appendChild(q('.r-rep'));
@@ -1982,7 +1985,8 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
       if(r==='none')return 'once';if(r==='custom'){const u=q('.f-unit').value,n=+q('.f-ev').value||1;return u==='day'?(n>1?'interval':'daily'):u==='week'?'weekly':u==='month'?'monthly':'yearly';}return r;};
     const extraSum=()=>{const e=q('.r-endk');let r='';if(e&&!e.classList.contains('hidden')){const k=q('.f-endk').value;
         if(k==='date'&&isDate(q('.f-until').value))r+=', до '+dm(q('.f-until').value);if(k==='count'&&+q('.f-cnt').value)r+=', '+q('.f-cnt').value+' раз';}
-      if(!q('.r-keep').classList.contains('hidden')&&q('.f-keep').checked)r+=', переносить';return r;};
+      if(!q('.r-keep').classList.contains('hidden')&&q('.f-keep').checked)r+=', переносить';
+      if(mode){const gv=q('.f-grp').value,g=gv==='+'?q('.f-grpn').value.trim():gv;if(g)r+=', группа «'+g+'»';if(q('.f-cat').value)r+=', '+q('.f-cat').value;if(q('.f-note').value.trim())r+=', примечание';if(q('.f-nob').checked)r+=', без цифры на 🔔';}return r;};
     const upd=()=>{const k=q('.f-kind').value,r=q('.f-rep').value,t=curType(),rep=REPEAT.includes(t),qt=t==='times',cu=k==='day'&&r==='custom',u=q('.f-unit').value;
       fillRep();
       q('.r-kind').classList.toggle('hidden',!!mode);q('.r-date').classList.toggle('hidden',k==='none');
@@ -2014,6 +2018,7 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
     qa('[name=mm]').forEach(r=>r.onchange=upd);
     q('.f-time').oninput=upd;q('.f-date').oninput=upd;q('.f-rb').oninput=upd;q('.f-rt').oninput=upd;
     q('.f-tg').checked=isNew?tgDefault():src.telegram===true;q('.f-keep').checked=!isNew&&src.keep===true;q('.f-tg').onchange=upd;
+    q('.f-nob').checked=!isNew&&src.nobadge===true;for(const c of ['.f-nob','.f-cat','.f-grp'])q(c).addEventListener('change',upd);q('.f-note').addEventListener('change',upd);q('.f-grpn').addEventListener('change',upd);
     if((src.remindBefore|0)>0||rt!=='day')q('.r-rem').open=true;q('.c-time').onclick=()=>{q('.f-time').value='';upd();};
     wds.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=+b.dataset.d;days=days.includes(d)?days.filter(x=>x!==d):[...days,d];upd();};
     qa('.s-rt button').forEach(b=>b.onclick=()=>{rt=b.dataset.v;upd();});
@@ -2063,7 +2068,7 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
       
       rec.remindBefore=t==='none'?0:rb;rec.remindTime=remindTime;
       if(REPEAT.includes(t)&&t!=='times'&&(mode==='due'||(mode!=='time'&&q('.f-keep').checked)))rec.keep=true;else delete rec.keep;
-      if(mode){rec.rem=mode;const gv=q('.f-grp').value,gn=q('.f-grpn').value.trim(),g=gv==='+'?gn:gv;if(g)rec.rgroup=g;else delete rec.rgroup;}else{delete rec.rem;delete rec.rgroup;}
+      if(mode){rec.rem=mode;const gv=q('.f-grp').value,gn=q('.f-grpn').value.trim(),g=gv==='+'?gn:gv;if(g)rec.rgroup=g;else delete rec.rgroup;if(q('.f-nob').checked)rec.nobadge=true;else delete rec.nobadge;}else{delete rec.rem;delete rec.rgroup;delete rec.nobadge;}
       if(mode==='time'){if(tms.length)rec.times=[...tms];else delete rec.times;delete rec.check;delete rec.checkOn;}else{delete rec.times;delete rec.doneT;}
       // telegram: true — лаунчер передаёт напоминание боту; снятая галочка — false (у дела без даты галочка скрыта, значение сохраняется)
       rec.telegram=t!=='none'?q('.f-tg').checked:(isNew?tgDefault():src.telegram===true);
