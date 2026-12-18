@@ -134,8 +134,8 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .it.dr{padding-left:0}
 .it.paused,.dnr.paused{opacity:.55}b.pz{color:var(--muted);font-weight:600}
 .rsub{display:flex;align-items:center;gap:8px;margin:8px 2px 4px;font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}.rsub .n{text-transform:none}
-#allList .dayh:not(.none){box-shadow:inset 4px 0 0 color-mix(in srgb,var(--accent) 60%,var(--card))!important}#allList .dayh:not(.none)>span:first-child{font-weight:700}
-#doneTg,#remList .rdone{display:flex;align-items:center;gap:8px;min-height:46px;margin:12px 0 0;padding:0 10px;border-left:5px solid #22a06b;border-radius:12px;background:color-mix(in srgb,#22a06b 12%,var(--card))!important;color:#16794f!important;text-transform:none!important;letter-spacing:0!important;font-size:16px!important;font-weight:700!important;box-shadow:none!important}
+#allList .dayh:not(.none){box-shadow:inset 3px 0 0 color-mix(in srgb,var(--accent) 50%,var(--card))}   /* та же полоска, что у строк «Сегодня» — без ступеньки */#allList .dayh:not(.none)>span:first-child{font-weight:700}
+#doneTg,#remList .rdone{display:flex;align-items:center;gap:8px;min-height:44px;margin:12px 0 0;padding:0 4px 0 10px;border-left:5px solid #22a06b;border-radius:12px;background:color-mix(in srgb,#22a06b 12%,var(--card))!important;color:#16794f!important;text-transform:none!important;letter-spacing:0!important;font-size:15px!important;font-weight:700!important;box-shadow:none!important}
 #doneTg .n,#remList .rdone .n{background:var(--card);color:#16794f}
 html:is([data-theme=dark],[data-theme=night]) :is(#doneTg,#remList .rdone){color:#5fd39b!important}html:is([data-theme=dark],[data-theme=night]) :is(#doneTg,#remList .rdone) .n{color:#5fd39b}
 #mbox .r-rem{border-color:color-mix(in srgb,var(--accent) 40%,var(--line))!important;background:color-mix(in srgb,var(--accent) 6%,var(--card))}#mbox .r-rem summary{color:var(--accent)!important}#mbox .r-rem summary b{color:var(--ink)}#mbox .r-rem:not([open]) summary::after{content:'▸';margin-left:auto;color:var(--accent)}#mbox .r-rem[open] summary::after{content:'▾';margin-left:auto;color:var(--accent)}
@@ -443,7 +443,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.10',APP_DATE='18.12.2026';
+const APP_VERSION='3.11',APP_DATE='18.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
