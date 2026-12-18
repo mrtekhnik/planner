@@ -217,7 +217,9 @@ h3.pttl{display:flex;align-items:center;justify-content:space-between;gap:8px}h3
 .cd .rp{width:7px;height:7px;border-radius:50%;background:var(--chk)}
 .cd .dn{font-style:normal;font-size:12px;color:var(--ok)}
 .cd.out{opacity:.45}
-.calrow{display:flex;gap:8px;align-items:center}.calrow .seg{flex:1}.calmk .calcbtn{margin-left:auto;border-color:var(--accent);color:var(--accent)}
+.calrow{display:flex;gap:8px;align-items:center}.calrow .seg{flex:1}.calmk .calcbtn{border-color:var(--accent);color:var(--accent)}.calmk .calr{margin-left:auto;display:flex;gap:6px}
+.mkbar{display:flex;justify-content:flex-end;margin:4px 0 10px}.mkhint{margin:12px 4px}
+.mstrip{display:flex;gap:6px;overflow-x:auto;margin:2px 0 8px;padding:2px 0;scrollbar-width:none}.mstrip::-webkit-scrollbar{display:none}.mstrip button{flex:none;display:flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:18px;background:var(--card);font:inherit;font-size:14px;color:var(--ink);white-space:nowrap;cursor:pointer}.mstrip b{color:var(--accent);font-weight:700}
 .cd.pr{position:relative}.cd.pr::after{content:'';position:absolute;left:7px;right:7px;bottom:2px;height:3px;border-radius:3px;background:color-mix(in srgb,var(--accent) 75%,var(--card))}.yd.pr{box-shadow:inset 0 -3px 0 var(--foldLine)}
 .cd .mkd{width:7px;height:7px;border-radius:50%;border:2px solid var(--accent);box-sizing:border-box}
 .cd.rng{background:var(--accSoft)}.cd.ra{border:2px solid var(--accent)}
@@ -428,6 +430,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
   <section id="vLists" class="hidden"><div id="listsList"></div></section>
   <section id="vAll" class="hidden"><div class="search"><input id="q" type="search" placeholder="Поиск по делам" autocomplete="off"><select id="catSel" aria-label="Категория"></select></div><div id="allList"></div></section>
   <section id="vArchive" class="hidden"></section>
+  <section id="vMarks" class="hidden"></section>
   <section id="vSettings" class="hidden"></section>
   <section id="vCal" class="hidden"></section>
   <section id="vDone" class="hidden"><div id="doneList"></div></section>
@@ -443,7 +446,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.12',APP_DATE='18.12.2026';
+const APP_VERSION='3.13',APP_DATE='18.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -917,7 +920,7 @@ function askDate(title,min,value){return modal((box,close)=>{
 let tab='today',screen=null,searchQ='',catQ='',showDone=lsGet('planner.showDone')==='1',showDoneAll=false;
 function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
 function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
-const SCREENS={archive:'Архив',settings:'Настройки',cal:'Календарь',done:'Выполненные',reviews:'Итоги недель'};
+const SCREENS={marks:'Счётчики',archive:'Архив',settings:'Настройки',cal:'Календарь',done:'Выполненные',reviews:'Итоги недель'};
 function setScreen(){const main=$('#main'),root=!screen;
   $('#vToday').classList.toggle('hidden',!(root&&tab==='today'));$('#vAll').classList.toggle('hidden',!(root&&tab==='all'));$('#vRem').classList.toggle('hidden',!(root&&tab==='rem'));$('#vLists').classList.toggle('hidden',!(root&&tab==='lists'));$('#selBtn').classList.toggle('hidden',!root&&screen!=='done');document.body.classList.toggle('seldone',screen==='done');
   for(const s of Object.keys(SCREENS))$('#v'+s[0].toUpperCase()+s.slice(1)).classList.toggle('hidden',screen!==s);
@@ -932,7 +935,7 @@ function goTab(t){if(t===tab)return;if(t==='rem'&&selMode)endSelect();if(t!=='to
 function openScreen(s){screen=s;pushEntry({scr:s});window.scrollTo(0,0);setScreen();}
 document.querySelectorAll('#tscroll button').forEach(b=>b.onclick=()=>goTab(b.dataset.t));
 // быстрый переход: все разделы списком
-$('#tabJump').onclick=async()=>{const k=await choose('Разделы','',[{k:'today',l:'☀ День'},{k:'all',l:'▦ План'},{k:'lists',l:'☰ Списки'},{k:'rem',l:'🔔 Напоминания'},{k:'s:cal',l:'Календарь'},{k:'s:done',l:'Выполненные'},{k:'s:reviews',l:'Итоги недель'},{k:'s:archive',l:'Архив'},{k:'icons',l:'Значки'}]);
+$('#tabJump').onclick=async()=>{const k=await choose('Разделы','',[{k:'today',l:'☀ День'},{k:'all',l:'▦ План'},{k:'lists',l:'☰ Списки'},{k:'rem',l:'🔔 Напоминания'},{k:'s:cal',l:'Календарь'},{k:'s:marks',l:'Счётчики'},{k:'s:done',l:'Выполненные'},{k:'s:reviews',l:'Итоги недель'},{k:'s:archive',l:'Архив'},{k:'icons',l:'Значки'}]);
   if(!k)return;if(k==='icons')return pickIcon(true);if(k.startsWith('s:'))openScreen(k.slice(2));else goTab(k);};
 // «назад» в шапке: на главный экран «Задач», даже если запись истории потерялась
 $('#backBtn').onclick=()=>{screen=null;safeBack('scr');setScreen();};
@@ -949,7 +952,7 @@ let lastToday=todayStr();
 let renderLater=false,drag=null;
 function render(){if(drag){renderLater=true;return;}renderLater=false;lastToday=todayStr();
   if(!screen&&tab==='today')renderToday();else if(!screen&&tab==='all')renderAll();else if(!screen&&tab==='rem')renderRem();else if(!screen&&tab==='lists')renderLists();
-  else if(screen==='archive')renderArchive();else if(screen==='settings')renderSettings();else if(screen==='cal')renderCal();else if(screen==='done')renderDone();else if(screen==='reviews')renderReviews();
+  else if(screen==='marks')renderMarks();else if(screen==='archive')renderArchive();else if(screen==='settings')renderSettings();else if(screen==='cal')renderCal();else if(screen==='done')renderDone();else if(screen==='reviews')renderReviews();
   updRemBadge();checkAlerts();if(!missedDone)setTimeout(checkMissed,900);}
 const isTask=it=>!it.kind||it.kind==='task';
 const overdueMode=()=>settings.overdueMode||'carry';
@@ -1025,7 +1028,8 @@ function renderToday(){const today=todayStr(),ws=weekStartOf(today),g={od:[],day
   h+=secHTML('week',`Неделя · ${dm(ws)}–${dm(addDays(ws,6))}`,g.week,today,'week',`<span class="n">${dWeek}/${dWeek+g.week.length}</span>`,'Задач на неделю нет — при добавлении выберите «Неделя»');
   h+=`<div class="grp tg" id="doneTg">${showDone?'▾':'▸'} Выполнено на этой неделе<span class="n">${done.length}</span></div>`;
   if(showDone)h+=done.map(it=>rowHTML(it,today,'done')).join('');
-  $('#todayList').innerHTML=h;renderBkLine();
+  $('#todayList').innerHTML=markStripHTML(today)+h;renderBkLine();
+  document.querySelectorAll('#todayList .mstrip button').forEach(b=>b.onclick=()=>{const m=byId(b.dataset.id);if(m)editMark(m);});
   $('#doneTg').onclick=()=>{showDone=!showDone;lsSet('planner.showDone',showDone?'1':'0');renderToday();};updFold();
   $('#planDay').onclick=()=>planDay('today');}
 // «План»: всё по датам; прошедшее и сегодняшнее — в «Сегодня»
@@ -1854,7 +1858,7 @@ function renderCal(){const today=todayStr();if(!calSel)calSel=today;if(!calMonth
     h+='</div>';
     if(dcalc){h+=calcHTML(today);}else{
     // метки на днях — каждую можно убрать (запоминается на этом устройстве)
-    h+=`<div class="calmk">${[['due','Дела'],['rp','Повторы'],['dn','Сделано']].map(([k,l])=>`<button class="chip${calMk.has(k)?' on':''}" data-mk="${k}">${l}</button>`).join('')}${lsGet('planner.calcBtn')==='0'?'':'<button class="chip calcbtn" id="calcBtn">Расчёт</button>'}</div>`;
+    h+=`<div class="calmk">${[['due','Дела'],['rp','Повторы'],['dn','Сделано']].map(([k,l])=>`<button class="chip${calMk.has(k)?' on':''}" data-mk="${k}">${l}</button>`).join('')}<span class="calr"><button class="chip calcbtn" id="mkBtn">Счётчики</button>${lsGet('planner.calcBtn')==='0'?'':'<button class="chip calcbtn" id="calcBtn">Расчёт</button>'}</span></div>`;
     const l=(map[calSel]||[]).sort((a,b)=>((a[0].schedule||{}).time||'99')<((b[0].schedule||{}).time||'99')?-1:1);
     h+=`<div class="grp"><span>${esc(planTitle(calSel+'d',today))}</span><span class="n">${l.length}</span></div>`;
     h+=l.map(([it,st])=>`<div class="cl calit${st!=='due'?' cdone':''}" data-id="${esc(it.id)}"><span>${st==='done'?'✓ ':st==='skipped'?'– ':''}${esc(it.text)}<br><small class="note">${[isTime((it.schedule||{}).time)?it.schedule.time:'',isRepeat(it)?'↻ '+repeatText(it.schedule):'',st==='skipped'?'пропущено':'',it.category||''].filter(Boolean).map(esc).join(' · ')}</small></span></div>`).join('')||'<p class="note">Дел нет.</p>';
@@ -1871,6 +1875,7 @@ function renderCal(){const today=todayStr();if(!calSel)calSel=today;if(!calMonth
   v.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>{const k=b.dataset.mk;calMk.has(k)?calMk.delete(k):calMk.add(k);lsSet('planner.calMk',[...calMk].join(',')||'-');renderCal();});
   // день: в неделе/месяце — выбрать; в годе — открыть этот месяц с выбранным днём
   v.querySelectorAll('.cd').forEach(b=>{if(dcalc)b.onclick=()=>{const d=b.dataset.d;if(!dcalc.a||dcalc.b)dcalc={a:d};else if(d===dcalc.a)dcalc={a:d};else dcalc.b=d;renderCal();};});
+  const mb=$('#mkBtn');if(mb)mb.onclick=()=>openScreen('marks');
   const cb=$('#calcBtn');if(cb)cb.onclick=()=>{dcalc=dcalc?null:{};renderCal();};
   const co=$('#calcOff');if(co)co.onclick=()=>{dcalc=null;renderCal();};
   const cr=$('#calcReset');if(cr)cr.onclick=()=>{dcalc={};renderCal();};
@@ -1904,6 +1909,15 @@ function markState(m,today){const a=m.date,e=m.end&&m.end>a?m.end:null;
   if(today===a)return {t:'сегодня',k:0,n:0};
   const n=diffDays(a,today),ym=n>=60?ymText(a,today):'';return {t:`прошло ${plDays(n)}`+(ym?` · ${ym}`:''),k:2,n};}
 function markDates(m){const f=d=>`${+d.slice(8)} ${MONF[+d.slice(5,7)-1]}`+(d.slice(0,4)!==todayStr().slice(0,4)?' '+d.slice(0,4):'');return m.end&&m.end>m.date?`${f(m.date)} – ${f(m.end)}`:f(m.date);}
+// экран «Счётчики»: те же карточки, что в календаре, и «+ Счётчик»
+function renderMarks(){const today=todayStr(),v=$('#vMarks');
+  v.innerHTML=`<div class="mkbar"><button class="btn pri" id="mkNew">+ Счётчик</button></div>`+marksHTML(today).replace(/^<div class="grp mkh">.*?<\/div>/,'')+
+    '<p class="note mkhint">У счётчика можно включить «Показывать в «Дне»» — тогда он виден строкой над «Сегодня».</p>';
+  $('#mkNew').onclick=()=>editMark(null);v.querySelectorAll('.mkr').forEach(r=>r.onclick=()=>{const m=byId(r.dataset.id);if(m)editMark(m);});}
+// «День»: отмеченные счётчики — строкой «таблеток» над «Сегодня»
+function markStripHTML(today){const l=marks().filter(m=>m.inday).map(m=>[m,markState(m,today)]).sort((x,y)=>x[1].k-y[1].k||x[1].n-y[1].n);if(!l.length)return '';
+  const sh=st=>st.t.replace(/^начнётся /,'').replace(/^прошло /,'').replace(/ · .*$/,'').replace(/ (дней|дня|день)$/,' дн');   // кратко: «через 25 дн», «120 дн», «день 3 из 15»
+  return `<div class="mstrip">${l.map(([m,st])=>`<button data-id="${esc(m.id)}">${esc(m.text)} <b>${esc(sh(st))}</b></button>`).join('')}</div>`;}
 function marksHTML(today){const l=marks().filter(m=>!m.hide).map(m=>[m,markState(m,today)]).sort((x,y)=>x[1].k-y[1].k||(x[1].k===2?x[1].n-y[1].n:x[1].n-y[1].n));
   return `<div class="grp mkh"><span>Счётчики</span><button class="plus" id="mkAdd" aria-label="Новый счётчик">+</button></div>`+
     (l.map(([m,st])=>`<div class="mkr${st.k===0?' now':''}" data-id="${esc(m.id)}"><b>${esc(m.text)}</b><span class="mks">${esc(st.t)}</span><small class="note">${esc(markDates(m))}${m.note?' · '+esc(m.note):''}</small></div>`).join('')
@@ -1920,18 +1934,19 @@ function editMark(m,def){const isNew=!m||!!m._new;if(m)delete m._new;m=m||{id:'m
     <label class="fld"><span>По (для периода — необязательно)</span><input type="date" class="f-me"></label>
     <label class="fld"><span>Заметка</span><textarea class="f-mn" rows="2" maxlength="2000"></textarea></label>
     <label class="ckrow"><input type="checkbox" class="f-mh"> Показывать в «Счётчиках»</label>
+    <label class="ckrow"><input type="checkbox" class="f-mday"> Показывать в «Дне» (строкой над «Сегодня»)</label>
     <p class="note f-mx"></p><p class="note">Без галочки — просто заметка на дне: отметка в календаре и текст при выборе дня.</p></div>
     <div class="mbar">${isNew?'':'<button class="btn dng" data-a="x">Удалить</button>'}<button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok">Сохранить</button></div>`;
-    const q=x=>box.querySelector(x);q('.f-mt').value=m.text;q('.f-md').value=m.date;q('.f-me').value=m.end||'';q('.f-mn').value=m.note||'';q('.f-mh').checked=!m.hide;bindIconBtn(box,'.f-mt');
+    const q=x=>box.querySelector(x);q('.f-mt').value=m.text;q('.f-md').value=m.date;q('.f-me').value=m.end||'';q('.f-mn').value=m.note||'';q('.f-mh').checked=!m.hide;q('.f-mday').checked=!!m.inday;bindIconBtn(box,'.f-mt');
     const prev=()=>{const d=q('.f-md').value,e=q('.f-me').value;q('.f-mx').textContent=d?markState({date:d,end:e&&e>d?e:null},todayStr()).t:'';};
     q('.f-md').oninput=q('.f-me').oninput=prev;prev();
     q('.f-mt').onkeydown=e=>{if(isEnter(e)){e.preventDefault();q('[data-a=ok]').click();}};
     box.querySelector('[data-a=c]').onclick=()=>close();
-    const x=box.querySelector('[data-a=x]');if(x)x.onclick=async()=>{close();if(await confirmBox('Удалить счётчик?',`«${m.text}»`,'Удалить',true)){await removeItem(m.id);renderCal();toast('Удалено');}};
+    const x=box.querySelector('[data-a=x]');if(x)x.onclick=async()=>{close();if(await confirmBox('Удалить счётчик?',`«${m.text}»`,'Удалить',true)){await removeItem(m.id);render();toast('Удалено');}};
     q('[data-a=ok]').onclick=async()=>{const t=q('.f-mt').value.trim(),d=q('.f-md').value,e=q('.f-me').value;
       if(!t){q('.f-mt').focus();toast('Введите название');return;}if(!d){toast('Укажите дату');return;}
       if(e&&e<d){toast('«По» раньше начала');return;}
-      Object.assign(m,{text:t,date:d,end:e&&e>d?e:null,note:q('.f-mn').value.trim(),hide:!q('.f-mh').checked});await saveItem(m);close();renderCal();};
+      Object.assign(m,{text:t,date:d,end:e&&e>d?e:null,note:q('.f-mn').value.trim(),hide:!q('.f-mh').checked});if(q('.f-mday').checked)m.inday=true;else delete m.inday;await saveItem(m);close();render();};
     if(isNew)setTimeout(()=>{const e=q('.f-mt');if(e)e.focus();},50);});}
 // ---- Расчёт дат: два касания по дням — сколько между ними; от первой даты — «+ N дней»
 let dcalc=null;   // null — выключен; {a,b}
@@ -1947,8 +1962,8 @@ function calcHTML(today){const f=d=>`${wdShort(d)}, ${+d.slice(8)} ${MONF[+d.sli
       <div id="calcRes">${calcRes()}</div></div>`;}
   const a=dcalc.a<dcalc.b?dcalc.a:dcalc.b,b=dcalc.a<dcalc.b?dcalc.b:dcalc.a,n=diffDays(a,b),wk=Math.floor(n/7),rd=n%7;
   return h+`<p><b>${f(a)}</b> → <b>${f(b)}</b></p>
-    <div class="cst"><div><span>Между датами</span><b>${plDays(n)}</b></div>${wk?`<div><span>Это</span><b>${wk} ${plural(wk,'неделя','недели','недель')}${rd?` ${plDays(rd)}`:''}</b></div>`:''}${n>=60?`<div><span>Или</span><b>${ymText(a,b)}</b></div>`:''}
-      <div><span>С обеими датами</span><b>${plDays(n+1)}</b></div><div><span>Из них рабочих (пн–пт)</span><b>${plDays(workDays(a,b))}</b></div></div>
+    <div class="cst"><div><span>Через (дней)</span><b>${plDays(n)}</b></div>${wk?`<div><span>Это</span><b>${wk} ${plural(wk,'неделя','недели','недель')}${rd?` ${plDays(rd)}`:''}</b></div>`:''}${n>=60?`<div><span>Или</span><b>${ymText(a,b)}</b></div>`:''}
+      <div><span>Всего дней</span><b>${plDays(n+1)}</b></div><div><span>Из них рабочих (пн–пт)</span><b>${plDays(workDays(a,b))}</b></div></div>
     <div class="calcb"><button class="btn" id="calcMk">Сделать периодом</button><button class="btn" id="calcReset">Заново</button></div></div>`;}
 const wdShort=d=>WD[wdOf(d)];
 function calcRes(){const n=dcalc.n||0;if(!n)return '';const r=dcalc.w?addWork(dcalc.a,n):addDays(dcalc.a,n);
