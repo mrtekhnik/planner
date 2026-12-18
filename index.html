@@ -252,7 +252,9 @@ h3.pttl{display:flex;align-items:center;justify-content:space-between;gap:8px}h3
 #selBar{position:fixed;left:0;right:0;bottom:var(--kb,0px);z-index:21;background:var(--card);border-top:2px solid var(--accent);padding:6px 10px calc(8px + env(safe-area-inset-bottom))}
 #selBar .sb1{max-width:760px;margin:0 auto 6px;display:flex;align-items:center;gap:6px}
 #selBar .sb1 b{flex:1}
-#selBar .sb2{max-width:760px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#selBar .sb2{max-width:760px;margin:0 auto;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+.dnr.dsel{cursor:pointer}.dnr.dsel>.hdl{margin-left:-10px}.dnr.dsel .chk-ph{display:flex;align-items:center;justify-content:center}.dnr.dsel .chk-ph i{width:24px;height:24px;border:2px solid var(--chk,#9aa6b2);border-radius:7px}
+.dnr.dsel.sel{background:var(--selBg);box-shadow:inset 4px 0 0 var(--selLine)}.dnr.dsel.sel .chk-ph i{background:var(--selLine);border-color:var(--selLine)}
 #selBar .sb2 .btn{padding:0 4px;font-size:14px;min-height:46px}
 #addBar .in{max-width:760px;margin:0 auto;display:flex;gap:8px}
 #addWhen{max-width:760px;margin:0 auto 6px;display:none;gap:6px;align-items:center}
@@ -432,7 +434,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
   <section id="vReviews" class="hidden"><div id="reviewList"></div></section>
 </main>
 <div id="selBar" class="hidden"><div class="sb1"><b id="selN"></b><button class="lnk" id="selAll">Выбрать все</button><button class="lnk" id="selX">Отмена</button></div>
-<div class="sb2"><button class="btn" data-s="done">Готово</button><button class="btn" data-s="move">Перенести</button><button class="btn" data-s="arc">В архив</button><button class="btn dng" data-s="del">Удалить</button></div></div>
+<div class="sb2"><button class="btn" data-s="done">Готово</button><button class="btn" data-s="move">Перенести</button><button class="btn hidden" data-s="drop">Убрать</button><button class="btn" data-s="arc">В архив</button><button class="btn dng" data-s="del">Удалить</button></div></div>
 <div id="addBar"><div id="addWhen" role="group" aria-label="Срок нового дела"><button data-w="today">Сегодня</button><button data-w="tomorrow">Завтра</button><button data-w="week">Неделя<small id="wkCur"></small></button><button data-w="next">След. нед.<small id="wkNext"></small></button><button data-w="none">Без даты</button></div><div class="in"><textarea id="addInp" rows="1" placeholder="Новое дело" enterkeyhint="done" autocomplete="off" autocorrect="on" spellcheck="true" maxlength="500"></textarea><button id="addTimeBtn" aria-label="Указать время"></button><input type="time" id="addTime" tabindex="-1" aria-hidden="true"><button id="addBtn" aria-label="Добавить"></button></div></div>
 <div id="stack"><div id="updBar" class="hidden"><span>Доступна новая версия</span><button id="updBtn">Обновить</button></div><div id="undoBar" class="hidden"><span></span><button>Отменить</button></div><div id="toast" class="hidden"></div></div>
 <div id="busy" class="hidden"><div><span></span></div></div>
@@ -441,7 +443,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.09',APP_DATE='18.12.2026';
+const APP_VERSION='3.10',APP_DATE='18.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1171,7 +1173,7 @@ async function listMenu(n){const l=listNames(),i=l.indexOf(n),cnt=items.filter(i
     showUndo(`Список «${n}» удалён`,async()=>{for(const b of before)await putRaw(b);const l2=listNames().filter(x=>x!==n);l2.splice(pos,0,n);settings.lists=l2;await saveSettings();render();});return;}
   await saveSettings();renderLists();}
 // «Без даты» — склад записей: невыполненные без срока и выполненные ранее, у всех одинаково: нажатие — окно «Дело», × и стрелка «Запланировать»
-function doneRowHTML(it,today){const cd=isDoneSugg(it)?closedDay(it):null;return `<div class="dnr${cd?'':' open'}" data-id="${esc(it.id)}">${selMode&&cd?`<span class="hdl" aria-label="Перетащить">${ic('grip')}</span><span class="chk-ph"></span>`:''}<span class="dn-t">${esc(it.text)}${cd?`<em class="dbg">✓ сделано ${esc(fmtDay(cd,today))}</em>`:(it.moves|0)>=5?`<small class="od" title="Сколько раз переносили"> ⇥${it.moves}</small>`:''}</span><button class="dn-x" aria-label="Убрать из списка">${ic('x')}</button><button class="dn-take" aria-label="Запланировать">${ic('move')}</button></div>`;}
+function doneRowHTML(it,today){const cd=isDoneSugg(it)?closedDay(it):null,sm=selMode&&cd;return `<div class="dnr${cd?'':' open'}${sm?' dsel':''}${sm&&sel.has(it.id)?' sel':''}" data-id="${esc(it.id)}">${sm?`<span class="hdl" aria-label="Перетащить">${ic('grip')}</span><span class="chk-ph"><i></i></span>`:''}<span class="dn-t">${esc(it.text)}${cd?`<em class="dbg">✓ сделано ${esc(fmtDay(cd,today))}</em>`:(it.moves|0)>=5?`<small class="od" title="Сколько раз переносили"> ⇥${it.moves}</small>`:''}</span>${sm?'':`<button class="dn-x" aria-label="Убрать из списка">${ic('x')}</button><button class="dn-take" aria-label="Запланировать">${ic('move')}</button>`}</div>`;}
 const TAKE_L={today:'на сегодня',tomorrow:'на завтра',week:'на эту неделю',nextweek:'на следующую неделю',none:'без даты'};
 // одно меню для склада: выполненное — новое дело с тем же текстом; невыполненное — переносится само
 async function takeStock(it){const dn=isDoneSugg(it),k=await choose('Запланировать',`«${it.text}»`,[{k:'today',l:'На сегодня',cls:'pri'},{k:'tomorrow',l:'На завтра'},{k:'week',l:'На эту неделю'},{k:'nextweek',l:'На следующую неделю'},...(dn?[{k:'none',l:'Без даты'}]:[])]);
@@ -1212,6 +1214,7 @@ function editDone(it){const today=todayStr(),cd=closedDay(it);
       if(k){const n=await copyDone(it,k);render();showUndo('Добавлено: '+TAKE_L[k],()=>removeItem(n.id));}else render();};});}
 function bindDoneRows(root){root.querySelectorAll('.dnr').forEach(r=>{const it=byId(r.dataset.id);if(!it)return;
   const ed=()=>isDoneSugg(it)?editDone(it):editItem(it);
+  if(r.classList.contains('dsel')){r.onclick=e=>{if(!e.target.closest('.hdl'))toggleSel(it.id);};return;}   // режим выбора: выполненное — тоже отмечается
   r.querySelector('.dn-take').onclick=()=>takeStock(it);r.querySelector('.dn-t').onclick=ed;
   r.querySelector('.dn-x').onclick=async()=>{const dn=isDoneSugg(it),undo=await dropStock(it);render();showUndo(dn?'Убрано из списка':'Задача удалена',async()=>{await undo();render();});};});}
 // «Выполненные» (меню): история по дням, снять отметку — галочкой
@@ -1464,16 +1467,22 @@ function startSelect(it){selMode=true;sel.clear();if(it)sel.add(it.id);pushEntry
 function endSelect(fromPop){if(!selMode)return;selMode=false;sel.clear();selUI();render();if(!fromPop)safeBack('sel');}
 function toggleSel(id){sel.has(id)?sel.delete(id):sel.add(id);selUI();render();}
 function selUI(){$('#selBar').classList.toggle('hidden',!selMode);$('#selBtn').classList.toggle('on',selMode);$('#addBar').classList.toggle('hidden',selMode||!!screen||tab==='rem'||tab==='lists');$('#selN').textContent=`Выбрано: ${sel.size}`;
-  document.querySelectorAll('#selBar .sb2 .btn').forEach(b=>b.disabled=!sel.size);}
+  document.querySelectorAll('#selBar .sb2 .btn').forEach(b=>b.disabled=!sel.size);
+  $('#selBar [data-s=drop]').classList.toggle('hidden',![...sel].some(id=>{const it=byId(id);return it&&isDoneSugg(it);}));}
 $('#selX').onclick=()=>endSelect();
 // кнопка в шапке: массовые действия и перетаскивание ⋮⋮ (в обычном режиме значков перетаскивания нет)
 $('#selBtn').onclick=()=>{if(selMode)endSelect();else startSelect(null);};
-$('#selAll').onclick=()=>{document.querySelectorAll('#todayList .it,#allList .it,#doneList .it:not(.nosel)').forEach(r=>{if(r.offsetParent)sel.add(r.dataset.id);});selUI();render();};
+$('#selAll').onclick=()=>{document.querySelectorAll('#todayList .it,#allList .it,#allList .dnr.dsel,#doneList .it:not(.nosel)').forEach(r=>{if(r.offsetParent)sel.add(r.dataset.id);});selUI();render();};
 document.querySelectorAll('#selBar .sb2 .btn').forEach(b=>b.onclick=()=>bulk(b.dataset.s));
 async function bulk(kind){const list=[...sel].map(byId).filter(Boolean);if(!list.length)return;const today=todayStr(),befores=list.map(clone);
   if(kind==='del'){if(!await confirmBox('Удалить задачи?',`Будет удалено совсем, без архива: ${list.length}.`,'Удалить',true))return;
     for(const it of list)await removeItem(it.id);endSelect();
     showUndo(`Удалено: ${list.length}`,async()=>{await unpurge(befores.map(b=>b.id));for(const b of befores)await putRaw(b);});return;}
+  // «Убрать»: выполненные из «Без даты» — из списка (история остаётся), как ×; остальное не трогаем
+  if(kind==='drop'){const undos=[];let n=0;for(const it of list)if(isDoneSugg(it)){undos.push(await dropStock(it));n++;}endSelect();
+    showUndo(`Убрано из списка: ${n}`+(n<list.length?` (остальные не тронуты: ${list.length-n})`:''),async()=>{for(const u of undos)await u();render();});return;}
+  // выполненное из «Без даты» в архив — со всеми такими же (иначе подсказка вернётся)
+  if(kind==='arc'){for(const it of [...list])if(isDoneSugg(it))for(const x of sameDone(it))if(!list.includes(x)){list.push(x);befores.push(clone(x));}}
   let where=null,date=null,skipped=0;
   if(kind==='move'){where=await choose('Перенести выбранные',`Задач: ${list.length}. У повторяющихся переносится только текущий срок.`,
       [{k:'today',l:'Сегодня'},{k:'tomorrow',l:'Завтра'},...weekOpts(),{k:'date',l:'Выбрать дату…'},{k:'none',l:'Без даты'}]);
@@ -1482,7 +1491,8 @@ async function bulk(kind){const list=[...sel].map(byId).filter(Boolean);if(!list
   for(const it of list){
     if(kind==='done'){if(isClosed(it))continue;closeTerm(it,'done',today);}
     else if(kind==='arc')it.archived=Date.now();
-    else if(kind==='move'){if(isRepeat(it)&&['week','nextweek','none'].includes(where)){skipped++;continue;}if(isRepeat(it)&&isClosed(it)){skipped++;continue;}
+    else if(kind==='move'){if(isDoneSugg(it)){skipped++;continue;}   // выполненное ранее — не переоткрываем (взять ещё раз — через ⇥)
+      if(isRepeat(it)&&['week','nextweek','none'].includes(where)){skipped++;continue;}if(isRepeat(it)&&isClosed(it)){skipped++;continue;}
       await moveTo(it,where,date);it.moves=(it.moves|0)+1;}
     await saveItem(it);n++;}
   endSelect();
