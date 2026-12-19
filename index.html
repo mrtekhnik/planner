@@ -452,7 +452,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.18',APP_DATE='18.12.2026';
+const APP_VERSION='3.19',APP_DATE='19.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -603,6 +603,7 @@ function dueAlerts(){const today=todayStr(),d=new Date(),nowT=`${pad(d.getHours(
     if(isTimeRem(it)){if(!remDates(it,today,today).length)continue;for(const sl of remSlots(it,today))if(sl.t&&!sl.done&&sl.t<=nowT)out.push({key:it.id+'|'+sl.key,id:it.id,t:sl.t,slot:sl.key,text:it.text});continue;}
     const sc=it.schedule||{};if(!isTime(sc.time)||it.list)continue;if(isRepeat(it)?(it.done||{})[today]==='done':isClosed(it))continue;
     if(calc(it,today).E!==today)continue;if(sc.time<=nowT)out.push({key:it.id+'|'+today+'T'+sc.time,id:it.id,t:sc.time,text:it.text});}
+  for(const m of items){if(m.archived||m.kind!=='mark'||(mode==='notg'&&m.mtg!==false&&m.mrem))continue;for(const p of markRemPoints(m))if(p.d===today&&p.t<=nowT)out.push({key:'mk'+m.id+'|'+today+'T'+p.t,id:m.id,t:p.t,text:markRemText(m,p),mark:true});}   // счётчики с напоминанием
   return out.filter(a=>hm2min(nowT)-hm2min(a.t)<=120).sort((a,b)=>a.t<b.t?-1:1);}
 const alSeen=()=>{try{return JSON.parse(lsGet('planner.alerted')||'{}')||{};}catch(e){return {};}};
 function alMark(key,until){const m=alSeen(),t=todayStr();for(const k in m)if(!k.includes('|'+t))delete m[k];m[key]=until||1;lsSet('planner.alerted',JSON.stringify(m));}
@@ -612,7 +613,8 @@ function showAlert(a){alCur=a;let b=document.getElementById('alertBar');if(!b){b
   b.innerHTML=`<div class="alt"><b>${esc(a.t)}</b> · ${esc(a.text)}</div><div class="alb"><button class="btn pri sm" data-a="done">Готово</button><button class="btn sm" data-a="later">+10 мин</button><button class="ibtn" data-a="x" aria-label="Закрыть">${ic('x')}</button></div>`;
   b.classList.remove('hidden');alMark(a.key);try{navigator.vibrate&&navigator.vibrate([200,100,200]);}catch(e){}
   const fin=()=>{b.classList.add('hidden');alCur=null;setTimeout(checkAlerts,300);};
-  b.querySelector('[data-a=done]').onclick=async()=>{const it=byId(a.id);fin();if(!it)return;if(a.slot){if(!((it.doneT||{})[a.slot]))await toggleSlot(it,a.slot);}else await doDone(it);};
+  if(a.mark){b.querySelector('[data-a=done]').textContent='Понятно';}   // у счётчика отмечать нечего
+  b.querySelector('[data-a=done]').onclick=async()=>{const it=byId(a.id);fin();if(!it||a.mark)return;if(a.slot){if(!((it.doneT||{})[a.slot]))await toggleSlot(it,a.slot);}else await doDone(it);};
   b.querySelector('[data-a=later]').onclick=()=>{alMark(a.key,Date.now()+10*60000);fin();};
   b.querySelector('[data-a=x]').onclick=fin;}
 // пропущенное раньше чем 2 часа назад (пока приложение было закрыто) — одно окно-сводка при открытии, а не пачка плашек
@@ -1942,6 +1944,14 @@ function bindMarkCards(root){root.querySelectorAll('.mkr[data-id]').forEach(r=>{
   if(mkOpen.has(id))mkOpen.delete(id);else mkOpen.add(id);lsSet('planner.mkOpen',JSON.stringify([...mkOpen]));render();};});}
 setInterval(()=>{if(document.hidden)return;if(screen==='marks'&&!document.querySelector('#mbox.on, .modal.on'))renderMarks();
   else if(!screen&&tab==='today'){const st=document.querySelector('#todayList .mstrip');if(st&&marks().some(m=>m.inday&&m.time)){const h=markStripHTML(todayStr());const t=document.createElement('div');t.innerHTML=h;const n=t.firstElementChild;if(n){st.replaceWith(n);n.querySelectorAll('button').forEach(b=>b.onclick=()=>{const id=b.dataset.id;mkOpen.add(id);lsSet('planner.mkOpen',JSON.stringify([...mkOpen]));openScreen('marks');});}}}},30000);   // «через 13 мин» идёт само
+// напоминание счётчика со временем: заранее (15 мин / 1 ч / 3 ч / своё время) и ещё раз в момент события
+const MK_REM={at:'В момент события','15':'За 15 мин','60':'За 1 ч','180':'За 3 ч',custom:'Своё время'};
+function markRemPoints(m){if(!m.mrem||!MK_REM[m.mrem]||!isTime(m.time)||m.end||!isDate(m.date))return [];const ev=new Date(m.date+'T'+m.time+':00'),out=[];
+  const pt=(dt,pre)=>{const d=`${dt.getFullYear()}-${pad(dt.getMonth()+1)}-${pad(dt.getDate())}`,t=`${pad(dt.getHours())}:${pad(dt.getMinutes())}`;out.push({d,t,pre});};
+  if(m.mrem==='custom'){if(isTime(m.mremAt)){let c=new Date(m.date+'T'+m.mremAt+':00');if(c>=ev)c=new Date(c-864e5);pt(c,true);}}
+  else if(m.mrem!=='at')pt(new Date(ev-(+m.mrem)*6e4),true);
+  pt(ev,false);return out;}
+const markRemText=(m,p)=>`${m.text} — в ${m.time}`+(p.pre?(m.mrem==='custom'?'':` (через ${m.mrem==='15'?'15 мин':m.mrem==='60'?'1 ч':'3 ч'})`):'');
 function markDates(m){const f=d=>`${+d.slice(8)} ${MONF[+d.slice(5,7)-1]}`+(d.slice(0,4)!==todayStr().slice(0,4)?' '+d.slice(0,4):'');return m.end&&m.end>m.date?`${f(m.date)} – ${f(m.end)}`:f(m.date);}
 // экран «Счётчики»: те же карточки, что в календаре, и «+ Счётчик»
 function renderMarks(){const today=todayStr(),v=$('#vMarks');
@@ -1967,6 +1977,9 @@ function editMark(m,def){const isNew=!m||!!m._new;if(m)delete m._new;m=m||{id:'m
     <label class="fld"><span>Дата (начало)</span><input type="date" class="f-md"></label>
     <label class="fld"><span>По (для периода — необязательно)</span><input type="date" class="f-me"></label>
     <div class="row2"><label class="fld"><span>Время (необязательно)</span><input type="time" class="f-mtm"></label><label class="fld"><span>Шкала</span><select class="f-mvz"><option value="cells">Клетки</option><option value="bar">Полоса</option><option value="ring">Кольцо (последние сутки)</option></select></label></div>
+    <div class="row2 f-mrw"><label class="fld"><span>Напомнить</span><select class="f-mrem"><option value="">Нет</option>${Object.entries(MK_REM).map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></label><label class="fld f-mraw"><span>Во сколько</span><input type="time" class="f-mra"></label></div>
+    <label class="ckrow f-mtgw"><input type="checkbox" class="f-mtg"> Напоминать в Telegram</label>
+    <p class="note f-mrn">Заранее — и ещё раз в момент события. Напоминание есть только у счётчика со временем.</p>
     <label class="fld f-mfw"><span>Считать от (для шкалы «до даты»)</span><input type="date" class="f-mfr"></label>
     <p class="note">Время — для коротких сроков: меньше чем за сутки счётчик считает часы и минуты, кольцо показывает, сколько прошло от суток.</p>
     <label class="fld"><span>Заметка</span><textarea class="f-mn" rows="2" maxlength="2000"></textarea></label>
@@ -1974,7 +1987,9 @@ function editMark(m,def){const isNew=!m||!!m._new;if(m)delete m._new;m=m||{id:'m
     <label class="ckrow"><input type="checkbox" class="f-mday"> Показывать в «Дне» (строкой над «Сегодня»)</label>
     <p class="note f-mx"></p><p class="note">Без галочки — просто заметка на дне: отметка в календаре и текст при выборе дня.</p></div>
     <div class="mbar">${isNew?'':'<button class="btn dng" data-a="x">Удалить</button>'}<button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok">Сохранить</button></div>`;
-    const q=x=>box.querySelector(x);q('.f-mt').value=m.text;q('.f-md').value=m.date;q('.f-me').value=m.end||'';q('.f-mn').value=m.note||'';q('.f-mh').checked=!m.hide;q('.f-mday').checked=!!m.inday;q('.f-mtm').value=m.time||'';q('.f-mvz').value=['bar','ring'].includes(m.viz)?m.viz:'cells';{const cr=new Date(m.created||Date.now());q('.f-mfr').value=m.from||`${cr.getFullYear()}-${pad(cr.getMonth()+1)}-${pad(cr.getDate())}`;}bindIconBtn(box,'.f-mt');
+    const q=x=>box.querySelector(x);q('.f-mt').value=m.text;q('.f-md').value=m.date;q('.f-me').value=m.end||'';q('.f-mn').value=m.note||'';q('.f-mh').checked=!m.hide;q('.f-mday').checked=!!m.inday;q('.f-mtm').value=m.time||'';q('.f-mrem').value=m.mrem||'';q('.f-mra').value=m.mremAt||'';q('.f-mtg').checked=m.mrem?m.mtg!==false:true;
+    {const ru=()=>{const has=isTime(q('.f-mtm').value)&&!q('.f-me').value,v=q('.f-mrem').value;q('.f-mrw').classList.toggle('hidden',!has);q('.f-mraw').classList.toggle('hidden',v!=='custom');q('.f-mtgw').classList.toggle('hidden',!has||!v);q('.f-mrn').classList.toggle('hidden',!has||!v);};
+     ru();for(const c of ['.f-mtm','.f-me','.f-mrem'])q(c).addEventListener('input',ru),q(c).addEventListener('change',ru);}q('.f-mvz').value=['bar','ring'].includes(m.viz)?m.viz:'cells';{const cr=new Date(m.created||Date.now());q('.f-mfr').value=m.from||`${cr.getFullYear()}-${pad(cr.getMonth()+1)}-${pad(cr.getDate())}`;}bindIconBtn(box,'.f-mt');
     const prev=()=>{const d=q('.f-md').value,e=q('.f-me').value;q('.f-mx').textContent=d?markState({date:d,end:e&&e>d?e:null},todayStr()).t:'';};
     q('.f-md').oninput=q('.f-me').oninput=prev;prev();
     q('.f-mt').onkeydown=e=>{if(isEnter(e)){e.preventDefault();q('[data-a=ok]').click();}};
@@ -1985,7 +2000,8 @@ function editMark(m,def){const isNew=!m||!!m._new;if(m)delete m._new;m=m||{id:'m
       if(e&&e<d){toast('«По» раньше начала');return;}
       const pd0=m.date,pt0=m.time||'';Object.assign(m,{text:t,date:d,end:e&&e>d?e:null,note:q('.f-mn').value.trim(),hide:!q('.f-mh').checked});if(q('.f-mday').checked)m.inday=true;else delete m.inday;
       const tm=q('.f-mtm').value;if((isTime(tm)?tm:'')!==pt0||d!==pd0)m.tfrom=Date.now();   // новая дата/время — шкала «последних суток» считается с этого момента
-      if(isTime(tm))m.time=tm;else delete m.time;{const v=q('.f-mvz').value;if(v==='bar'||v==='ring')m.viz=v;else delete m.viz;}
+      if(isTime(tm))m.time=tm;else delete m.time;
+      {const v=q('.f-mrem').value;if(v&&m.time&&!(e&&e>d)){m.mrem=v;if(v==='custom'&&isTime(q('.f-mra').value))m.mremAt=q('.f-mra').value;else delete m.mremAt;m.mtg=q('.f-mtg').checked;if(v==='custom'&&!m.mremAt)delete m.mrem;}else{delete m.mrem;delete m.mremAt;delete m.mtg;}}{const v=q('.f-mvz').value;if(v==='bar'||v==='ring')m.viz=v;else delete m.viz;}
       {const fr=q('.f-mfr').value,cr=new Date(m.created||Date.now()),crd=`${cr.getFullYear()}-${pad(cr.getMonth()+1)}-${pad(cr.getDate())}`;if(isDate(fr)&&fr!==crd&&fr<d)m.from=fr;else delete m.from;}
       await saveItem(m);close();render();};
     if(isNew)setTimeout(()=>{const e=q('.f-mt');if(e)e.focus();},50);});}
@@ -2556,6 +2572,8 @@ function tgItems(){const today=todayStr(),out=[];
     // повтор без «Переносить, пока не отмечу» — срок сгорает: после due бот его не присылает и «просрочено» не пишет (FORMAT.md, expires)
     if(isRepeat(it)&&!isQuota(it)&&!it.keep)x.expires=true;
     x.open=TG_OPEN;out.push(x);}
+  for(const m of items){if(m.archived||m.kind!=='mark'||!m.mrem||m.mtg===false)continue;for(const p of markRemPoints(m)){if(p.d<today)continue;   // счётчик: «для сведения» со временем — бот пришлёт один раз, без кнопок
+    out.push({id:`planner:mk-${m.id}:${p.d}T${p.t}`,source:'planner',title:'Задачи',text:markRemText(m,p),due:m.date,remindFrom:p.d,time:p.t,kind:'info',expires:true});}}
   return out.sort((a,b)=>a.due<b.due?-1:a.due>b.due?1:a.id<b.id?-1:1);}
 // Запись сразу после изменения (через 1 с — серия правок даёт одну запись). Один запрос PUT с sha файла
 // (GitHub не даст затереть чужую запись); при уходе из приложения — тот же запрос с keepalive, он
