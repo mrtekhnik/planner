@@ -237,7 +237,7 @@ h3.pttl{display:flex;align-items:center;justify-content:space-between;gap:8px}h3
 .mkv .bar{height:14px;border-radius:7px;background:color-mix(in srgb,var(--accent) 14%,var(--card));margin:6px 0;overflow:hidden}.mkv .bar b{display:block;height:100%;background:var(--accent);border-radius:7px;font-size:0}
 .mkv .st{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-size:13px;color:var(--muted);margin-top:2px}.mkv .st b{display:block;font-size:15px;color:var(--ink);font-weight:700}.mkv .lg{font-size:12px;color:var(--muted);margin-top:3px}
 .mkr .mkring{flex:none}
-.mkr.now{box-shadow:inset 3px 0 0 var(--accent)}.mkr.mkday{background:var(--accSoft);border-color:transparent}
+.mkr[data-id]:not(.mkday){box-shadow:inset 3px 0 0 color-mix(in srgb,var(--accent) 50%,var(--card))}.mkr.now{box-shadow:inset 3px 0 0 var(--accent)}   /* полоса слева у всех счётчиков, у сегодняшнего — ярче */.mkr.mkday{background:var(--accSoft);border-color:transparent}
 .calgrid .wd.we{color:var(--we);font-weight:600}
 .cd.we{background:var(--card)4ec}.cd.we span{color:var(--we)}
 .nodue .cd .dot,.norp .cd .rp,.nodn .cd .dn{display:none}
@@ -452,7 +452,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.15',APP_DATE='18.12.2026';
+const APP_VERSION='3.16',APP_DATE='18.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1919,21 +1919,28 @@ function markState(m,today){const a=m.date,e=m.end&&m.end>a?m.end:null;
 let mkOpen=(()=>{try{return new Set(JSON.parse(lsGet('planner.mkOpen')||'[]'));}catch(e){return new Set();}})();
 const MK_MS=[100,200,365,500,1000];
 function mkMilestones(n){let prev=0,next=null;for(const x of MK_MS){if(x<=n)prev=x;else{next=x;break;}}if(next===null){const y=Math.floor(n/365)+1;prev=Math.max(prev,(y-1)*365>1000?(y-1)*365:1000);next=y*365;if(next<=1000)next=1095;}return [prev,next];}
-function markUntil(m,now){if(!m.time||!isTime(m.time)||m.end)return null;const t=new Date(m.date+'T'+m.time+':00'),ms=t-now;if(ms<=0||ms>864e5)return null;const mi=Math.ceil(ms/6e4),h=Math.floor(mi/60),r=mi%60;return {t:'через '+(h?h+' ч ':'')+r+' мин',p:1-ms/864e5};}
-function markViz(m,today){const a=m.date,e=m.end&&m.end>a?m.end:null,cr=m.created>1e12?new Date(m.created):null,crd=cr?`${cr.getFullYear()}-${pad(cr.getMonth()+1)}-${pad(cr.getDate())}`:today;
+function markUntil(m,now){if(!m.time||!isTime(m.time)||m.end)return null;const t=new Date(m.date+'T'+m.time+':00'),ms=t-now;if(ms<=0||ms>864e5)return null;const mi=Math.ceil(ms/6e4),h=Math.floor(mi/60),r=mi%60;
+  return {t:'через '+(h?h+' ч'+(r?' '+r+' мин':''):r+' мин'),sh:h?h+' ч'+(r?' '+r:''):r+' мин',p:1-ms/864e5,mi};}   // меньше суток до события: остаток и доля прошедших суток
+function markViz(m,today){const u=markUntil(m,new Date());
+  if(u){if(m.viz==='ring')return '';const H=24,F=Math.floor(u.p*H);   // последние сутки до события: клетка = час, полоса — по минутам
+    const sc=m.viz==='bar'?`<div class="bar"><b style="width:${(100*u.p).toFixed(1)}%">.</b></div>`:`<div class="cells" style="grid-template-columns:repeat(12,1fr)">${Array.from({length:H},(_,i)=>`<i class="${i===F?'c':i<F?'f':''}"></i>`).join('')}</div>`;
+    return `<div class="mkv">${sc}<div class="st"><div>Осталось<b>${u.sh}</b></div><div>В<b>${m.time}</b></div><div>Сутки<b>${Math.round(u.p*100)}%</b></div></div><div class="lg">${m.viz==='bar'?'':'клетка = час · '}последние сутки до события</div></div>`;}
+  const a=m.date,e=m.end&&m.end>a?m.end:null,cr=m.created>1e12?new Date(m.created):null,crd=cr?`${cr.getFullYear()}-${pad(cr.getMonth()+1)}-${pad(cr.getDate())}`:today;
   let T,P,cur=false,lg='',stats=true,extra='';
   if(e&&today>=a){T=diffDays(a,e)+1;P=Math.min(T,diffDays(a,today)+(today<=e?0:1));cur=today<=e;}           // идёт период (или закончился — всё закрашено)
   else if(today<=a||e){const f=m.from&&m.from<(e?a:a)?m.from:(crd<a?crd:addDays(a,-1));T=diffDays(f,a);P=Math.max(0,Math.min(T,diffDays(f,today)));lg='от '+fmtDay(f,today);}   // до даты: от «считать от»
   else{const n=diffDays(a,today),[pv,nx]=mkMilestones(n);T=nx-pv;P=n-pv;stats=false;extra=`от ${pv?plDays(pv):'начала'} до ${plDays(nx)} · рубеж через ${plDays(nx-n)}`;}   // прошло: до ближайшего рубежа
   if(T<=0)T=1;const unit=T<=60?1:T<=730?7:30,un=unit===1?'день':unit===7?'неделя':'месяц',N=Math.ceil(T/unit),F=Math.floor(P/unit),C=cur?Math.min(N-1,Math.floor(P/unit)):-1;
-  const sc=m.viz==='bar'?`<div class="bar"><b style="width:${Math.round(100*P/T)}%">.</b></div>`:`<div class="cells">${Array.from({length:N},(_,i)=>`<i class="${i===C?'c':i<F?'f':''}"></i>`).join('')}</div>`;
+  const sc=m.viz==='bar'||m.viz==='ring'?`<div class="bar"><b style="width:${Math.round(100*P/T)}%">.</b></div>`:`<div class="cells">${Array.from({length:N},(_,i)=>`<i class="${i===C?'c':i<F?'f':''}"></i>`).join('')}</div>`;
   const st=stats?`<div class="st"><div>Всего<b>${plDays(T)}</b></div><div>Прошло<b>${plDays(P)}</b></div><div>Осталось<b>${plDays(Math.max(0,T-P-(cur?1:0)))}</b></div></div>`:'';
-  return `<div class="mkv">${sc}${st}<div class="lg">${[m.viz==='bar'?'':'клетка = '+un,extra,lg].filter(Boolean).join(' · ')}</div></div>`;}
-function ringSVG(p){const r=26,c=2*Math.PI*r,o=c*(1-p);return `<svg class="mkring" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="${r}" fill="none" stroke="color-mix(in srgb,var(--accent) 14%,var(--card))" stroke-width="8"/><circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--accent)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${o.toFixed(1)}" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">${Math.round(p*100)}%</text></svg>`;}
+  return `<div class="mkv">${sc}${st}<div class="lg">${[m.viz==='bar'||m.viz==='ring'?'':'клетка = '+un,extra,lg].filter(Boolean).join(' · ')}</div></div>`;}
+function ringSVG(p,txt){const r=26,c=2*Math.PI*r,o=c*(1-p);return `<svg class="mkring" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="${r}" fill="none" stroke="color-mix(in srgb,var(--accent) 14%,var(--card))" stroke-width="8"/><circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--accent)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${o.toFixed(1)}" transform="rotate(-90 32 32)"/><text x="32" y="36" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">${esc(txt||'')}</text></svg>`;}
 function markCard(m,st,today){const o=mkOpen.has(m.id),u=markUntil(m,new Date());
-  return `<div class="mkr${st.k===0?' now':''}" data-id="${esc(m.id)}"><div class="mkh1"><div><b>${esc(m.text)}</b><span class="mks"><span class="mkar">${o?'▾':'▸'}</span>${esc(u?u.t:st.t)}</span><small class="note">${esc(markDates(m))}${m.time?' в '+m.time:''}${m.note?' · '+esc(m.note):''}</small></div>${u?ringSVG(u.p):''}<button class="mked" aria-label="Изменить" title="Изменить">${ic('edit')}</button></div>${o?markViz(m,today):''}</div>`;}
+  return `<div class="mkr${st.k===0?' now':''}" data-id="${esc(m.id)}"><div class="mkh1"><div><b>${esc(m.text)}</b><span class="mks"><span class="mkar">${o?'▾':'▸'}</span>${esc(u?u.t:st.t)}</span><small class="note">${esc(markDates(m))}${m.time?' в '+m.time:''}${m.note?' · '+esc(m.note):''}</small></div>${u&&m.viz==='ring'?ringSVG(u.p,u.sh):''}<button class="mked" aria-label="Изменить" title="Изменить">${ic('edit')}</button></div>${o?markViz(m,today):''}</div>`;}
 function bindMarkCards(root){root.querySelectorAll('.mkr[data-id]').forEach(r=>{const id=r.dataset.id;r.onclick=e=>{const m=byId(id);if(!m)return;if(e.target.closest('.mked')||r.classList.contains('mkday')){editMark(m);return;}
   if(mkOpen.has(id))mkOpen.delete(id);else mkOpen.add(id);lsSet('planner.mkOpen',JSON.stringify([...mkOpen]));render();};});}
+setInterval(()=>{if(document.hidden)return;if(screen==='marks'&&!document.querySelector('#mbox.on, .modal.on'))renderMarks();
+  else if(!screen&&tab==='today'){const st=document.querySelector('#todayList .mstrip');if(st&&marks().some(m=>m.inday&&m.time)){const h=markStripHTML(todayStr());const t=document.createElement('div');t.innerHTML=h;const n=t.firstElementChild;if(n){st.replaceWith(n);n.querySelectorAll('button').forEach(b=>b.onclick=()=>{const id=b.dataset.id;mkOpen.add(id);lsSet('planner.mkOpen',JSON.stringify([...mkOpen]));openScreen('marks');});}}}},30000);   // «через 13 мин» идёт само
 function markDates(m){const f=d=>`${+d.slice(8)} ${MONF[+d.slice(5,7)-1]}`+(d.slice(0,4)!==todayStr().slice(0,4)?' '+d.slice(0,4):'');return m.end&&m.end>m.date?`${f(m.date)} – ${f(m.end)}`:f(m.date);}
 // экран «Счётчики»: те же карточки, что в календаре, и «+ Счётчик»
 function renderMarks(){const today=todayStr(),v=$('#vMarks');
@@ -1943,7 +1950,7 @@ function renderMarks(){const today=todayStr(),v=$('#vMarks');
 // «День»: отмеченные счётчики — строкой «таблеток» над «Сегодня»
 function markStripHTML(today){const l=marks().filter(m=>m.inday).map(m=>[m,markState(m,today)]).sort((x,y)=>x[1].k-y[1].k||x[1].n-y[1].n);if(!l.length)return '';
   const sh=st=>st.t.replace(/^начнётся /,'').replace(/^прошло /,'').replace(/ · .*$/,'').replace(/ (дней|дня|день)$/,' дн');   // кратко: «через 25 дн», «120 дн», «день 3 из 15»
-  return `<div class="mstrip">${l.map(([m,st])=>`<button data-id="${esc(m.id)}">${esc(m.text)} <b>${esc(sh(st))}</b></button>`).join('')}</div>`;}
+  return `<div class="mstrip">${l.map(([m,st])=>`<button data-id="${esc(m.id)}">${esc(m.text)} <b>${esc((u=>u?'через '+u.sh:sh(st))(markUntil(m,new Date())))}</b></button>`).join('')}</div>`;}
 function marksHTML(today){const l=marks().filter(m=>!m.hide).map(m=>[m,markState(m,today)]).sort((x,y)=>x[1].k-y[1].k||(x[1].k===2?x[1].n-y[1].n:x[1].n-y[1].n));
   return `<div class="grp mkh"><span>Счётчики</span><button class="plus" id="mkAdd" aria-label="Новый счётчик">+</button></div>`+
     (l.map(([m,st])=>markCard(m,st,today)).join('')
@@ -1958,7 +1965,7 @@ function editMark(m,def){const isNew=!m||!!m._new;if(m)delete m._new;m=m||{id:'m
     <label class="fld"><span>Название</span><div class="icrow"><input class="f-mt" maxlength="200" placeholder="Отпуск, ДР, новая работа" enterkeyhint="done">${iconBtnHTML()}</div></label>
     <label class="fld"><span>Дата (начало)</span><input type="date" class="f-md"></label>
     <label class="fld"><span>По (для периода — необязательно)</span><input type="date" class="f-me"></label>
-    <div class="row2"><label class="fld"><span>Время (необязательно)</span><input type="time" class="f-mtm"></label><label class="fld"><span>Шкала</span><select class="f-mvz"><option value="cells">Клетки</option><option value="bar">Полоса</option></select></label></div>
+    <div class="row2"><label class="fld"><span>Время (необязательно)</span><input type="time" class="f-mtm"></label><label class="fld"><span>Шкала</span><select class="f-mvz"><option value="cells">Клетки</option><option value="bar">Полоса</option><option value="ring">Кольцо (последние сутки)</option></select></label></div>
     <label class="fld f-mfw"><span>Считать от (для шкалы «до даты»)</span><input type="date" class="f-mfr"></label>
     <p class="note">Время — для коротких сроков: меньше чем за сутки счётчик считает часы и минуты, кольцо показывает, сколько прошло от суток.</p>
     <label class="fld"><span>Заметка</span><textarea class="f-mn" rows="2" maxlength="2000"></textarea></label>
@@ -1966,7 +1973,7 @@ function editMark(m,def){const isNew=!m||!!m._new;if(m)delete m._new;m=m||{id:'m
     <label class="ckrow"><input type="checkbox" class="f-mday"> Показывать в «Дне» (строкой над «Сегодня»)</label>
     <p class="note f-mx"></p><p class="note">Без галочки — просто заметка на дне: отметка в календаре и текст при выборе дня.</p></div>
     <div class="mbar">${isNew?'':'<button class="btn dng" data-a="x">Удалить</button>'}<button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok">Сохранить</button></div>`;
-    const q=x=>box.querySelector(x);q('.f-mt').value=m.text;q('.f-md').value=m.date;q('.f-me').value=m.end||'';q('.f-mn').value=m.note||'';q('.f-mh').checked=!m.hide;q('.f-mday').checked=!!m.inday;q('.f-mtm').value=m.time||'';q('.f-mvz').value=m.viz==='bar'?'bar':'cells';{const cr=new Date(m.created||Date.now());q('.f-mfr').value=m.from||`${cr.getFullYear()}-${pad(cr.getMonth()+1)}-${pad(cr.getDate())}`;}bindIconBtn(box,'.f-mt');
+    const q=x=>box.querySelector(x);q('.f-mt').value=m.text;q('.f-md').value=m.date;q('.f-me').value=m.end||'';q('.f-mn').value=m.note||'';q('.f-mh').checked=!m.hide;q('.f-mday').checked=!!m.inday;q('.f-mtm').value=m.time||'';q('.f-mvz').value=['bar','ring'].includes(m.viz)?m.viz:'cells';{const cr=new Date(m.created||Date.now());q('.f-mfr').value=m.from||`${cr.getFullYear()}-${pad(cr.getMonth()+1)}-${pad(cr.getDate())}`;}bindIconBtn(box,'.f-mt');
     const prev=()=>{const d=q('.f-md').value,e=q('.f-me').value;q('.f-mx').textContent=d?markState({date:d,end:e&&e>d?e:null},todayStr()).t:'';};
     q('.f-md').oninput=q('.f-me').oninput=prev;prev();
     q('.f-mt').onkeydown=e=>{if(isEnter(e)){e.preventDefault();q('[data-a=ok]').click();}};
@@ -1976,7 +1983,7 @@ function editMark(m,def){const isNew=!m||!!m._new;if(m)delete m._new;m=m||{id:'m
       if(!t){q('.f-mt').focus();toast('Введите название');return;}if(!d){toast('Укажите дату');return;}
       if(e&&e<d){toast('«По» раньше начала');return;}
       Object.assign(m,{text:t,date:d,end:e&&e>d?e:null,note:q('.f-mn').value.trim(),hide:!q('.f-mh').checked});if(q('.f-mday').checked)m.inday=true;else delete m.inday;
-      const tm=q('.f-mtm').value;if(isTime(tm))m.time=tm;else delete m.time;if(q('.f-mvz').value==='bar')m.viz='bar';else delete m.viz;
+      const tm=q('.f-mtm').value;if(isTime(tm))m.time=tm;else delete m.time;{const v=q('.f-mvz').value;if(v==='bar'||v==='ring')m.viz=v;else delete m.viz;}
       {const fr=q('.f-mfr').value,cr=new Date(m.created||Date.now()),crd=`${cr.getFullYear()}-${pad(cr.getMonth()+1)}-${pad(cr.getDate())}`;if(isDate(fr)&&fr!==crd&&fr<d)m.from=fr;else delete m.from;}
       await saveItem(m);close();render();};
     if(isNew)setTimeout(()=>{const e=q('.f-mt');if(e)e.focus();},50);});}
