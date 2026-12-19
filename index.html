@@ -452,7 +452,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.16',APP_DATE='18.12.2026';
+const APP_VERSION='3.17',APP_DATE='18.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2123,7 +2123,7 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
       if(r==='none')return 'once';if(r==='custom'){const u=q('.f-unit').value,n=+q('.f-ev').value||1;return u==='day'?(n>1?'interval':'daily'):u==='week'?'weekly':u==='month'?'monthly':'yearly';}return r;};
     const extraSum=()=>{const e=q('.r-endk');let r='';if(e&&!e.classList.contains('hidden')){const k=q('.f-endk').value;
         if(k==='date'&&isDate(q('.f-until').value))r+=', до '+dm(q('.f-until').value);if(k==='count'&&+q('.f-cnt').value)r+=', '+q('.f-cnt').value+' раз';}
-      if(!q('.r-keep').classList.contains('hidden')&&q('.f-keep').checked)r+=', переносить';
+      if(mode!=='due'&&!q('.r-keep').classList.contains('hidden')&&q('.f-keep').checked)r+=', переносить';   // «до срока» висят до отметки всегда — слово не нужно
       if(mode){const gv=q('.f-grp').value,g=gv==='+'?q('.f-grpn').value.trim():gv;if(g)r+=', группа «'+g+'»';if(!q('.f-nob').checked)r+=', без цифры на 🔔';if(mode==='due'&&!q('.f-nod').checked)r+=', не в «Дне»';}
       if(q('.f-cat').value)r+=', '+q('.f-cat').value;
       if(!q('.r-ck').classList.contains('hidden')){const n=[...qa('.ckl .ckt')].filter(x=>x.value.trim()).length;if(n)r+=', чек-лист ('+n+')';}return r;};
