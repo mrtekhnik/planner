@@ -132,6 +132,7 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .sec.droptgt{outline:2px dashed var(--accent);outline-offset:3px;border-radius:12px;background:var(--accSoft);min-height:52px}
 .sec-empty{margin:2px 4px 8px}
 .it.dr{padding-left:0}
+#allList .pday{flex:none;width:36px;height:36px;border:0;background:none;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;border-radius:10px;cursor:pointer}#allList .pday svg{width:22px;height:22px;transform:scaleX(-1)}#allList .dayh.none .pday{opacity:.7}   /* ⇤ — «взять дела сюда» (зеркально ⇥ «перенести») */
 .it.paused,.dnr.paused{opacity:.55}b.pz{color:var(--muted);font-weight:600}
 .rsub{display:flex;align-items:center;gap:8px;margin:8px 2px 4px;font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}.rsub .n{text-transform:none}
 #allList .dayh:not(.none){box-shadow:inset 3px 0 0 color-mix(in srgb,var(--accent) 50%,var(--card))}   /* та же полоска, что у строк «Сегодня» — без ступеньки */#allList .dayh:not(.none)>span:first-child{font-weight:700}
@@ -452,7 +453,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.21',APP_DATE='20.12.2026';
+const APP_VERSION='3.22',APP_DATE='20.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1081,7 +1082,7 @@ function renderAll(){const today=todayStr(),q=searchQ.trim().toLowerCase();
       const ko='w:'+w0,wl=wk[w0],wo=!!planOpen[ko];
       x+=`<div class="dayh wk wi${wl.length?'':' none'}" data-wk="${w0}" data-k="${ko}" data-c="${wl.length}"><span>${wo?'▾':'▸'} На неделю</span><span class="n">${wl.length||'—'}</span><button class="plus" data-add="${w0===ws?'week':'nextweek'}" aria-label="Новое дело на неделю">+</button></div>`+(wo?wl.sort(byOrder).map(it=>rowHTML(it,today,'plang')).join(''):'');
       for(let d=w0<today?today:w0;d<addDays(w0,7);d=addDays(d,1)){const l=(day[d]||[]).sort(byDate(today)),n=diffDays(today,d),k='d:'+d,o=!!planOpen[k],rp=l.some(isRepeat);
-        x+=`<div class="dayh wi${l.length?'':' none'}${wdOf(d)>=6?' we':''}${n===0?' today':''}" data-d="${d}" data-k="${k}" data-c="${l.length}"><span>${o?'▾':'▸'} ${n===0?'<b class="tdl">Сегодня</b> ':n===1?'Завтра · ':''}${dShort(d)}</span>${rp?'<small class="rpi">↻</small>':''}<span class="n">${l.length||'—'}</span><button class="plus" data-add="${d}" aria-label="Новое дело на этот день">+</button></div>`+(o?l.map(it=>rowHTML(it,today,'plang')).join(''):'');}
+        x+=`<div class="dayh wi${l.length?'':' none'}${wdOf(d)>=6?' we':''}${n===0?' today':''}" data-d="${d}" data-k="${k}" data-c="${l.length}"><span>${o?'▾':'▸'} ${n===0?'<b class="tdl">Сегодня</b> ':n===1?'Завтра · ':''}${dShort(d)}</span>${rp?'<small class="rpi">↻</small>':''}${l.length?`<span class="n">${l.length}</span>`:''}<button class="pday" data-pd="${d}" aria-label="Спланировать на этот день" title="Взять дела на этот день">${ic('move')}</button><button class="plus" data-add="${d}" aria-label="Новое дело на этот день">+</button></div>`+(o?l.map(it=>rowHTML(it,today,'plang')).join(''):'');}
       return x;};
     h=week(ws,'Эта неделя')+week(nws,'След. неделя');
     const tg=(key,title,l)=>l.length?`<div class="grp tg" data-tg="${key}">${planOpen[key]?'▾':'▸'} ${title}<span class="n">${l.length}</span></div>`+(planOpen[key]?(key==='none'?l.sort(byOrder):l.sort(byDate(today))).map(it=>rowHTML(it,today,'plang')).join(''):''):'';
@@ -1107,7 +1108,9 @@ function renderAll(){const today=todayStr(),q=searchQ.trim().toLowerCase();
   $('#allList').innerHTML=h;
   if(!(q||catQ))decoratePlan($('#allList'));
   // заголовок дня / «На неделю» — свернуть-раскрыть; «+» — новое дело на этот день или неделю
-  $('#allList').querySelectorAll('.dayh[data-k]').forEach(b=>b.onclick=e=>{const a=e.target.closest('[data-add]');
+  $('#allList').querySelectorAll('.dayh[data-k]').forEach(b=>b.onclick=e=>{const pd=e.target.closest('[data-pd]');   // ⇤ «сюда»: «Спланировать» сразу на этот день
+    if(pd){const v=pd.dataset.pd;planDay(v===today?'today':v===addDays(today,1)?'tomorrow':'date',v);return;}
+    const a=e.target.closest('[data-add]');
     if(a){const v=a.dataset.add;editItem(null,v==='week'||v==='nextweek'?{type:'week',week:v==='week'?weekStartOf(today):addDays(weekStartOf(today),7)}:{type:'once',date:v});return;}togglePlan(b.dataset.k);});
   $('#allList').querySelectorAll('.pwk').forEach(b=>b.onclick=()=>planDay(b.dataset.w));
   $('#allList').querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>togglePlan(b.dataset.tg));
@@ -1609,7 +1612,7 @@ const sameDone=it=>{const n=normText(it.text);return items.filter(x=>isDoneSugg(
 async function copyDone(it,target,date){const now=Date.now(),n={id:uid(),kind:'task',text:it.text,note:it.note||'',category:it.category||null,schedule:{type:'none'},remindBefore:0,remindTime:null,done:{},archived:false,created:now,updated:now,telegram:tgDefault()};
   if(Array.isArray(it.check)&&it.check.length)n.check=it.check.map(x=>({t:x.t,d:false}));
   if(target&&target!=='none')await moveTo(n,target,date);await saveItem(n);return n;}
-async function planDay(target){target=PLAN_T[target]?target:'today';planDate=null;const today=todayStr(),picked=new Set(),fresh=[];   // fresh — новые дела, набранные прямо здесь
+async function planDay(target,dt){target=target==='date'&&isDate(dt)?'date':PLAN_T[target]?target:'today';planDate=target==='date'?dt:null;const today=todayStr(),picked=new Set(),fresh=[];   // fresh — новые дела, набранные прямо здесь
   const ok=await modal((box,close)=>{box.classList.add('edit');
     box.innerHTML=`<h3 class="pttl">Спланировать<button class="ibtn pfold"></button></h3><div class="seg s-tgt" style="flex:none;margin:0 0 8px">${Object.keys(PLAN_T).map(k=>`<button data-v="${k}">${PLAN_T[k][0]}</button>`).join('')}<label data-v="date" class="pdt" title="Другая дата"><span class="pdtl">${ic('cal')}</span><input type="date" class="pdti" aria-label="Другая дата"></label></div>
       <div class="pqrow"><input type="search" class="pq" placeholder="Найти или новое дело" enterkeyhint="done"><button class="pqadd" aria-label="Новое дело" title="Новое дело">+</button></div><div class="mscroll"></div>
