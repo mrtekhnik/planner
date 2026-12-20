@@ -455,7 +455,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.25',APP_DATE='20.12.2026';
+const APP_VERSION='3.26',APP_DATE='20.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2279,7 +2279,11 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
       if(t==='none'&&!mode)q('.rsum').textContent=extraSum().replace(/^, /,'');
       qa('.s-mode button').forEach(b=>b.classList.toggle('on',b.dataset.v===mode));
       void rep;};
-    qa('.s-mode button').forEach(b=>b.onclick=()=>{mode=b.dataset.v;if((isNew||!it.rem)&&mode==='due')q('.f-keep').checked=true;q('.r-nod').classList.toggle('hidden',mode!=='due');if(isNew)q('.f-rep').value=mode==='due'?'monthly':'daily';fillRep();upd();});
+    qa('.s-mode button').forEach(b=>b.onclick=()=>{const was=mode;mode=b.dataset.v;
+      // смена вида не теряет время: «По времени» → «До срока» — первое время в поле «Время», и обратно
+      if(was==='time'&&mode!=='time'){const pend=q('.f-tm')&&q('.f-tm').value;if(isTime(pend)&&!tms.includes(pend)){tms.push(pend);tms.sort();}if(!q('.f-time').value&&tms.length)q('.f-time').value=tms[0];}
+      if(was!=='time'&&mode==='time'&&!tms.length&&isTime(q('.f-time').value)){tms=[q('.f-time').value];drawTms();}
+      if((isNew||!it.rem)&&mode==='due')q('.f-keep').checked=true;q('.r-nod').classList.toggle('hidden',mode!=='due');if(isNew)q('.f-rep').value=mode==='due'?'monthly':'daily';fillRep();upd();});
     q('.f-kind').onchange=upd;q('.f-rep').onchange=()=>{curRep=q('.f-rep').value;if(curRep==='custom'&&!days.length)days=[wdOf(dOf())];upd();};q('.f-unit').onchange=upd;q('.f-ev').oninput=upd;q('.f-endk').onchange=upd;q('.f-until').addEventListener('change',upd);q('.f-cnt').addEventListener('input',upd);q('.f-keep').addEventListener('change',upd);q('.f-qper').onchange=upd;
     q('.f-date').addEventListener('change',()=>{if(q('.f-rep').value!=='custom')days=[wdOf(dOf())];upd();});
     qa('[name=mm]').forEach(r=>r.onchange=upd);
