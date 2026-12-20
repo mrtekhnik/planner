@@ -132,6 +132,7 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .sec.droptgt{outline:2px dashed var(--accent);outline-offset:3px;border-radius:12px;background:var(--accSoft);min-height:52px}
 .sec-empty{margin:2px 4px 8px}
 .it.dr{padding-left:0}
+#mbox .vtext{white-space:pre-wrap;overflow-wrap:anywhere;font-size:var(--fs);line-height:1.45;max-height:60vh;overflow:auto;margin:4px 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--field)}
 #allList .pday{flex:none;width:36px;height:36px;border:0;background:none;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;border-radius:10px;cursor:pointer}#allList .pday svg{width:22px;height:22px;transform:scaleX(-1)}#allList .dayh.none .pday{opacity:.7}   /* ⇤ — «взять дела сюда» (зеркально ⇥ «перенести») */
 .it.paused,.dnr.paused{opacity:.55}b.pz{color:var(--muted);font-weight:600}
 .rsub{display:flex;align-items:center;gap:8px;margin:8px 2px 4px;font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}.rsub .n{text-transform:none}
@@ -453,7 +454,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.22',APP_DATE='20.12.2026';
+const APP_VERSION='3.23',APP_DATE='20.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1140,7 +1141,7 @@ function renderLists(){const today=todayStr(),names=listNames();let h='';
     h+=`<div class="lcard${cl?' lcl':''}" data-l="${esc(n)}"><div class="lhead fold"><button class="ltog" aria-label="${cl?'Развернуть':'Свернуть'}">${cl?'▸':'▾'} <b>${esc(n)}</b>${open.length?`<span class="n">${open.length}</span>`:''}</button><button class="ladd2" aria-label="Новый пункт в «${esc(n)}»">+</button><button class="lmenu" aria-label="Список: действия">${ic('dots')}</button></div>`;
     if(!cl){h+=`<div class="gl"><div class="sec lsec" data-l="${esc(n)}">`+open.map(it=>rowHTML(it,today,'list')).join('')+'</div>';
       // внизу списка — всегда строка ввода нового пункта (форма: Enter с клавиатуры работает и при наборе слов)
-      h+=`<form class="lform" data-l="${esc(n)}" autocomplete="off"><textarea class="lin" rows="1" maxlength="500" placeholder="+ Новый пункт" enterkeyhint="done" data-l="${esc(n)}"></textarea><button class="btn pri sm lok" type="submit">Добавить</button></form>`;
+      h+=`<form class="lform" data-l="${esc(n)}" autocomplete="off"><textarea class="lin" rows="1" maxlength="5000" placeholder="+ Новый пункт" enterkeyhint="done" data-l="${esc(n)}"></textarea><button class="btn pri sm lok" type="submit">Добавить</button></form>`;
       if(done.length)h+=`<button class="ldone">${listDoneOpen[n]?'▾':'▸'} ${done.length} ${plural(done.length,'отмеченный пункт','отмеченных пункта','отмеченных пунктов')}</button>`+(listDoneOpen[n]?done.map(it=>rowHTML(it,today,'list')).join(''):'');h+='</div>';}
     h+='</div>';}
   h+=`<button class="btn block lnew">+ Новый список</button>`;
@@ -1151,7 +1152,10 @@ function renderLists(){const today=todayStr(),names=listNames();let h='';
     c.querySelector('.lmenu').onclick=()=>listMenu(n);
     const ld=c.querySelector('.ldone');if(ld)ld.onclick=()=>{listDoneOpen[n]=!listDoneOpen[n];renderLists();};});
   v.querySelectorAll('.lform').forEach(f=>{const inp=f.querySelector('.lin'),l=f.dataset.l;let busy=false;
-    const add=async keep=>{const t=inp.value.trim();if(busy||!t)return;busy=true;await addToList(l,t);listAdding=keep?l:null;renderLists();};
+    const add=async keep=>{const t=inp.value.trim();if(busy||!t)return;busy=true;
+      const ls=splitLines(t);if(ls.length>1){const k=await choose('Несколько строк',`В тексте ${ls.length} ${plural(ls.length,'строка','строки','строк')}`,[{k:'sp',l:`Разбить на ${ls.length} ${plural(ls.length,'пункт','пункта','пунктов')}`,cls:'pri'},{k:'one',l:'Одним пунктом'}]);
+        if(!k){busy=false;return;}if(k==='sp'){for(const x of ls)await addToList(l,x);}else await addToList(l,t);}else await addToList(l,t);
+      listAdding=keep?l:null;renderLists();};
     // Enter / «Готово» на клавиатуре телефона: при наборе слов Android шлёт его как отправку формы, а не как клавишу
     f.addEventListener('submit',e=>{e.preventDefault();add(true);});
     f.querySelector('.lok').addEventListener('pointerdown',e=>e.preventDefault());
@@ -1175,6 +1179,20 @@ function updFold(){const fb=$('#foldBtn');let all=null;
   else if(!screen&&tab==='today'&&document.getElementById('doneTg')){all=showDone;
     fb.onclick=()=>{showDone=!showDone;lsSet('planner.showDone',showDone?'1':'0');renderToday();};}
   fb.classList.toggle('hidden',all===null);if(all!==null){fb.title=fb.ariaLabel=all?'Свернуть все':'Раскрыть все';fb.innerHTML=ic(all?'collapse':'fold');}}
+// «Списки»: длинная или многострочная запись — сначала просмотр (текст целиком, с переносами), править — кнопкой
+const isLongText=it=>/\n/.test(it.text||'')||(it.text||'').length>120;
+const splitLines=t=>String(t||'').split(/\r?\n/).map(x=>x.replace(/^\s*(?:[•·▪◦\-*–—]|\d{1,3}[.)])\s+/,'').trim()).filter(Boolean);   // пустые строки — пропускаем, маркеры в начале — убираем
+async function viewItem(it){const n=splitLines(it.text).length;
+  const k=await modal((box,close)=>{box.innerHTML=`<h3></h3><div class="vtext"></div><div class="mbar"><button class="btn" data-a="c">Закрыть</button>${n>1?'<button class="btn" data-a="sp">Разбить по строкам</button>':''}<button class="btn pri" data-a="e">Изменить</button></div>`;
+    box.querySelector('h3').textContent=it.list||'Запись';box.querySelector('.vtext').textContent=it.text;box.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>close(b.dataset.a));});
+  if(k==='e')editItem(it);else if(k==='sp')splitItem(it);}
+// одна запись → по пункту на строку, на её месте в списке
+async function splitItem(it){const ls=splitLines(it.text);if(ls.length<2){toast('В записи одна строка');return;}
+  if(!await confirmBox('Разбить по строкам?',`Будет ${ls.length} ${plural(ls.length,'пункт','пункта','пунктов')} вместо одного`,'Разбить'))return;
+  const before=clone(it),l=it.list,sib=items.filter(x=>x.list===l&&x.id!==it.id&&!x.archived).sort(byOrder),nx=sib.find(x=>(x.order|0)>(it.order|0)),o0=it.order|0,step=((nx?nx.order|0:o0+1000*ls.length)-o0)/ls.length,now=Date.now(),made=[];
+  it.text=ls[0];it.updated=now;await saveItem(it);
+  for(let i=1;i<ls.length;i++){const id=uid();made.push(id);await saveItem({id,kind:'task',text:ls[i],note:'',category:it.category||null,list:l,schedule:{type:'none'},remindBefore:0,remindTime:null,done:{},archived:false,created:now,updated:now,telegram:false,order:Math.round(o0+step*i)});}
+  render();showUndo(`Разбито на ${ls.length}`,async()=>{await putRaw(before);for(const id of made)await removeItem(id);});}
 async function addToList(l,text){const now=Date.now(),o=Math.max(0,...items.filter(x=>x.list===l).map(x=>x.order|0))+1000;
   await saveItem({id:uid(),kind:'task',text,note:'',category:null,list:l,schedule:{type:'none'},remindBefore:0,remindTime:null,done:{},archived:false,created:now,updated:now,telegram:false,order:o});}
 async function listMenu(n){const l=listNames(),i=l.indexOf(n),cnt=items.filter(it=>it.list===n&&!it.archived).length;
@@ -1579,8 +1597,8 @@ async function doDuplicate(it){const now=Date.now(),cp={...clone(it),id:uid(),do
   await saveItem(cp);render();showUndo('Создана копия',()=>removeItem(cp.id));}
 async function itemMenu(it){const today=todayStr(),rep=isRepeat(it)&&!isClosed(it),sec=sectionOf(it,today);
   const k=await choose(it.text,'',[{k:'e',l:'Изменить'},...(sec?[{k:'*',l:it.star?'Убрать «главная»':'★ Сделать главной'}]:[]),
-    ...(isClosed(it)&&!isOneOff(it)?[]:[{k:'m',l:'Перенести…'}]),...(it.list&&listNames().length>1?[{k:'ls',l:'В другой список…'}]:[]),...(it.rem?[{k:'grp',l:it.rgroup?`Группа: ${it.rgroup}…`:'В группу…'},{k:'pz',l:isPaused(it)||it.pause?'▶ Снять паузу':'⏸ Пауза…'}]:[]),...(rep?[{k:'k',l:'Пропустить этот срок'}]:[]),{k:'d',l:'Дублировать'},...(it.rem?[{k:'td',l:'Сделать обычным делом'}]:[{k:'r',l:'Сделать напоминанием…'}]),{k:'s',l:'Выбрать несколько…'},{k:'a',l:'В архив'},{k:'x',l:'Удалить',cls:'dng'}]);
-  if(k==='s')startSelect(it);else if(k==='x')doDelete(it);else if(k==='e')editItem(it);else if(k==='r')editItem(it,null,{rem:'due'});else if(k==='td')toTask(it);else if(k==='*')doStar(it);else if(k==='m')doMove(it);else if(k==='ls')toList(it);else if(k==='grp')toRemGroup(it);else if(k==='pz')doPause([it]);else if(k==='k')doSkip(it);else if(k==='d')doDuplicate(it);else if(k==='a')doArchive(it);}
+    ...(isClosed(it)&&!isOneOff(it)?[]:[{k:'m',l:'Перенести…'}]),...(it.list&&listNames().length>1?[{k:'ls',l:'В другой список…'}]:[]),...(it.list&&splitLines(it.text).length>1?[{k:'sp',l:'Разбить по строкам'}]:[]),...(it.rem?[{k:'grp',l:it.rgroup?`Группа: ${it.rgroup}…`:'В группу…'},{k:'pz',l:isPaused(it)||it.pause?'▶ Снять паузу':'⏸ Пауза…'}]:[]),...(rep?[{k:'k',l:'Пропустить этот срок'}]:[]),{k:'d',l:'Дублировать'},...(it.rem?[{k:'td',l:'Сделать обычным делом'}]:[{k:'r',l:'Сделать напоминанием…'}]),{k:'s',l:'Выбрать несколько…'},{k:'a',l:'В архив'},{k:'x',l:'Удалить',cls:'dng'}]);
+  if(k==='s')startSelect(it);else if(k==='x')doDelete(it);else if(k==='e')editItem(it);else if(k==='r')editItem(it,null,{rem:'due'});else if(k==='td')toTask(it);else if(k==='*')doStar(it);else if(k==='m')doMove(it);else if(k==='ls')toList(it);else if(k==='sp')splitItem(it);else if(k==='grp')toRemGroup(it);else if(k==='pz')doPause([it]);else if(k==='k')doSkip(it);else if(k==='d')doDuplicate(it);else if(k==='a')doArchive(it);}
 // «Спланировать»: выбор из всего списка с поиском — на сегодня, на эту неделю или на следующую
 const PLAN_T={today:['Сегодня','Взять на сегодня','На сегодня взято'],tomorrow:['Завтра','На завтра','На завтра взято'],week:['Неделя','На эту неделю','На эту неделю взято'],nextweek:['След. нед.','На следующую неделю','На следующую неделю взято']};
 let planDate=null;   // «Спланировать» на конкретную дату (кнопка 📅)
@@ -1824,7 +1842,7 @@ document.addEventListener('click',e=>{const row=listEl(e);if(!row||e.target.clos
   if(!selMode&&e.target.closest('.cki')){toggleCk(it,+e.target.closest('.cki').dataset.i);return;}
   if(selMode){if(row.classList.contains('nosel')){toast('Повторяющееся — в архив только целиком, через окно дела');return;}toggleSel(it.id);return;}
   if(e.target.closest('.chk')){if(row.classList.contains('closed')&&!isClosed(it)&&!flashT.has(it.id))undoRepeatDone(it);else doDone(it);}
-  else if(e.target.closest('.mv'))doMove(it);else editItem(it);});
+  else if(e.target.closest('.mv'))doMove(it);else if(it.list&&isLongText(it))viewItem(it);else editItem(it);});
 // галочка у выполненного повтора в «Выполнено» — вернуть последнюю отметку
 async function undoRepeatDone(it){const before=clone(it);reopen(it);await saveItem(it);render();showUndo('Отметка снята',()=>putRaw(before));}
 
