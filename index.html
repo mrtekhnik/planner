@@ -455,7 +455,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.24',APP_DATE='20.12.2026';
+const APP_VERSION='3.25',APP_DATE='20.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1198,26 +1198,69 @@ async function splitItem(it){const ls=splitLines(it.text);if(ls.length<2){toast(
   for(let i=1;i<ls.length;i++){const id=uid();made.push(id);await saveItem({id,kind:'task',text:ls[i],note:'',category:it.category||null,list:l,schedule:{type:'none'},remindBefore:0,remindTime:null,done:{},archived:false,created:now,updated:now,telegram:false,order:Math.round(o0+step*i)});}
   render();showUndo(`Разбито на ${ls.length}`,async()=>{await putRaw(before);for(const id of made)await removeItem(id);});}
 // напоминание в «Списках»: на пункт (поле lr у пункта) и на весь список (запись kind 'lrem', lname — имя списка; синхронизируется)
-// lr={d:'ГГГГ-ММ-ДД',t:'ЧЧ:ММ',rep:'none|day|week|month',bell:показывать на 🔔 (только пункт),full:с перечнем пунктов (только список)}
-const LR_REP={none:'Один раз',day:'Каждый день',week:'Каждую неделю',month:'Каждый месяц'};
-function lrOn(lr,d){if(!lr||!isDate(lr.d)||d<lr.d)return false;const r=lr.rep||'none';if(r==='none')return d===lr.d;if(r==='day')return true;if(r==='week')return wdOf(d)===wdOf(lr.d);
-  if(r==='month'){const [y,m]=d.split('-').map(Number),last=new Date(y,m,0).getDate();return +d.slice(8)===Math.min(+lr.d.slice(8),last);}return false;}
-function lrNext(lr){const t=todayStr(),n=new Date(),nowT=`${pad(n.getHours())}:${pad(n.getMinutes())}`;if(lrOn(lr,t)&&lr.t>=nowT)return t;for(let i=1;i<400;i++){const d=addDays(t,i);if(lrOn(lr,d))return d;}return null;}
-const lrLabel=lr=>{const d=lrNext(lr);return d?`🔔 ${fmtDay(d,todayStr())} ${lr.t}`+((lr.rep||'none')!=='none'?' ↻':''):'🔔 прошло';};
+// lr={d:первый раз,t:время,sc:расписание повтора как у дел (daily/weekly/monthly/yearly/interval + until/count) или нет,bell,full}; rep — старый вид (3.24)
+const LR_REP0={day:{type:'daily'},week:{type:'weekly'},month:{type:'monthly'}};
+function lrSc(lr){if(lr.sc)return {...lr.sc,start:lr.d};const r=LR_REP0[lr.rep];if(!r)return null;const sc={...r,start:lr.d};if(r.type==='weekly')sc.days=[wdOf(lr.d)];if(r.type==='monthly')sc.day=+lr.d.slice(8);return sc;}
+function lrOn(lr,d){if(!lr||!isDate(lr.d)||d<lr.d)return false;const sc=lrSc(lr);return sc?nextOcc(sc,d)===d:d===lr.d;}
+function lrNext(lr){const t=todayStr(),n=new Date(),nowT=`${pad(n.getHours())}:${pad(n.getMinutes())}`;if(lrOn(lr,t)&&lr.t>=nowT)return t;const sc=lrSc(lr),f=addDays(t,1);if(!sc)return lr.d>=f?lr.d:null;return nextOcc(sc,f<lr.d?lr.d:f);}
+const lrLabel=lr=>{const d=lrNext(lr);return d?`🔔 ${fmtDay(d,todayStr())} ${lr.t}`+(lrSc(lr)?' ↻':''):'🔔 прошло';};
+const lrFull=lr=>{const sc=lrSc(lr);return lrLabel(lr)+(sc?' · '+repeatText(sc):'');};
 const listRem=n=>items.find(x=>x.kind==='lrem'&&!x.archived&&x.lname===n);
 function listRemText(n,full){const op=items.filter(it=>it.list===n&&!it.archived&&isTask(it)&&!isClosed(it)).sort(byOrder);if(!op.length)return null;
   let t=`${n} — ${op.length} ${plural(op.length,'пункт','пункта','пунктов')}`;if(full){const sh=op.slice(0,10).map(x=>x.text.split('\n')[0]).join(', ');t+=': '+sh+(op.length>10?` и ещё ${op.length-10}`:'');}return t;}
-async function editListRem(o,isList){const lr=o.lr||{d:addDays(todayStr(),1),t:'10:00',rep:'none',full:true};
+// окно напоминания в «Списках»: «Повтор» — тот же, что в окне дела (Google Календарь: готовые варианты + «Другое…» и «Окончание»)
+async function editListRem(o,isList){const lr=o.lr||{d:addDays(todayStr(),1),t:'10:00',full:true};const sc0=lrSc(lr);
   const r=await modal((box,close)=>{box.innerHTML=`<h3>${isList?'Напомнить о списке':'Напомнить'}</h3><p class="txt"></p>
-    <div class="row2"><label class="fld"><span>Когда</span><input type="date" class="f-lrd"></label><label class="fld"><span>Во сколько</span><input type="time" class="f-lrt"></label></div>
-    <label class="fld"><span>Повтор</span><select class="f-lrr">${Object.entries(LR_REP).map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></label>
+    <div class="row2"><label class="fld"><span class="l-date">Когда</span><input type="date" class="f-date"></label><label class="fld"><span>Во сколько</span><input type="time" class="f-lrt"></label></div>
+    <label class="fld r-rep"><span>Повтор</span><select class="f-rep"></select></label>
+    <div class="rcust"><div class="row rc-ev"><span>Каждые</span><input type="number" class="f-ev" min="1" max="999" inputmode="numeric"><select class="f-unit"></select></div>
+      <div class="wds r-wd"></div>
+      <div class="r-mm"><label class="rad"><input type="radio" name="lmm" value="day"><span class="l-mday"></span></label><label class="rad"><input type="radio" name="lmm" value="nth"><span class="l-mnth"></span></label></div></div>
+    <div class="fld r-endk"><span>Окончание</span><div class="row"><select class="f-endk"><option value="never">Никогда</option><option value="date">До даты</option><option value="count">После … повторов</option></select><input type="date" class="f-until"><input type="number" class="f-cnt" min="1" max="999" inputmode="numeric"></div></div>
     ${isList?'<label class="ckrow"><input type="checkbox" class="f-lrf"> С перечнем пунктов</label>':'<label class="ckrow"><input type="checkbox" class="f-lrb"> Показывать на 🔔</label>'}
-    <p class="note">${isList?'Придёт в Telegram в это время; пустой список не напоминает.':'Придёт в Telegram в это время. Отметишь пункт — напоминание снимается.'}</p>
+    <p class="note">${isList?'Придёт в Telegram в это время; пустой список не напоминает.':'Придёт в Telegram в это время. Отметишь пункт — напоминание снимается.'}</p><p class="err"></p>
     <div class="mbar">${o.lr?'<button class="btn dng" data-a="del">Убрать</button>':''}<button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok">Сохранить</button></div>`;
     box.querySelector('.txt').textContent=isList?`«${o.lname}»`:o.text.split('\n')[0];
-    const q=x=>box.querySelector(x);q('.f-lrd').value=lr.d;q('.f-lrt').value=lr.t;q('.f-lrr').value=lr.rep||'none';if(isList)q('.f-lrf').checked=lr.full!==false;else q('.f-lrb').checked=!!lr.bell;
-    box.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{if(b.dataset.a!=='ok')return close(b.dataset.a);const d=q('.f-lrd').value,t=q('.f-lrt').value;if(!isDate(d)||!isTime(t)){toast('Укажи дату и время');return;}
-      close({d,t,rep:q('.f-lrr').value,...(isList?{full:q('.f-lrf').checked}:{bell:q('.f-lrb').checked})});});});
+    const q=x=>box.querySelector(x),qa=x=>box.querySelectorAll(x);
+    const WDP=['','понедельникам','вторникам','средам','четвергам','пятницам','субботам','воскресеньям'];
+    const dOf=()=>{const v=q('.f-date').value;return isDate(v)?v:todayStr();};
+    const UNITS=n=>[['day',plural(n,'день','дня','дней')],['week',plural(n,'неделю','недели','недель')],['month',plural(n,'месяц','месяца','месяцев')],['year',plural(n,'год','года','лет')]];
+    // разбор сохранённого повтора
+    let rep='none',cust={unit:'day',ev:1,mm:'day'},days=[wdOf(lr.d)];
+    if(sc0){const t=sc0.type,ev=Math.max(1,sc0.every|0);
+      if(t==='daily')rep='daily';else if(t==='interval'){rep='custom';cust={unit:'day',ev:sc0.every,mm:'day'};}
+      else if(t==='weekly'){days=[...(sc0.days||[])];rep=days.length===1&&days[0]===wdOf(lr.d)&&ev===1?'weekly':'custom';cust={unit:'week',ev,mm:'day'};}
+      else if(t==='monthly'){rep=!sc0.nth&&sc0.day===+lr.d.slice(8)&&ev===1?'monthly':'custom';cust={unit:'month',ev,mm:sc0.nth?'nth':'day'};}
+      else if(t==='yearly'){rep=ev===1?'yearly':'custom';cust={unit:'year',ev,mm:'day'};}}
+    const fill=()=>{const d=dOf(),sel=q('.f-rep'),v=sel.value||rep,o=[['none','Не повторяется'],['daily','Каждый день'],['weekly',`Каждую неделю по ${WDP[wdOf(d)]}`],['monthly',`Каждый месяц ${+d.slice(8)}-го`],['yearly',`Каждый год ${+d.slice(8)} ${MONF[+d.slice(5,7)-1]}`],['custom','Другое…']];
+      sel.innerHTML=o.map(([k,l])=>`<option value="${k}">${l}</option>`).join('');sel.value=v;
+      const n=Math.max(1,+q('.f-ev').value||1),u=q('.f-unit'),uv=u.value||cust.unit;u.innerHTML=UNITS(n).map(([k,l])=>`<option value="${k}">${l}</option>`).join('');u.value=uv;
+      const nth=Math.ceil(+d.slice(8)/7),last=+d.slice(8)+7>dim(+d.slice(0,4),+d.slice(5,7));q('.l-mday').textContent=`${+d.slice(8)}-е число`;q('.l-mnth').textContent=nthText(last&&nth>=4?-1:nth,wdOf(d));};
+    const curType=()=>{const r=q('.f-rep').value;if(r==='none')return null;if(r==='custom'){const u=q('.f-unit').value,n=+q('.f-ev').value||1;return u==='day'?(n>1?'interval':'daily'):u==='week'?'weekly':u==='month'?'monthly':'yearly';}return r;};
+    const wds=q('.r-wd');wds.innerHTML=weekOrder().map(d=>`<button type="button" data-d="${d}">${WD[d]}</button>`).join('');
+    const upd=()=>{fill();const r=q('.f-rep').value,cu=r==='custom',u=q('.f-unit').value,t=curType(),ek=q('.f-endk').value;
+      q('.rcust').classList.toggle('hidden',!cu);q('.r-wd').classList.toggle('hidden',!(cu&&u==='week'));q('.r-mm').classList.toggle('hidden',!(cu&&u==='month'));
+      q('.r-endk').classList.toggle('hidden',!t);q('.f-until').classList.toggle('hidden',ek!=='date');q('.f-cnt').classList.toggle('hidden',ek!=='count');
+      q('.l-date').textContent=t?'Первый раз':'Когда';wds.querySelectorAll('button').forEach(b=>b.classList.toggle('on',days.includes(+b.dataset.d)));};
+    q('.f-date').value=lr.d;q('.f-lrt').value=lr.t;q('.f-ev').value=cust.ev;qa('[name=lmm]').forEach(x=>x.checked=x.value===cust.mm);
+    q('.f-endk').value=sc0&&isDate(sc0.until)?'date':sc0&&Number.isInteger(sc0.count)?'count':'never';q('.f-until').value=sc0&&isDate(sc0.until)?sc0.until:addDays(lr.d,30);q('.f-cnt').value=sc0&&Number.isInteger(sc0.count)?sc0.count:10;
+    fill();q('.f-rep').value=rep;upd();
+    q('.f-rep').onchange=()=>{if(q('.f-rep').value==='custom'&&!days.length)days=[wdOf(dOf())];upd();};
+    for(const c of ['.f-unit','.f-endk'])q(c).onchange=upd;q('.f-ev').oninput=upd;qa('[name=lmm]').forEach(x=>x.onchange=upd);
+    q('.f-date').addEventListener('change',()=>{if(q('.f-rep').value!=='custom')days=[wdOf(dOf())];upd();});
+    wds.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=+b.dataset.d;days=days.includes(d)?days.filter(x=>x!==d):[...days,d];upd();};
+    if(isList)q('.f-lrf').checked=lr.full!==false;else q('.f-lrb').checked=!!lr.bell;
+    box.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{if(b.dataset.a!=='ok')return close(b.dataset.a);const err=m=>q('.err').textContent=m;
+      const d=q('.f-date').value,t=q('.f-lrt').value;if(!isDate(d)||!isTime(t))return err('Укажи дату и время');
+      const ty=curType(),cu=q('.f-rep').value==='custom',n=+q('.f-ev').value||1;let sc=null;
+      if(ty){if(cu&&!(n>=1&&n<=999&&Number.isInteger(n)))return err('«Каждые» — от 1 до 999');sc={type:ty};
+        if(ty==='interval')sc.every=n;
+        if(ty==='weekly'){sc.days=cu?[...days].sort((a,b)=>a-b):[wdOf(d)];if(!sc.days.length)return err('Выбери хотя бы один день недели');if(cu&&n>1)sc.every=n;}
+        if(ty==='monthly'){const m=q('[name=lmm]:checked');if(cu&&m&&m.value==='nth'){const nth=Math.ceil(+d.slice(8)/7),last=+d.slice(8)+7>dim(+d.slice(0,4),+d.slice(5,7));sc.nth=last&&nth>=4?-1:nth;sc.wd=wdOf(d);}else sc.day=+d.slice(8);if(cu&&n>1)sc.every=n;}
+        if(ty==='yearly'){sc.month=+d.slice(5,7);sc.day=+d.slice(8);if(cu&&n>1)sc.every=n;}
+        const ek=q('.f-endk').value;if(ek==='date'){const u=q('.f-until').value;if(!isDate(u))return err('Укажи дату окончания');if(u<d)return err('Окончание не может быть раньше первого раза');sc.until=u;}
+        if(ek==='count'){const c=+q('.f-cnt').value;if(!(c>=1&&c<=999&&Number.isInteger(c)))return err('Повторов — от 1 до 999');sc.count=c;}}
+      const res={d,t,...(sc?{sc}:{}),...(isList?{full:q('.f-lrf').checked}:{bell:q('.f-lrb').checked})};close(res);});});
   if(!r||r==='c')return;const before=o.id&&byId(o.id)?clone(o):null;
   if(r==='del'){if(isList)await removeItem(o.id);else{delete o.lr;await saveItem(o);}render();toast('Напоминание убрано');return;}
   if(isList&&!o.id){const now=Date.now();o=Object.assign(o,{id:'lr-'+uid(),kind:'lrem',text:o.lname,note:'',category:null,schedule:{type:'none'},remindBefore:0,remindTime:null,done:{},archived:false,created:now,updated:now,telegram:false});}
@@ -1225,7 +1268,7 @@ async function editListRem(o,isList){const lr=o.lr||{d:addDays(todayStr(),1),t:'
 async function addToList(l,text){const now=Date.now(),o=Math.max(0,...items.filter(x=>x.list===l).map(x=>x.order|0))+1000;
   await saveItem({id:uid(),kind:'task',text,note:'',category:null,list:l,schedule:{type:'none'},remindBefore:0,remindTime:null,done:{},archived:false,created:now,updated:now,telegram:false,order:o});}
 async function listMenu(n){const l=listNames(),i=l.indexOf(n),cnt=items.filter(it=>it.list===n&&!it.archived).length;
-  const lrm=listRem(n);const k=await choose(n,lrm?lrLabel(lrm.lr):'',[{k:'lr',l:lrm?'🔔 Напоминание о списке…':'🔔 Напомнить о списке…'},{k:'ren',l:'Переименовать'},...(i>0?[{k:'up',l:'Выше'}]:[]),...(i<l.length-1?[{k:'down',l:'Ниже'}]:[]),{k:'del',l:cnt?`Удалить список и ${cnt} ${plural(cnt,'пункт','пункта','пунктов')}`:'Удалить список'}]);
+  const lrm=listRem(n);const k=await choose(n,lrm?lrFull(lrm.lr):'',[{k:'lr',l:lrm?'🔔 Напоминание о списке…':'🔔 Напомнить о списке…'},{k:'ren',l:'Переименовать'},...(i>0?[{k:'up',l:'Выше'}]:[]),...(i<l.length-1?[{k:'down',l:'Ниже'}]:[]),{k:'del',l:cnt?`Удалить список и ${cnt} ${plural(cnt,'пункт','пункта','пунктов')}`:'Удалить список'}]);
   if(k==='lr')return editListRem(lrm||{lname:n},true);
   if(!k)return;
   if(k==='ren'){const t=await askText('Название списка',n,'',true);if(!t||t===n)return;if(l.includes(t)){toast('Такой список уже есть');return;}
