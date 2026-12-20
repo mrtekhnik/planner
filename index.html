@@ -452,7 +452,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.20',APP_DATE='19.12.2026';
+const APP_VERSION='3.21',APP_DATE='20.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1915,8 +1915,15 @@ function markState(m,today){const a=m.date,e=m.end&&m.end>a?m.end:null;
     if(today<=e){const k=diffDays(a,today)+1,T=diffDays(a,e)+1,r=T-k;return {t:`день ${k} из ${T}`+(r?` · осталось ${plDays(r)}`:' · последний день'),k:0,n:0};}
     const n=diffDays(e,today);return {t:n===1?'закончился вчера':`закончился ${plDays(n)} назад`,k:2,n};}
   if(today<a){const n=diffDays(today,a);return {t:n===1?'завтра':`через ${plDays(n)}`,k:1,n};}
+  // событие со временем уже прошло: «было 11 ч 47 мин назад» (меньше суток), а не «прошло 1 день»
+  if(isTime(m.time)){const ms=Date.now()-new Date(a+'T'+m.time+':00');if(ms>0&&ms<864e5){const mi=Math.floor(ms/6e4),h=Math.floor(mi/60),r=mi%60;return {t:'было '+(h?h+' ч'+(r?' '+r+' мин':''):r+' мин')+' назад',k:2,n:0};}
+    if(ms<=0&&today===a)return {t:'сегодня',k:0,n:0};}
   if(today===a)return {t:'сегодня',k:0,n:0};
-  const n=diffDays(a,today),ym=n>=60?ymText(a,today):'';return {t:`прошло ${plDays(n)}`+(ym?` · ${ym}`:''),k:2,n};}
+  const n=diffDays(a,today),ym=n>=60?ymText(a,today):'';
+  if(markWasCountdown(m))return {t:n===1?'было вчера':`было ${plDays(n)} назад`,k:2,n};   // отсчёт до события — событие прошло
+  return {t:`прошло ${plDays(n)}`+(ym?` · ${ym}`:''),k:2,n};}
+// счётчик создавался как отсчёт «до даты» (дата тогда была впереди) — после события без рубежей
+function markWasCountdown(m){const s0=m.tfrom||m.created;if(!(s0>1e12))return false;const ev=new Date(m.date+'T'+(isTime(m.time)?m.time:'00:00')+':00');return s0<ev;}
 // визуальный счётчик: шкала (клетки или полоса), рубежи для «прошло», кольцо — если до события меньше суток (у счётчика указано время)
 let mkOpen=(()=>{try{return new Set(JSON.parse(lsGet('planner.mkOpen')||'[]'));}catch(e){return new Set();}})();
 const MK_MS=[100,200,365,500,1000];
@@ -1932,6 +1939,7 @@ function markViz(m,today){const u=markUntil(m,new Date());
   let T,P,cur=false,lg='',stats=true,extra='';
   if(e&&today>=a){T=diffDays(a,e)+1;P=Math.min(T,diffDays(a,today)+(today<=e?0:1));cur=today<=e;}           // идёт период (или закончился — всё закрашено)
   else if(today<=a||e){const f=m.from&&m.from<(e?a:a)?m.from:(crd<a?crd:addDays(a,-1));T=diffDays(f,a);P=Math.max(0,Math.min(T,diffDays(f,today)));lg='от '+fmtDay(f,today);}   // до даты: от «считать от»
+  else if(markWasCountdown(m)){const f=m.from||(crd<a?crd:addDays(a,-1));T=Math.max(1,diffDays(f,a));P=T;stats=false;extra='событие прошло';}   // отсчёт закончен — шкала полная
   else{const n=diffDays(a,today),[pv,nx]=mkMilestones(n);T=nx-pv;P=n-pv;stats=false;extra=`от ${pv?plDays(pv):'начала'} до ${plDays(nx)} · рубеж через ${plDays(nx-n)}`;}   // прошло: до ближайшего рубежа
   if(T<=0)T=1;const unit=T<=60?1:T<=730?7:30,un=unit===1?'день':unit===7?'неделя':'месяц',N=Math.ceil(T/unit),F=Math.floor(P/unit),C=cur?Math.min(N-1,Math.floor(P/unit)):-1;
   const sc=m.viz==='bar'||m.viz==='ring'?`<div class="bar"><b style="width:${Math.round(100*P/T)}%">.</b></div>`:`<div class="cells">${Array.from({length:N},(_,i)=>`<i class="${i===C?'c':i<F?'f':''}"></i>`).join('')}</div>`;
