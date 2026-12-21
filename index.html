@@ -439,6 +439,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
   <section id="vLists" class="hidden"><div id="listsList"></div></section>
   <section id="vAll" class="hidden"><div class="search"><input id="q" type="search" placeholder="Поиск по делам" autocomplete="off"><select id="catSel" aria-label="Категория"></select></div><div id="allList"></div></section>
   <section id="vArchive" class="hidden"></section>
+  <section id="vTrash" class="hidden"></section>
   <section id="vMarks" class="hidden"></section>
   <section id="vSettings" class="hidden"></section>
   <section id="vCal" class="hidden"></section>
@@ -455,7 +456,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.28',APP_DATE='20.12.2026';
+const APP_VERSION='3.29',APP_DATE='20.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -933,7 +934,7 @@ function askDate(title,min,value){return modal((box,close)=>{
 let tab='today',screen=null,searchQ='',catQ='',showDone=lsGet('planner.showDone')==='1',showDoneAll=false;
 function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
 function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
-const SCREENS={marks:'Счётчики',archive:'Архив',settings:'Настройки',cal:'Календарь',done:'Выполненные',reviews:'Итоги недель'};
+const SCREENS={marks:'Счётчики',archive:'Архив',trash:'Корзина',settings:'Настройки',cal:'Календарь',done:'Выполненные',reviews:'Итоги недель'};
 function setScreen(){const main=$('#main'),root=!screen;
   $('#vToday').classList.toggle('hidden',!(root&&tab==='today'));$('#vAll').classList.toggle('hidden',!(root&&tab==='all'));$('#vRem').classList.toggle('hidden',!(root&&tab==='rem'));$('#vLists').classList.toggle('hidden',!(root&&tab==='lists'));$('#selBtn').classList.toggle('hidden',!root&&screen!=='done');document.body.classList.toggle('seldone',screen==='done');
   for(const s of Object.keys(SCREENS))$('#v'+s[0].toUpperCase()+s.slice(1)).classList.toggle('hidden',screen!==s);
@@ -948,7 +949,7 @@ function goTab(t){if(t===tab)return;if(t==='rem'&&selMode)endSelect();if(t!=='to
 function openScreen(s){screen=s;pushEntry({scr:s});window.scrollTo(0,0);setScreen();}
 document.querySelectorAll('#tscroll button').forEach(b=>b.onclick=()=>goTab(b.dataset.t));
 // быстрый переход: все разделы списком
-$('#tabJump').onclick=async()=>{const k=await choose('Разделы','',[{k:'today',l:'☀ День'},{k:'all',l:'▦ План'},{k:'lists',l:'☰ Списки'},{k:'rem',l:'🔔 Напоминания'},{k:'s:cal',l:'Календарь'},{k:'s:marks',l:'Счётчики'},{k:'s:done',l:'Выполненные'},{k:'s:reviews',l:'Итоги недель'},{k:'s:archive',l:'Архив'},{k:'icons',l:'Значки'}]);
+$('#tabJump').onclick=async()=>{const k=await choose('Разделы','',[{k:'today',l:'☀ День'},{k:'all',l:'▦ План'},{k:'lists',l:'☰ Списки'},{k:'rem',l:'🔔 Напоминания'},{k:'s:cal',l:'Календарь'},{k:'s:marks',l:'Счётчики'},{k:'s:done',l:'Выполненные'},{k:'s:reviews',l:'Итоги недель'},{k:'s:archive',l:'Архив'},{k:'s:trash',l:'Корзина'},{k:'icons',l:'Значки'}]);
   if(!k)return;if(k==='icons')return pickIcon(true);if(k.startsWith('s:'))openScreen(k.slice(2));else goTab(k);};
 // «назад» в шапке: на главный экран «Задач», даже если запись истории потерялась
 $('#backBtn').onclick=()=>{screen=null;safeBack('scr');setScreen();};
@@ -965,7 +966,7 @@ let lastToday=todayStr();
 let renderLater=false,drag=null;
 function render(){if(drag){renderLater=true;return;}renderLater=false;lastToday=todayStr();
   if(!screen&&tab==='today')renderToday();else if(!screen&&tab==='all')renderAll();else if(!screen&&tab==='rem')renderRem();else if(!screen&&tab==='lists')renderLists();
-  else if(screen==='marks')renderMarks();else if(screen==='archive')renderArchive();else if(screen==='settings')renderSettings();else if(screen==='cal')renderCal();else if(screen==='done')renderDone();else if(screen==='reviews')renderReviews();
+  else if(screen==='marks')renderMarks();else if(screen==='archive')renderArchive();else if(screen==='trash')renderTrash();else if(screen==='settings')renderSettings();else if(screen==='cal')renderCal();else if(screen==='done')renderDone();else if(screen==='reviews')renderReviews();
   updRemBadge();checkAlerts();if(!missedDone)setTimeout(checkMissed,900);}
 const isTask=it=>!it.kind||it.kind==='task';
 const overdueMode=()=>settings.overdueMode||'carry';
@@ -1287,9 +1288,9 @@ async function listMenu(n){const l=listNames(),i=l.indexOf(n),cnt=items.filter(i
     for(const it of items.filter(x=>x.list===n)){it.list=t;await saveItem(it);}{const r=listRem(n);if(r){r.lname=t;r.text=t;await saveItem(r);}}l[i]=t;settings.lists=l;}
   else if(k==='up'||k==='down'){const j=k==='up'?i-1:i+1;[l[i],l[j]]=[l[j],l[i]];settings.lists=l;}
   else if(k==='del'){const its=items.filter(x=>x.list===n&&!x.archived);
-    if(its.length&&!await confirmBox(`Удалить список «${n}»?`,`Вместе с ним удалятся ${its.length} ${plural(its.length,'пункт','пункта','пунктов')}. Можно отменить сразу после удаления.`,'Удалить',true))return;
-    {const r=listRem(n);if(r)its.push(r);}const before=its.map(clone),pos=i;for(const it of its)await removeItem(it.id);l.splice(i,1);settings.lists=l;await saveSettings();renderLists();
-    showUndo(`Список «${n}» удалён`,async()=>{for(const b of before)await putRaw(b);const l2=listNames().filter(x=>x!==n);l2.splice(pos,0,n);settings.lists=l2;await saveSettings();render();});return;}
+    if(its.length&&!await confirmBox(`Удалить список «${n}»?`,`Вместе с ним ${plural(its.length,'пункт','пункта','пунктов')} (${its.length}) попадут в корзину на ${TRASH_DAYS} дней.`,'Удалить',true))return;
+    {const r=listRem(n);if(r)its.push(r);}const before=its.map(clone),pos=i;{const tl=its.filter(x=>x.kind!=='lrem'),rl=its.filter(x=>x.kind==='lrem');await trashItems(tl);for(const x of rl)await removeItem(x.id);}l.splice(i,1);settings.lists=l;await saveSettings();renderLists();
+    showUndo(`Список «${n}» удалён`,async()=>{await untrash(before.map(b=>b.id));for(const b of before)if(b.kind==='lrem'){await unpurge([b.id]);await putRaw(b);}const l2=listNames().filter(x=>x!==n);l2.splice(pos,0,n);settings.lists=l2;await saveSettings();render();});return;}
   await saveSettings();renderLists();}
 // «Без даты» — склад записей: невыполненные без срока и выполненные ранее, у всех одинаково: нажатие — окно «Дело», × и стрелка «Запланировать»
 function doneRowHTML(it,today){const cd=isDoneSugg(it)?closedDay(it):null,sm=selMode&&cd;return `<div class="dnr${cd?'':' open'}${sm?' dsel':''}${sm&&sel.has(it.id)?' sel':''}" data-id="${esc(it.id)}">${sm?`<span class="hdl" aria-label="Перетащить">${ic('grip')}</span><span class="chk-ph"><i></i></span>`:''}<span class="dn-t">${esc(it.text)}${cd?`<em class="dbg">✓ сделано ${esc(fmtDay(cd,today))}</em>`:(it.moves|0)>=5?`<small class="od" title="Сколько раз переносили"> ⇥${it.moves}</small>`:''}</span>${sm?'':`<button class="dn-x" aria-label="Убрать из списка">${ic('x')}</button><button class="dn-take" aria-label="Запланировать">${ic('move')}</button>`}</div>`;}
@@ -1301,7 +1302,7 @@ async function takeStock(it){const dn=isDoneSugg(it),k=await choose('Запла�
 async function renameStock(it,v){v=(v||'').trim();if(!v||v===it.text)return;for(const x of isDoneSugg(it)?sameDone(it):[it]){x.text=v;await saveItem(x);}}
 // × на складе: выполненное — убрать из списка (история не меняется); невыполненное — удалить (можно вернуть)
 async function dropStock(it){if(isDoneSugg(it)){const l=sameDone(it);for(const x of l){x.noSuggest=true;await saveItem(x);}return async()=>{for(const x of l){delete x.noSuggest;await saveItem(x);}};}
-  const before=clone(it);await removeItem(it.id);return async()=>{await unpurge([before.id]);await putRaw(before);};}
+  await trashItems([it]);return ()=>untrash([it.id]);}
 // окно «Дело» для выполненного ранее: текст, категория, чек-лист, примечание — для нового дела; «Когда» — взять ещё раз.
 // Текст меняется у всех выполненных с этим текстом; отметки о выполнении не меняются
 function editDone(it){const today=todayStr(),cd=closedDay(it);
@@ -1596,9 +1597,9 @@ $('#selBtn').onclick=()=>{if(selMode)endSelect();else startSelect(null);};
 $('#selAll').onclick=()=>{document.querySelectorAll('#todayList .it,#allList .it,#allList .dnr.dsel,#doneList .it:not(.nosel)').forEach(r=>{if(r.offsetParent)sel.add(r.dataset.id);});selUI();render();};
 document.querySelectorAll('#selBar .sb2 .btn').forEach(b=>b.onclick=()=>bulk(b.dataset.s));
 async function bulk(kind){const list=[...sel].map(byId).filter(Boolean);if(!list.length)return;const today=todayStr(),befores=list.map(clone);
-  if(kind==='del'){if(!await confirmBox('Удалить задачи?',`Будет удалено совсем, без архива: ${list.length}.`,'Удалить',true))return;
-    for(const it of list)await removeItem(it.id);endSelect();
-    showUndo(`Удалено: ${list.length}`,async()=>{await unpurge(befores.map(b=>b.id));for(const b of befores)await putRaw(b);});return;}
+  if(kind==='del'){if(!await confirmBox('Удалить задачи?',`Попадут в корзину на ${TRASH_DAYS} дней: ${list.length}.`,'Удалить',true))return;
+    await trashItems(list);endSelect();
+    showUndo(`Удалено: ${list.length}`,()=>untrash(befores.map(b=>b.id)));return;}
   // «Убрать»: выполненные из «Без даты» — из списка (история остаётся), как ×; остальное не трогаем
   if(kind==='drop'){const undos=[];let n=0;for(const it of list)if(isDoneSugg(it)){undos.push(await dropStock(it));n++;}endSelect();
     showUndo(`Убрано из списка: ${n}`+(n<list.length?` (остальные не тронуты: ${list.length-n})`:''),async()=>{for(const u of undos)await u();render();});return;}
@@ -1672,9 +1673,22 @@ async function doStar(it){const today=todayStr(),sec=sectionOf(it,today),on=!it.
   if(on&&items.filter(o=>o!==it&&o.star&&!o.archived&&!isClosed(o)&&sectionOf(o,today)===sec).length>=3){toast('Главных уже три — снимите отметку с одной');return;}
   it.star=on;await saveItem(it);render();toast(on?'Главная задача':'Снята отметка «главная»');}
 // удаление навсегда (с «Отменить»); у синхронизированной задачи удаление уходит и на другие устройства
+/* ---------- корзина: удалённое хранится 30 дней на этом устройстве (localStorage), потом стирается само ---------- */
+const TRASH_DAYS=30;
+function trashGet(){try{const l=JSON.parse(lsGet('planner.trash')||'[]');return Array.isArray(l)?l:[];}catch(e){return [];}}
+function trashSet(l){lsSet('planner.trash',JSON.stringify(l));}
+function trashPurgeOld(){const lim=Date.now()-TRASH_DAYS*864e5,l=trashGet(),k=l.filter(x=>x&&x.it&&x.d>=lim);if(k.length!==l.length)trashSet(k);}
+try{trashPurgeOld();}catch(e){}
+// удалить в корзину: копии в корзину, из дел — как раньше (с отметкой для синхронизации)
+async function trashItems(list){const now=Date.now(),l=trashGet().filter(x=>!list.some(it=>it.id===x.it.id));
+  for(const it of list)l.unshift({d:now,it:clone(it)});trashSet(l);for(const it of list)await removeItem(it.id);}
+// вернуть из корзины (и для «Отменить» сразу после удаления): дело обратно, список — если его уже нет
+async function untrash(ids){const l=trashGet(),back=l.filter(x=>ids.includes(x.it.id));trashSet(l.filter(x=>!ids.includes(x.it.id)));
+  await unpurge(ids);let ls=false;for(const x of back){await putRaw(x.it);if(x.it.list&&!listNames().includes(x.it.list)){settings.lists=[...listNames(),x.it.list];ls=true;}}
+  if(ls)await saveSettings();render();return back.length;}
 async function unpurge(ids){let n=0;for(const id of ids)if(purged[id]){delete purged[id];n++;}if(n)await dbPut('meta',{key:'purged',value:purged}).catch(()=>{});}
-async function doDelete(it){if(!await confirmBox('Удалить задачу?',it.text+'\nЗадача удалится совсем, без архива.','Удалить',true))return;
-  const before=clone(it);await removeItem(it.id);render();showUndo('Задача удалена',async()=>{await unpurge([before.id]);await putRaw(before);});}
+async function doDelete(it){if(!await confirmBox('Удалить задачу?',it.text+`\nПопадёт в корзину на ${TRASH_DAYS} дней.`,'Удалить',true))return;
+  await trashItems([it]);render();showUndo('Задача удалена',()=>untrash([it.id]));}
 async function toTask(it){const before=clone(it);delete it.rem;if(it.times){const t=remTimes(it)[0];if(t&&it.schedule)it.schedule={...it.schedule,time:t};}delete it.times;delete it.doneT;
   if(it.schedule)delete it.schedule.until;await saveItem(it);render();showUndo('Теперь это обычное дело',()=>putRaw(before));}
 async function doArchive(it){const before=clone(it);it.archived=Date.now();await saveItem(it);render();showUndo('Убрано в архив',()=>putRaw(before));}
@@ -2121,7 +2135,7 @@ function editMark(m,def){const isNew=!m||!!m._new;if(m)delete m._new;m=m||{id:'m
     q('.f-md').oninput=q('.f-me').oninput=prev;prev();
     q('.f-mt').onkeydown=e=>{if(isEnter(e)){e.preventDefault();q('[data-a=ok]').click();}};
     box.querySelector('[data-a=c]').onclick=()=>close();
-    const x=box.querySelector('[data-a=x]');if(x)x.onclick=async()=>{close();if(await confirmBox('Удалить счётчик?',`«${m.text}»`,'Удалить',true)){await removeItem(m.id);render();toast('Удалено');}};
+    const x=box.querySelector('[data-a=x]');if(x)x.onclick=async()=>{close();if(await confirmBox('Удалить счётчик?',`«${m.text}»\nПопадёт в корзину на ${TRASH_DAYS} дней.`,'Удалить',true)){await trashItems([m]);render();showUndo('Счётчик удалён',()=>untrash([m.id]));}};
     q('[data-a=ok]').onclick=async()=>{const t=q('.f-mt').value.trim(),d=q('.f-md').value,e=q('.f-me').value;
       if(!t){q('.f-mt').focus();toast('Введите название');return;}if(!d){toast('Укажите дату');return;}
       if(e&&e<d){toast('«По» раньше начала');return;}
@@ -2381,6 +2395,17 @@ function renderArchive(){const today=todayStr(),list=items.filter(it=>it.archive
   const cb=$('#arcClear');if(cb)cb.onclick=async()=>{if(!await confirmBox('Очистить архив?',`Будет удалено навсегда дел: ${list.length}.`,'Очистить',true))return;
     try{await tx(['items'],'readwrite',t=>{for(const it of list)t.objectStore('items').delete(it.id);});items=items.filter(it=>!it.archived);await recordPurge(list.map(it=>it.id));tgSoon();}catch(e){toast('Ошибка');}render();toast('Архив очищен');};}
 
+/* ---------- корзина ---------- */
+function renderTrash(){trashPurgeOld();const today=todayStr(),l=trashGet(),v=$('#vTrash');
+  const from=it=>it.kind==='mark'?'счётчик':it.list?`«${it.list}»`:it.rem?'напоминание':'';
+  v.innerHTML=l.length?`<p class="note">Удалённое хранится ${TRASH_DAYS} дней на этом устройстве, потом стирается.</p>`+
+    l.map(x=>{const left=Math.max(1,TRASH_DAYS-Math.floor((Date.now()-x.d)/864e5)),f=from(x.it);return `<div class="cl" data-id="${esc(x.it.id)}"><span>${esc(x.it.text||'(без текста)')}<br><small class="note">удалено ${esc(fmtDay(ymd(new Date(x.d)),today))}${f?' · '+esc(f):''} · ещё ${left} ${plural(left,'день','дня','дней')}</small></span>
+      <button data-a="r" aria-label="Восстановить">${ic('restore')}</button><button data-a="x" aria-label="Удалить навсегда">${ic('x')}</button></div>`;}).join('')+
+    `<button class="btn block dng" id="trClear">Очистить корзину (${l.length})</button>`:'<div class="empty">Корзина пуста</div>';
+  v.querySelectorAll('.cl button').forEach(b=>b.onclick=async()=>{const id=b.closest('.cl').dataset.id,x=trashGet().find(y=>y.it.id===id);if(!x)return;
+    if(b.dataset.a==='r'){await untrash([id]);showUndo('Восстановлено',async()=>{await trashItems([byId(id)||x.it]);render();});}
+    else if(await confirmBox('Удалить навсегда?',x.it.text,'Удалить',true)){trashSet(trashGet().filter(y=>y.it.id!==id));render();toast('Удалено');}});
+  const cb=$('#trClear');if(cb)cb.onclick=async()=>{if(!await confirmBox('Очистить корзину?',`Будет удалено навсегда: ${l.length}.`,'Очистить',true))return;trashSet([]);render();toast('Корзина очищена');};}
 function applySearchRow(){const off=lsGet('planner.planSearch')==='0';const r=document.querySelector('#vAll .search');if(r)r.classList.toggle('hidden',off);}
 /* ---------- темы ---------- */
 const THEMES=[['light','Светлая'],['graphite','Графит'],['green','Зелёная'],['sea','Морская'],['warm','Тёплая'],['lilac','Сиреневая'],['mono','Монохром'],['night','Ночная']];
@@ -2798,9 +2823,9 @@ window.addEventListener('online',()=>{if(lsGet('planner.tgPending')==='1'){tgRet
 
 /* ---------- меню ---------- */
 $('#menuBtn').onclick=async()=>{const na=items.filter(it=>it.archived).length;
-  const k=await choose('Меню','',[{k:'sy',l:'Синхронизировать'},{k:'bk',l:'Создать резервную копию'},{k:'rs',l:'Восстановить из копии'},{k:'dn',l:'Выполненные'},{k:'rv',l:'Итоги недель'},{k:'ar',l:na?`Архив (${na})`:'Архив'},{k:'st',l:'Настройки'},{k:'up',l:'Проверить обновления'}],
+  const k=await choose('Меню','',[{k:'sy',l:'Синхронизировать'},{k:'bk',l:'Создать резервную копию'},{k:'rs',l:'Восстановить из копии'},{k:'dn',l:'Выполненные'},{k:'rv',l:'Итоги недель'},{k:'ar',l:na?`Архив (${na})`:'Архив'},{k:'tr',l:trashGet().length?`Корзина (${trashGet().length})`:'Корзина'},{k:'st',l:'Настройки'},{k:'up',l:'Проверить обновления'}],
     `Версия ${APP_VERSION} от ${APP_DATE}<br>Последняя копия: ${bkInfo.lastExport?fmtDate(bkInfo.lastExport):'—'}<br>Последнее восстановление: ${bkInfo.lastImport?fmtDate(bkInfo.lastImport):'—'}<br>Синхронизация: ${syncCfg()?(syncState.lastSync?fmtDate(syncState.lastSync):'ещё не было'):'не настроена'}`);
-  if(k==='sy')syncNow();else if(k==='bk')exportFile();else if(k==='rs')$('#fBackup').click();else if(k==='dn')openScreen('done');else if(k==='rv')openScreen('reviews');else if(k==='ar')openScreen('archive');else if(k==='st')openScreen('settings');else if(k==='up')checkUpdate();};
+  if(k==='sy')syncNow();else if(k==='bk')exportFile();else if(k==='rs')$('#fBackup').click();else if(k==='dn')openScreen('done');else if(k==='rv')openScreen('reviews');else if(k==='ar')openScreen('archive');else if(k==='tr')openScreen('trash');else if(k==='st')openScreen('settings');else if(k==='up')checkUpdate();};
 
 /* ---------- смена дня ---------- */
 setInterval(()=>{if(todayStr()!==lastToday){render();remSweep();tgSoon();}if(!document.hidden&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)))maybeReview();},30000);
