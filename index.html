@@ -152,7 +152,7 @@ body.seldone #selBar [data-s=done],body.seldone #selBar [data-s=move]{display:no
 #remList .rgh{box-shadow:none!important;background:var(--card)!important;color:var(--ink);font-size:calc(var(--fsH) + 1px)}
 /* 3.31: шапки разделов везде чёрные, 15 px («День», «Списки», «План», 🔔); дни и группы — 15 px; пустые дни тем же размером, серым;
    между заполненными днями промежуток в 1,5 раза больше (9 px вместо 6), около пустых — как было; у «Сегодня» без заливки */
-#todayList .grp.big,:is(#allList,#remList) .grp.big,:is(#allList,#remList) .grp.tg,.ltog{color:var(--ink);font-size:var(--fsSec)}#todayList .grp.big.od{color:var(--danger)}
+#todayList .grp.big,:is(#allList,#remList) .grp.big,:is(#allList,#remList) .grp.tg,#listsList .ltog{color:var(--ink);font-size:var(--fsSec)}#todayList .grp.big{min-height:46px}   /* «Списки» тоже: было 16 px и синим из-за порядка правил */#todayList .grp.big.od{color:var(--danger)}
 :is(#allList,#remList) .dayh.dch,#remList .rgh{font-size:var(--fsDay)}
 :is(#allList,#remList) .dayh.emp{font-size:var(--fsDay);font-weight:400}
 :is(#allList,#remList) .dayh.dch{margin-top:var(--gapD)}:is(#allList,#remList) :is(.dayh.emp,.grp.big,.grp.tg)+.dayh.dch{margin-top:6px}
@@ -478,7 +478,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.34',APP_DATE='20.12.2026';
+const APP_VERSION='3.35',APP_DATE='20.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
