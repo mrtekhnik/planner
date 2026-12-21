@@ -150,6 +150,13 @@ body.seldone #selBar [data-s=done],body.seldone #selBar [data-s=move]{display:no
 :is(#allList,#remList) .dayh.dch{color:var(--ink);font-size:calc(var(--fsH) + 1px)}:is(#allList,#remList) .dayh.dch>span:first-child{font-weight:700}
 :is(#allList,#remList) .dayh.dch.today{background:color-mix(in srgb,var(--accent) 7%,var(--card));color:var(--ink)}:is(#allList,#remList) .dayh.today span:first-child{color:var(--ink)}
 #remList .rgh{box-shadow:none!important;background:var(--card)!important;color:var(--ink);font-size:calc(var(--fsH) + 1px)}
+/* 3.31: шапки разделов везде чёрные, 15 px («День», «Списки», «План», 🔔); дни и группы — 15 px; пустые дни тем же размером, серым;
+   между заполненными днями промежуток в 1,5 раза больше (9 px вместо 6), около пустых — как было; у «Сегодня» без заливки */
+#todayList .grp.big,:is(#allList,#remList) .grp.big,:is(#allList,#remList) .grp.tg,.ltog{color:var(--ink);font-size:15px}#todayList .grp.big.od{color:var(--danger)}
+:is(#allList,#remList) .dayh.dch,#remList .rgh{font-size:15px}
+:is(#allList,#remList) .dayh.emp{font-size:15px;font-weight:400}
+:is(#allList,#remList) .dayh.dch{margin-top:9px}:is(#allList,#remList) :is(.dayh.emp,.grp.big,.grp.tg)+.dayh.dch{margin-top:6px}
+:is(#allList,#remList) .dayh.dch.today{background:var(--card)}
 #remList .rfree>span:first-child{color:var(--muted);font-weight:600}#remList .droptgt{outline:2px dashed var(--accent);outline-offset:-2px}#remList .rdrag{position:relative;z-index:3;box-shadow:0 8px 22px rgba(0,0,0,.25);background:var(--accSoft)!important}
 #remList .rgh .hdl,#remList .rtr .hdl{width:36px;min-height:36px;margin-left:-8px;flex:none}#remList .rgh>.hdl+span{flex:1;min-width:0}
 .ibtn.on{background:var(--barHover);border-radius:10px}
@@ -462,7 +469,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.30',APP_DATE='20.12.2026';
+const APP_VERSION='3.31',APP_DATE='20.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
