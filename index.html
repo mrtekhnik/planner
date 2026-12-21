@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#eef1f5">
-<script>try{var t=localStorage.getItem('planner.theme');if(t&&t!=='light')document.documentElement.dataset.theme=t;var z=localStorage.getItem('planner.size');if(z&&z!=='md')document.documentElement.dataset.size=z;}catch(e){}</script>
+<script>try{var t=localStorage.getItem('planner.theme');if(t&&t!=='light')document.documentElement.dataset.theme=t;var v=JSON.parse(localStorage.getItem('planner.view')||'null');if(v){var st=document.documentElement.style;for(var k in v)st.setProperty('--'+k,v[k]+'px');if(v.rowH)st.setProperty('--chkS',Math.round(26*v.rowH/50)+'px');}}catch(e){}</script>
 <title>Задачи</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -17,7 +17,7 @@
   --tabBg:var(--bg);--tabPill:#fff;--tabInk:#1b2430;--tabBorder:#d0d7e0;--tabOnBg:var(--accent);--tabOnInk:#fff;
   --foldBg:#dce8fa;--foldInk:#173f80;--foldInk2:#2f6fde;--foldLine:#bed2f3;--todayBg:#fff;--todayInk:#173f80;--we:#b45309;--selBg:#fff1c7;--selLine:#d99a06}
 /* размер строк и текста в списках (настройка «Размер»; по умолчанию — обычный) */
-:root{--fs:16px;--fsS:13px;--fsH:14px;--rowH:50px;--chkS:26px;--h1:21px;--tabFs:15px;--tabH:40px;--tabIc:19px}
+:root{--fsSec:15px;--fsDay:15px;--gapD:14px;--gapS:18px;--fs:16px;--fsS:13px;--fsH:14px;--rowH:50px;--chkS:26px;--h1:21px;--tabFs:15px;--tabH:40px;--tabIc:19px}
 html[data-size=sm]{--fs:15px;--fsS:12px;--fsH:13px;--rowH:44px;--chkS:24px;--h1:19px;--tabFs:14px;--tabH:38px;--tabIc:18px}
 html[data-size=lg]{--fs:18px;--fsS:14px;--fsH:15px;--rowH:56px;--chkS:28px;--h1:22px;--tabFs:16px;--tabH:42px;--tabIc:20px}
 html[data-size=xl]{--fs:20px;--fsS:15px;--fsH:16px;--rowH:62px;--chkS:30px;--h1:23px;--tabFs:17px;--tabH:44px;--tabIc:21px}
@@ -152,11 +152,18 @@ body.seldone #selBar [data-s=done],body.seldone #selBar [data-s=move]{display:no
 #remList .rgh{box-shadow:none!important;background:var(--card)!important;color:var(--ink);font-size:calc(var(--fsH) + 1px)}
 /* 3.31: шапки разделов везде чёрные, 15 px («День», «Списки», «План», 🔔); дни и группы — 15 px; пустые дни тем же размером, серым;
    между заполненными днями промежуток в 1,5 раза больше (9 px вместо 6), около пустых — как было; у «Сегодня» без заливки */
-#todayList .grp.big,:is(#allList,#remList) .grp.big,:is(#allList,#remList) .grp.tg,.ltog{color:var(--ink);font-size:15px}#todayList .grp.big.od{color:var(--danger)}
-:is(#allList,#remList) .dayh.dch,#remList .rgh{font-size:15px}
-:is(#allList,#remList) .dayh.emp{font-size:15px;font-weight:400}
-:is(#allList,#remList) .dayh.dch{margin-top:9px}:is(#allList,#remList) :is(.dayh.emp,.grp.big,.grp.tg)+.dayh.dch{margin-top:6px}
+#todayList .grp.big,:is(#allList,#remList) .grp.big,:is(#allList,#remList) .grp.tg,.ltog{color:var(--ink);font-size:var(--fsSec)}#todayList .grp.big.od{color:var(--danger)}
+:is(#allList,#remList) .dayh.dch,#remList .rgh{font-size:var(--fsDay)}
+:is(#allList,#remList) .dayh.emp{font-size:var(--fsDay);font-weight:400}
+:is(#allList,#remList) .dayh.dch{margin-top:var(--gapD)}:is(#allList,#remList) :is(.dayh.emp,.grp.big,.grp.tg)+.dayh.dch{margin-top:6px}
 :is(#allList,#remList) .dayh.dch.today{background:var(--card)}
+/* 3.32: отступ между разделами — «Отступ между разделами» (--gapS) на всех вкладках; сверху под вкладками и под поиском — по 12 px */
+#todayList .grp.big:not(:first-child),#todayList .grp.tg{margin-top:calc(var(--gapS) - 8px)}
+#allList .grp.big:not(:first-child),#remList .grp.tg.rfold~.grp.tg.rfold{margin-top:var(--gapS)}
+.lcard+.lcard>.lhead.fold{margin-top:calc(var(--gapS) - 13px)}
+#vAll .search:not(.hidden){margin-bottom:12px}#allList .grp.big:first-child{margin-top:0}
+.lcard:first-child>.lhead.fold,#remList .grp.tg.rfold:not(.rfold~.rfold){margin-top:8px}
+:is(#allList,#remList) .dayh.dch.wi::before{top:calc(-1px - var(--gapD))}   /* полоса раздела без разрывов над днём/группой при любом отступе */
 #remList .rfree>span:first-child{color:var(--muted);font-weight:600}#remList .droptgt{outline:2px dashed var(--accent);outline-offset:-2px}#remList .rdrag{position:relative;z-index:3;box-shadow:0 8px 22px rgba(0,0,0,.25);background:var(--accSoft)!important}
 #remList .rgh .hdl,#remList .rtr .hdl{width:36px;min-height:36px;margin-left:-8px;flex:none}#remList .rgh>.hdl+span{flex:1;min-width:0}
 .ibtn.on{background:var(--barHover);border-radius:10px}
@@ -266,6 +273,7 @@ h3.pttl{display:flex;align-items:center;justify-content:space-between;gap:8px}h3
 .calit.cdone span{color:var(--muted)}
 .empty{text-align:center;color:var(--muted);padding:36px 16px}
 .search{display:flex;gap:6px;margin:8px 0 2px}
+.vrow{display:flex;align-items:center;gap:8px;min-height:44px;border-bottom:1px solid var(--line)}.vrow>span{flex:1}.vrow .vb{width:40px;height:36px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--accent);font-size:20px}.vrow .vv{min-width:30px;text-align:center}.vreset{margin-top:10px}
 .search input{flex:1;min-width:0;height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card)}
 #bkLine{margin:6px 0 0;padding:2px 2px 2px 10px;border-radius:10px;background:var(--card)8e6;border:1px solid #f0b429;font-size:13px;display:flex;align-items:center;gap:4px}
 #bkLine span{flex:1}
@@ -469,7 +477,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.31',APP_DATE='20.12.2026';
+const APP_VERSION='3.32',APP_DATE='20.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2422,14 +2430,22 @@ function renderTrash(){trashPurgeOld();const today=todayStr(),l=trashGet(),v=$('
 function applySearchRow(){const off=lsGet('planner.planSearch')==='0';const r=document.querySelector('#vAll .search');if(r)r.classList.toggle('hidden',off);}
 /* ---------- темы ---------- */
 const THEMES=[['light','Светлая'],['graphite','Графит'],['green','Зелёная'],['sea','Морская'],['warm','Тёплая'],['lilac','Сиреневая'],['mono','Монохром'],['night','Ночная']];
-function applyTheme(){const z=lsGet('planner.size')||'md';if(z==='md')delete document.documentElement.dataset.size;else document.documentElement.dataset.size=z;
+// «Вид»: размеры шрифтов, высота строки, отступы — CSS-переменные (вместо прежнего «Размер строк и текста»)
+const VIEW_DEF={fs:16,fsS:13,fsSec:15,fsDay:15,rowH:50,gapD:14,gapS:18};
+const VIEW_ROWS=[['fs','Текст дел',14,20],['fsS','Мелкий текст',11,15],['fsSec','Шапки разделов',13,18],['fsDay','Шапки дней и групп',13,18],['rowH','Высота строки',40,64],['gapD','Между днями',6,24],['gapS','Между разделами',8,30]];
+function viewGet(){let v=null;try{v=JSON.parse(lsGet('planner.view')||'null');}catch(e){}
+  if(!v){const z=lsGet('planner.size');const M={sm:{fs:15,fsS:12,rowH:44},lg:{fs:18,fsS:14,rowH:56},xl:{fs:20,fsS:15,rowH:62}};v=M[z]?{...VIEW_DEF,...M[z]}:{...VIEW_DEF};}   // перенос старой настройки
+  return {...VIEW_DEF,...v};}
+function applyView(){const v=viewGet(),st=document.documentElement.style;delete document.documentElement.dataset.size;
+  for(const k of Object.keys(VIEW_DEF))st.setProperty('--'+k,v[k]+'px');st.setProperty('--chkS',Math.round(26*v.rowH/50)+'px');}   // галочка — под высоту строки
+function applyTheme(){applyView();
   const t=lsGet('planner.theme')||'light';if(t==='light')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=t;
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(document.documentElement).getPropertyValue('--bar').trim()||'#ffffff';}
 applyTheme();applySearchRow();
 /* ---------- настройки ---------- */
 function renderSettings(){const v=$('#vSettings'),cs=settings.categories;
   v.innerHTML=`<div class="grp">Вид</div><div class="sect"><label class="fld"><span>Тема</span><select id="sTheme">${THEMES.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></label>
-      <label class="fld"><span>Размер строк и текста</span><select id="sSize"><option value="sm">Мелкий</option><option value="md">Обычный</option><option value="lg">Крупный</option><option value="xl">Очень крупный</option></select></label>
+      <div class="vrows">${VIEW_ROWS.map(([k,l])=>`<div class="vrow" data-k="${k}"><span>${l}</span><button class="vb" data-d="-1" aria-label="Меньше">−</button><b class="vv"></b><button class="vb" data-d="1" aria-label="Больше">+</button></div>`).join('')}<button class="btn vreset" id="vReset">Сбросить</button></div>
       <label class="fld"><span>Строка поиска в «Плане»</span><select id="sSearch"><option value="1">Показывать</option><option value="0">Скрыть</option></select></label>
       <label class="fld"><span>Кнопка «Расчёт» в календаре</span><select id="sCalc"><option value="1">Показывать</option><option value="0">Скрыть</option></select></label>
       <label class="fld"><span>Отметка «Готово»</span><select id="sFlash"><option value="0">Дело сразу уходит в выполненные</option><option value="1">Сначала полсекунды видна птичка</option></select></label></div>
@@ -2462,7 +2478,10 @@ function renderSettings(){const v=$('#vSettings'),cs=settings.categories;
   $('#sRv').value=reviewMode();const rvh=()=>$('.r-rvh').classList.toggle('hidden',reviewMode()!=='end');rvh();
   $('#sRv').onchange=e=>{lsSet('planner.reviewMode',e.target.value);rvh();toast('Сохранено');};
   $('#sRvH').value=String(reviewHour());$('#sRvH').onchange=e=>{lsSet('planner.reviewHour',e.target.value);toast('Сохранено');};
-  $('#sSize').value=lsGet('planner.size')||'md';$('#sSize').onchange=e=>{lsSet('planner.size',e.target.value);applyTheme();};
+  {const fill=()=>{const v=viewGet();v_.querySelectorAll('.vrow').forEach(r=>r.querySelector('.vv').textContent=v[r.dataset.k]);},v_=$('#vSettings');fill();
+   v_.querySelectorAll('.vrow .vb').forEach(b=>b.onclick=()=>{const r=b.closest('.vrow'),k=r.dataset.k,row=VIEW_ROWS.find(x=>x[0]===k),v=viewGet();
+     v[k]=Math.max(row[2],Math.min(row[3],v[k]+ +b.dataset.d));lsSet('planner.view',JSON.stringify(v));applyView();fill();});
+   $('#vReset').onclick=()=>{lsSet('planner.view',JSON.stringify(VIEW_DEF));applyView();fill();toast('Вид сброшен');};}
   $('#sSearch').value=lsGet('planner.planSearch')==='0'?'0':'1';$('#sSearch').onchange=e=>{lsSet('planner.planSearch',e.target.value);if(e.target.value==='0'){$('#q').value='';$('#catSel').value='';}applySearchRow();};
   $('#sCalc').value=lsGet('planner.calcBtn')==='0'?'0':'1';$('#sCalc').onchange=e=>{lsSet('planner.calcBtn',e.target.value);toast('Сохранено');};
   $('#sFlash').value=lsGet('planner.doneFlash')==='1'?'1':'0';$('#sFlash').onchange=e=>{lsSet('planner.doneFlash',e.target.value);toast('Сохранено');};
