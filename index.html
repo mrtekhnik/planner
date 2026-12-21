@@ -160,7 +160,7 @@ body.seldone #selBar [data-s=done],body.seldone #selBar [data-s=move]{display:no
 /* 3.32: отступ между разделами — «Отступ между разделами» (--gapS) на всех вкладках; сверху под вкладками и под поиском — по 12 px */
 #todayList .grp.big:not(:first-child),#todayList .grp.tg{margin-top:calc(var(--gapS) - 8px)}
 #allList .grp.big:not(:first-child),#remList .grp.tg.rfold~.grp.tg.rfold{margin-top:var(--gapS)}
-.lcard+.lcard>.lhead.fold{margin-top:calc(var(--gapS) - 13px)}
+.lcard+.lcard>.lhead.fold{margin-top:calc(var(--gapS) - 13px)}.lcard.lcl+.lcard>.lhead.fold{margin-top:var(--gapS)}   /* после свёрнутого списка — тот же отступ */
 #vAll .search:not(.hidden){margin-bottom:12px}#allList .grp.big:first-child{margin-top:0}
 .lcard:first-child>.lhead.fold,#remList .grp.tg.rfold:not(.rfold~.rfold){margin-top:8px}
 :is(#allList,#remList) .dayh.dch.wi::before{top:calc(-1px - var(--gapD))}   /* полоса раздела без разрывов над днём/группой при любом отступе */
@@ -477,7 +477,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.32',APP_DATE='20.12.2026';
+const APP_VERSION='3.33',APP_DATE='20.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
