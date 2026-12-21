@@ -455,7 +455,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.27',APP_DATE='20.12.2026';
+const APP_VERSION='3.28',APP_DATE='20.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1334,7 +1334,7 @@ function editDone(it){const today=todayStr(),cd=closedDay(it);
 function bindDoneRows(root){root.querySelectorAll('.dnr').forEach(r=>{const it=byId(r.dataset.id);if(!it)return;
   const ed=()=>isDoneSugg(it)?editDone(it):editItem(it);
   if(r.classList.contains('dsel')){r.onclick=e=>{if(!e.target.closest('.hdl'))toggleSel(it.id);};return;}   // режим выбора: выполненное — тоже отмечается
-  r.querySelector('.dn-take').onclick=()=>takeStock(it);r.querySelector('.dn-t').onclick=ed;
+  r.querySelector('.dn-take').onclick=()=>{if(!lpFired)takeStock(it);};r.querySelector('.dn-t').onclick=()=>{if(!lpFired)ed();};   // после долгого нажатия (меню) — не открывать ещё и окно
   r.querySelector('.dn-x').onclick=async()=>{const dn=isDoneSugg(it),undo=await dropStock(it);render();showUndo(dn?'Убрано из списка':'Задача удалена',async()=>{await undo();render();});};});}
 // «Выполненные» (меню): история по дням, снять отметку — галочкой
 function renderRem(){const today=todayStr(),act=items.filter(it=>!it.archived&&it.rem&&isTask(it));
@@ -1689,8 +1689,8 @@ async function doDuplicate(it){const now=Date.now(),cp={...clone(it),id:uid(),do
   editItem(cp,null,{dup:true,dupOf:it.id});}
 async function itemMenu(it){const today=todayStr(),rep=isRepeat(it)&&!isClosed(it),sec=sectionOf(it,today);
   const k=await choose(it.text,'',[{k:'e',l:'Изменить'},...(sec?[{k:'*',l:it.star?'Убрать «главная»':'★ Сделать главной'}]:[]),
-    ...(isClosed(it)&&!isOneOff(it)?[]:[{k:'m',l:'Перенести…'}]),...(it.list&&listNames().length>1?[{k:'ls',l:'В другой список…'}]:[]),...(it.list&&splitLines(it.text).length>1?[{k:'sp',l:'Разбить по строкам'}]:[]),...(it.list&&!isClosed(it)?[{k:'lr',l:it.lr?'🔔 Напоминание…':'🔔 Напомнить…'}]:[]),...(it.rem?[{k:'grp',l:it.rgroup?`Группа: ${it.rgroup}…`:'В группу…'},{k:'pz',l:isPaused(it)||it.pause?'▶ Снять паузу':'⏸ Пауза…'}]:[]),...(rep?[{k:'k',l:'Пропустить этот срок'}]:[]),{k:'d',l:'Дублировать'},...(it.rem?[{k:'td',l:'Сделать обычным делом'}]:[{k:'r',l:'Сделать напоминанием…'}]),{k:'s',l:'Выбрать несколько…'},{k:'a',l:'В архив'},{k:'x',l:'Удалить',cls:'dng'}]);
-  if(k==='s')startSelect(it);else if(k==='x')doDelete(it);else if(k==='e')editItem(it);else if(k==='r')editItem(it,null,{rem:'due'});else if(k==='td')toTask(it);else if(k==='*')doStar(it);else if(k==='m')doMove(it);else if(k==='ls')toList(it);else if(k==='sp')splitItem(it);else if(k==='lr')editListRem(it,false);else if(k==='grp')toRemGroup(it);else if(k==='pz')doPause([it]);else if(k==='k')doSkip(it);else if(k==='d')doDuplicate(it);else if(k==='a')doArchive(it);}
+    ...(isClosed(it)&&!isOneOff(it)?[]:[{k:'m',l:'Перенести…'}]),...(it.list&&listNames().length>1?[{k:'ls',l:'В другой список…'}]:[]),...(it.list&&splitLines(it.text).length>1?[{k:'sp',l:'Разбить по строкам'}]:[]),...(it.list&&!isClosed(it)?[{k:'lr',l:it.lr?'🔔 Напоминание…':'🔔 Напомнить…'}]:[]),...(it.rem?[{k:'grp',l:it.rgroup?`Группа: ${it.rgroup}…`:'В группу…'},{k:'pz',l:isPaused(it)||it.pause?'▶ Снять паузу':'⏸ Пауза…'}]:[]),...(rep?[{k:'k',l:'Пропустить этот срок'}]:[]),{k:'d',l:'Дублировать'},...(it.rem?[{k:'td',l:'Сделать обычным делом'}]:[{k:'r',l:'Сделать напоминанием…'}]),{k:'s',l:'Выбрать несколько…'},(it.archived?{k:'ua',l:'Вернуть из архива'}:{k:'a',l:'В архив'}),{k:'x',l:'Удалить',cls:'dng'}]);
+  if(k==='s')startSelect(it);else if(k==='x')doDelete(it);else if(k==='e')editItem(it);else if(k==='r')editItem(it,null,{rem:'due'});else if(k==='td')toTask(it);else if(k==='*')doStar(it);else if(k==='m')doMove(it);else if(k==='ls')toList(it);else if(k==='sp')splitItem(it);else if(k==='lr')editListRem(it,false);else if(k==='grp')toRemGroup(it);else if(k==='pz')doPause([it]);else if(k==='k')doSkip(it);else if(k==='d')doDuplicate(it);else if(k==='a')doArchive(it);else if(k==='ua'){const b=clone(it);it.archived=false;await saveItem(it);render();showUndo('Возвращено из архива',()=>putRaw(b));}}
 // «Спланировать»: выбор из всего списка с поиском — на сегодня, на эту неделю или на следующую
 const PLAN_T={today:['Сегодня','Взять на сегодня','На сегодня взято'],tomorrow:['Завтра','На завтра','На завтра взято'],week:['Неделя','На эту неделю','На эту неделю взято'],nextweek:['След. нед.','На следующую неделю','На следующую неделю взято']};
 let planDate=null;   // «Спланировать» на конкретную дату (кнопка 📅)
@@ -1919,7 +1919,7 @@ document.addEventListener('scroll',()=>{lastScrollAt=Date.now();},true);
 document.addEventListener('pointerdown',e=>{tapX=e.clientX;tapY=e.clientY;tapT=Date.now();tapScroll=scrollPos();tapDuringScroll=Date.now()-lastScrollAt<250;},true);
 function notATap(e){if(e.detail===0)return false;   // клавиатура / программный click
   return Math.abs(e.clientX-tapX)>12||Math.abs(e.clientY-tapY)>12||Math.abs(scrollPos()-tapScroll)>6||Date.now()-tapT>700;}
-function listEl(e){return e.target.closest('#todayList .it,#allList .it,#doneList .it,#remList .it,#listsList .it');}
+function listEl(e){return e.target.closest('#todayList .it,#allList .it,#doneList .it,#remList .it,#listsList .it,#allList .dnr[data-id]:not(.dsel)');}   // .dnr — «Без даты» (и выполненные ранее): то же меню, в т. ч. «Дублировать»
 function openMenuOnce(id){if(modalClose)return;if(selMode){toggleSel(id);return;}const it=byId(id);if(it)itemMenu(it);}
 document.addEventListener('pointerdown',e=>{lpFired=false;const row=listEl(e);if(!row||e.button!==0||e.target.closest('button,.hdl'))return;
   lpX=e.clientX;lpY=e.clientY;clearTimeout(lpT);lpT=setTimeout(()=>{lpFired=true;openMenuOnce(row.dataset.id);},550);});
@@ -1927,7 +1927,8 @@ document.addEventListener('pointermove',e=>{if(lpT&&Math.hypot(e.clientX-lpX,e.c
 ['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,()=>{clearTimeout(lpT);lpT=0;}));
 document.addEventListener('contextmenu',e=>{if(drag||e.target.closest&&e.target.closest('.hdl')){e.preventDefault();return;}   // удержание за ⋮⋮ — это перетаскивание, не меню/выбор
   const row=listEl(e);if(!row)return;e.preventDefault();clearTimeout(lpT);lpFired=true;openMenuOnce(row.dataset.id);});
-document.addEventListener('click',e=>{const row=listEl(e);if(!row||e.target.closest('.hdl'))return;const it=byId(row.dataset.id);if(!it)return;
+document.addEventListener('click',e=>{const row=listEl(e);if(!row||e.target.closest('.hdl'))return;if(row.classList.contains('dnr')){lpFired=false;return;}   // у строк «Без даты» свои кнопки; здесь — только сброс после меню
+  const it=byId(row.dataset.id);if(!it)return;
   if(lpFired){lpFired=false;return;}
   if(notATap(e))return;
   if(!selMode&&e.target.closest('.ckc')){ckOpen.has(it.id)?ckOpen.delete(it.id):ckOpen.add(it.id);render();return;}
