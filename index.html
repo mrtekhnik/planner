@@ -132,7 +132,7 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .sec.droptgt{outline:2px dashed var(--accent);outline-offset:3px;border-radius:12px;background:var(--accSoft);min-height:52px}
 .sec-empty{margin:2px 4px 8px}
 .it.dr{padding-left:0}
-.lrm{color:var(--accent)}.lbell{font-size:14px;margin-left:4px}
+.lrm{color:var(--accent)}.pdt{color:var(--muted)}.lbell{font-size:14px;margin-left:4px}
 #mbox .vtext{white-space:pre-wrap;overflow-wrap:anywhere;font-size:var(--fs);line-height:1.45;max-height:60vh;overflow:auto;margin:4px 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--field)}
 #allList .pday{flex:none;width:36px;height:36px;border:0;background:none;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;border-radius:10px;cursor:pointer}#allList .pday svg{width:22px;height:22px;transform:scaleX(-1)}#allList .dayh.none .pday{opacity:.7}   /* ⇤ — «взять дела сюда» (зеркально ⇥ «перенести») */
 .it.paused,.dnr.paused{opacity:.55}b.pz{color:var(--muted);font-weight:600}
@@ -455,7 +455,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.26',APP_DATE='20.12.2026';
+const APP_VERSION='3.27',APP_DATE='20.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1073,7 +1073,19 @@ function renderAll(){const today=todayStr(),q=searchQ.trim().toLowerCase();
   const list=items.filter(it=>!it.archived&&isPlanTask(it)&&!isClosed(it)&&(!q||(it.text+' '+(it.note||'')+' '+(it.category||'')).toLowerCase().includes(q))
     &&(!catQ||(catQ==='-'?!it.category:it.category===catQ)));
   let h='';
-  if(q||catQ)h=planFlat(list,today)||'<div class="empty">Ничего не найдено</div>';
+  if(q||catQ){h=planFlat(list,today);
+    // поиск по прошедшим: выполненные, пропущенные и из архива — блоком «Прошедшие» (по дате, свежие сверху);
+    // в том числе убранные из «Без даты»; открыть, «Дублировать», вернуть в работу
+    if(q){const past=items.filter(it=>isPlanTask(it)&&(it.archived||isOneOff(it)&&isClosed(it))&&(it.text+' '+(it.note||'')+' '+(it.category||'')).toLowerCase().includes(q)
+        &&(!catQ||(catQ==='-'?!it.category:it.category===catQ)));
+      const pd=it=>closedDay(it)||ymd(new Date(it.updated||it.created||Date.now()));
+      past.sort((a,b)=>pd(a)<pd(b)?1:pd(a)>pd(b)?-1:b.updated-a.updated);
+      if(past.length){h+=`<div class="grp past"><span>Прошедшие</span><span class="n">${past.length}</span></div>`;
+        for(const it of past){const st=it.archived?'в архиве':(it.done&&Object.values(it.done).includes('skipped')&&!Object.values(it.done).includes('done'))?'пропущено':'выполнено';
+          const r=rowHTML(it,today,'done').replace('<div class="it','<div class="it nosel pst');if(st==='выполнено'&&r.includes('✓')){h+=r;continue;}   // у выполненного дата уже есть («✓ ср, 25 ноя»)
+          const tag=`<span class="pdt">${esc(dShort(pd(it)))} · ${st}</span>`;
+          h+=r.includes('<div class="mt">')?r.replace('<div class="mt">','<div class="mt">'+tag):r.replace(/(<div class="tx">[\s\S]*?<\/div>)/,`$1<div class="mt">${tag}</div>`);}}}
+    if(!h)h='<div class="empty">Ничего не найдено</div>';}
   else{const ws=weekStartOf(today),nws=addDays(ws,7),end=addDays(nws,7),day={},wk={[ws]:[],[nws]:[]},later=[],none=[];
     for(const it of list){const sc=it.schedule||{type:'none'};
       if(sc.type==='week'&&!it.snoozedUntil){const w=sc.week<ws?ws:sc.week;(wk[w]||later).push(it);continue;}
@@ -1666,10 +1678,15 @@ async function doDelete(it){if(!await confirmBox('Удалить задачу?',
 async function toTask(it){const before=clone(it);delete it.rem;if(it.times){const t=remTimes(it)[0];if(t&&it.schedule)it.schedule={...it.schedule,time:t};}delete it.times;delete it.doneT;
   if(it.schedule)delete it.schedule.until;await saveItem(it);render();showUndo('Теперь это обычное дело',()=>putRaw(before));}
 async function doArchive(it){const before=clone(it);it.archived=Date.now();await saveItem(it);render();showUndo('Убрано в архив',()=>putRaw(before));}
-async function doDuplicate(it){const now=Date.now(),cp={...clone(it),id:uid(),done:{},archived:false,created:now,star:false,moves:0};
-  delete cp.snoozedUntil;delete cp.closedOn;delete cp.lastClose;delete cp.order;
+// «Дублировать» — как «Сохранить как»: открывается окно с копией (можно сразу поменять название и остальное);
+// сохраняется только по «Сохранить», рядом с оригиналом; копия выполненного или из архива — снова в работе
+async function doDuplicate(it){const now=Date.now(),cp={...clone(it),id:uid(),done:{},archived:false,created:now,updated:now,star:false,moves:0};
+  delete cp.snoozedUntil;delete cp.closedOn;delete cp.lastClose;delete cp.noSuggest;delete cp.lr;delete cp.doneT;delete cp.checkOn;delete cp.pause;
+  if(cp.check)cp.check=cp.check.map(x=>({t:x.t,d:false}));
+  if(Number.isFinite(it.order)){const sib=items.filter(x=>x!==it&&Number.isFinite(x.order)&&x.order>it.order&&x.list===it.list).map(x=>x.order);cp.order=sib.length?(it.order+Math.min(...sib))/2:it.order+1;}else delete cp.order;
   if(isRepeat(cp))cp.schedule.since=todayStr();
-  await saveItem(cp);render();showUndo('Создана копия',()=>removeItem(cp.id));}
+  else if(cp.schedule&&cp.schedule.type==='once'&&cp.schedule.date<todayStr())cp.schedule={...cp.schedule,date:todayStr()};   // копия прошедшего разового — на сегодня, не просроченной
+  editItem(cp,null,{dup:true,dupOf:it.id});}
 async function itemMenu(it){const today=todayStr(),rep=isRepeat(it)&&!isClosed(it),sec=sectionOf(it,today);
   const k=await choose(it.text,'',[{k:'e',l:'Изменить'},...(sec?[{k:'*',l:it.star?'Убрать «главная»':'★ Сделать главной'}]:[]),
     ...(isClosed(it)&&!isOneOff(it)?[]:[{k:'m',l:'Перенести…'}]),...(it.list&&listNames().length>1?[{k:'ls',l:'В другой список…'}]:[]),...(it.list&&splitLines(it.text).length>1?[{k:'sp',l:'Разбить по строкам'}]:[]),...(it.list&&!isClosed(it)?[{k:'lr',l:it.lr?'🔔 Напоминание…':'🔔 Напомнить…'}]:[]),...(it.rem?[{k:'grp',l:it.rgroup?`Группа: ${it.rgroup}…`:'В группу…'},{k:'pz',l:isPaused(it)||it.pause?'▶ Снять паузу':'⏸ Пауза…'}]:[]),...(rep?[{k:'k',l:'Пропустить этот срок'}]:[]),{k:'d',l:'Дублировать'},...(it.rem?[{k:'td',l:'Сделать обычным делом'}]:[{k:'r',l:'Сделать напоминанием…'}]),{k:'s',l:'Выбрать несколько…'},{k:'a',l:'В архив'},{k:'x',l:'Удалить',cls:'dng'}]);
@@ -2158,7 +2175,7 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
   return modal((box,close)=>{
     const cats=[...settings.categories];if(src.category&&!cats.includes(src.category))cats.push(src.category);
     box.classList.add('edit');
-    box.innerHTML=`<h3>${mode?(isNew?'Новое напоминание':'Напоминание'):isNew?'Новое дело':'Дело'}</h3><div class="mscroll">
+    box.innerHTML=`<h3>${opt.dup?'Копия':mode?(isNew?'Новое напоминание':'Напоминание'):isNew?'Новое дело':'Дело'}</h3><div class="mscroll">
     <label class="fld"><span>${mode?'Текст напоминания':'Что сделать'}</span><div class="icrow"><textarea class="f-text" rows="1" maxlength="500"></textarea>${iconBtnHTML()}</div></label><p class="dupw hidden"></p>
     <div class="fld r-mode"><span>Вид</span><div class="seg s-mode"><button data-v="due">До срока</button><button data-v="time">По времени</button></div></div>
     <div class="row2 r-when"><label class="fld r-kind"><span>Когда</span><select class="f-kind"><option value="day">День</option><option value="week">На неделю</option><option value="range">С … по …</option><option value="none">Без даты</option></select></label>
@@ -2189,7 +2206,7 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
     <div class="fld r-ck"><span>Чек-лист</span><div class="ckl"></div><button type="button" class="lnk sm ck-add"><b class="ck1">+ Чек-лист</b><b class="ck2">+ пункт</b></button></div>
     <label class="fld r-note"><span>Примечание</span><textarea class="f-note" rows="1" maxlength="5000"></textarea></label>
     <p class="err"></p></div>
-    <div class="mbar">${isNew?'':`<button class="btn arcb" data-a="arc" aria-label="В архив" title="В архив">${ic('arch')}</button>`}<button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok">Сохранить</button></div>`;
+    <div class="mbar">${isNew||opt.dup?'':`<button class="btn arcb" data-a="arc" aria-label="В архив" title="В архив">${ic('arch')}</button>`}<button class="btn" data-a="c">Отмена</button><button class="btn pri" data-a="ok">Сохранить</button></div>`;
     const q=s=>box.querySelector(s),qa=s=>box.querySelectorAll(s);
     q('.r-mode').classList.toggle('hidden',!mode);q('.r-nob').classList.toggle('hidden',!mode);q('.r-nod').classList.toggle('hidden',mode!=='due');
     // напоминание: группа, категория и примечание — под «Ещё» (в деле остаются на виду)
@@ -2293,7 +2310,7 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
     if((src.remindBefore|0)>0||rt!=='day')q('.r-rem').open=true;q('.c-time').onclick=()=>{q('.f-time').value='';upd();};
     wds.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=+b.dataset.d;days=days.includes(d)?days.filter(x=>x!==d):[...days,d];upd();};
     qa('.s-rt button').forEach(b=>b.onclick=()=>{rt=b.dataset.v;upd();});
-    const dupw=()=>{const d=dupOf(q('.f-text').value,it?it.id:null),w=q('.dupw');w.classList.toggle('hidden',!d);if(d)w.textContent=`Такое дело уже есть: ${dupWhere(d)}`;};
+    const dupw=()=>{const d0=dupOf(q('.f-text').value,it?it.id:null),d=opt.dup&&d0&&d0.id===opt.dupOf?null:d0,w=q('.dupw');w.classList.toggle('hidden',!d);if(d)w.textContent=`Такое дело уже есть: ${dupWhere(d)}`;};
     q('.f-text').addEventListener('input',dupw);dupw();
     // чек-лист: пункты с галочкой; Enter — новый пункт ниже; пустые пункты при сохранении отбрасываются
     const ckl=q('.ckl'),ckRow=(x,after)=>{const r=document.createElement('div');r.className='ckr';
@@ -2346,7 +2363,8 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
       if(JSON.stringify(ns)!==oldSc)delete rec.snoozedUntil;
       if(rec.check&&REPEAT.includes(t))rec.checkOn=rec.check.some(x=>x.d)?term(rec):null;
       close(true);await saveItem(rec);render();
-      if(!old&&!document.querySelector(`.it[data-id="${rec.id}"]`))toast('Добавлено');};
+      if(opt.dup){showUndo('Создана копия',()=>removeItem(rec.id));if(!document.querySelector(`.it[data-id="${rec.id}"]`))toast('Копия создана');}
+      else if(!old&&!document.querySelector(`.it[data-id="${rec.id}"]`))toast('Добавлено');};
   });}
 
 /* ---------- архив ---------- */
