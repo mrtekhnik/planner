@@ -92,7 +92,7 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 :is(#allList,#remList) .it.wi::before,:is(#allList,#remList) .dnr.wi::before{left:-14px;top:-1px;bottom:-1px}:is(#allList,#remList) .it.wi.crf::before,:is(#allList,#remList) .dnr.wi.crf::before{top:-7px}:is(#allList,#remList) .dayh.dch.wi::before{left:-14px}
 :is(#allList,#remList) .wi.wlast::before{bottom:-8px;width:12px;background:transparent;border-left:5px solid var(--foldLine);border-bottom-left-radius:12px}
 :is(#allList,#remList) .it.wi.wlast::before,:is(#allList,#remList) .dnr.wi.wlast::before{bottom:-8px}
-:is(#allList,#remList) .dayh.emp{color:var(--muted);font-weight:500;border-bottom:0;min-height:34px}:is(#allList,#remList) .dayh.emp .plus{opacity:.45}:is(#allList,#remList) .dayh.emp.we span:first-child{color:var(--muted)}
+:is(#allList,#remList) .dayh.emp{color:var(--muted);font-weight:500;border-bottom:0;min-height:34px}:is(#allList,#remList) .dayh.emp .plus{opacity:1;color:var(--muted);font-weight:400}   /* 3.36: на пустых днях «+» того же цвета, что ⇤ */:is(#allList,#remList) .dayh.emp.we span:first-child{color:var(--muted)}
 :is(#allList,#remList) .dayh.dch{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-top:6px;margin-bottom:6px;padding:0 4px 0 10px;min-height:42px}
 :is(#allList,#remList) .dayh.dch.dcho{border-radius:10px 10px 0 0;margin-bottom:0}
 :is(#allList,#remList) .dayh .tdl{display:inline-block;background:var(--accent);color:#fff;border-radius:10px;padding:1px 8px;margin-right:3px;font-weight:600;line-height:1.35}:is(#allList,#remList) .dayh.dch.today{background:var(--todayBg);color:var(--todayInk)}:is(#allList,#remList) .dayh.today span:first-child{color:var(--todayInk)}:is(#allList,#remList) .dayh.today .tdl{color:#fff}
@@ -478,7 +478,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.35',APP_DATE='20.12.2026';
+const APP_VERSION='3.36',APP_DATE='20.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1062,14 +1062,14 @@ function renderToday(){const today=todayStr(),ws=weekStartOf(today),g={od:[],day
   if(g.od.length)h+=secHTML('od','Просрочено',g.od,today,'od');
   h+=secHTML('day',`Сегодня · ${WD[wdOf(today)]}, ${d.getDate()} ${MONF[d.getMonth()]}`,g.day,today,'day',
     `<span class="n">${dToday}/${dToday+g.day.length}</span><button class="ibtn pdi" id="planDay" aria-label="Спланировать" title="Спланировать">${ic('calplus')}</button>`,'На сегодня дел нет');
-  h+=secHTML('week',`Неделя · ${dm(ws)}–${dm(addDays(ws,6))}`,g.week,today,'week',`<span class="n">${dWeek}/${dWeek+g.week.length}</span>`,'Задач на неделю нет — при добавлении выберите «Неделя»');
+  h+=secHTML('week',`Неделя · ${dm(ws)}–${dm(addDays(ws,6))}`,g.week,today,'week',`<span class="n">${dWeek}/${dWeek+g.week.length}</span><button class="ibtn pdi" id="planWeek" aria-label="Спланировать" title="Спланировать">${ic('calplus')}</button>`,'Задач на неделю нет — при добавлении выберите «Неделя»');
   h+=`<div class="grp tg" id="doneTg">${showDone?'▾':'▸'} Выполнено на этой неделе<span class="n">${done.length}</span></div>`;
   if(showDone)h+=done.map(it=>rowHTML(it,today,'done')).join('');
   $('#todayList').innerHTML=markStripHTML(today)+h;renderBkLine();
   document.querySelectorAll('#todayList .mstrip button').forEach(b=>b.onclick=()=>{const id=b.dataset.id;if(!byId(id))return;   // из «Дня» — сам счётчик (раскрытый), а не его настройки
     mkOpen.add(id);lsSet('planner.mkOpen',JSON.stringify([...mkOpen]));openScreen('marks');const r=document.querySelector(`#vMarks .mkr[data-id="${CSS.escape(id)}"]`);if(r)try{r.scrollIntoView({block:'center'});}catch(e){}});
   $('#doneTg').onclick=()=>{showDone=!showDone;lsSet('planner.showDone',showDone?'1':'0');renderToday();};updFold();
-  $('#planDay').onclick=()=>planDay('today');}
+  $('#planDay').onclick=()=>planDay('today');{const b=$('#planWeek');if(b)b.onclick=()=>planDay('week');}}
 // «План»: всё по датам; прошедшее и сегодняшнее — в «Сегодня»
 function planKey(it,today){const sc=it.schedule||{type:'none'};
   if(sc.type==='none'&&!it.snoozedUntil)return 'z';
