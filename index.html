@@ -164,6 +164,8 @@ body.seldone #selBar [data-s=done],body.seldone #selBar [data-s=move]{display:no
 #vAll .search:not(.hidden){margin-bottom:12px}#allList .grp.big:first-child{margin-top:0}
 .lcard:first-child>.lhead.fold,#remList .grp.tg.rfold:not(.rfold~.rfold){margin-top:8px}
 :is(#allList,#remList) .dayh.dch.wi::before{top:calc(-1px - var(--gapD))}
+/* 3.37: шапка дня в одну строку — дата не переносится; если совсем не влезает, месяц сокращается (fitDayHeads) */
+#allList .dayh>span:first-child{white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}#allList .dayh.dch{gap:4px}
 #remList .rdone.wi{margin:var(--gapD) 0 0 13px}   /* «Выполнено» внутри «Сегодня» — как группа: в полосе раздела, без лишней полосы у края экрана */   /* полоса раздела без разрывов над днём/группой при любом отступе */
 #remList .rfree>span:first-child{color:var(--muted);font-weight:600}#remList .droptgt{outline:2px dashed var(--accent);outline-offset:-2px}#remList .rdrag{position:relative;z-index:3;box-shadow:0 8px 22px rgba(0,0,0,.25);background:var(--accSoft)!important}
 #remList .rgh .hdl,#remList .rtr .hdl{width:36px;min-height:36px;margin-left:-8px;flex:none}#remList .rgh>.hdl+span{flex:1;min-width:0}
@@ -478,7 +480,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.36',APP_DATE='20.12.2026';
+const APP_VERSION='3.37',APP_DATE='20.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1147,6 +1149,7 @@ function renderAll(){const today=todayStr(),q=searchQ.trim().toLowerCase();
   if(!(q||catQ))h=h.replace(/<div class="(it|dnr)( |")/g,'<div class="$1 wi$2');   // строки внутри недель/групп — с линией слева
   $('#allList').innerHTML=h;
   if(!(q||catQ))decoratePlan($('#allList'));
+  fitDayHeads($('#allList'));
   // заголовок дня / «На неделю» — свернуть-раскрыть; «+» — новое дело на этот день или неделю
   $('#allList').querySelectorAll('.dayh[data-k]').forEach(b=>b.onclick=e=>{const pd=e.target.closest('[data-pd]');   // ⇤ «сюда»: «Спланировать» сразу на этот день
     if(pd){const v=pd.dataset.pd;planDay(v===today?'today':v===addDays(today,1)?'tomorrow':'date',v);return;}
@@ -1300,6 +1303,10 @@ async function editListRem(o,isList){const lr=o.lr||{d:addDays(todayStr(),1),t:'
   if(r==='del'){if(isList)await removeItem(o.id);else{delete o.lr;await saveItem(o);}render();toast('Напоминание убрано');return;}
   if(isList&&!o.id){const now=Date.now();o=Object.assign(o,{id:'lr-'+uid(),kind:'lrem',text:o.lname,note:'',category:null,schedule:{type:'none'},remindBefore:0,remindTime:null,done:{},archived:false,created:now,updated:now,telegram:false});}
   o.lr=r;o.updated=Date.now();await saveItem(o);render();showUndo('Напоминание: '+lrLabel(r).replace('🔔 ',''),async()=>{if(before)await putRaw(before);else if(isList)await removeItem(o.id);else{delete o.lr;await saveItem(o);}});}
+// шапка дня не влезает в строку (узкий экран, крупный шрифт) — сокращаем месяц: «24 декабря» → «24 дек»
+const MON_SH={января:'янв',февраля:'фев',марта:'мар',апреля:'апр',мая:'мая',июня:'июн',июля:'июл',августа:'авг',сентября:'сен',октября:'окт',ноября:'ноя',декабря:'дек'};
+function fitDayHeads(root){if(!root)return;root.querySelectorAll('.dayh>span:first-child').forEach(sp=>{if(sp.scrollWidth<=sp.clientWidth+1)return;
+  const w=document.createTreeWalker(sp,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode()))n.nodeValue=n.nodeValue.replace(/(\d+) (января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)/,(m,d,mo)=>d+' '+MON_SH[mo]);});}
 async function addToList(l,text){const now=Date.now(),o=Math.max(0,...items.filter(x=>x.list===l).map(x=>x.order|0))+1000;
   await saveItem({id:uid(),kind:'task',text,note:'',category:null,list:l,schedule:{type:'none'},remindBefore:0,remindTime:null,done:{},archived:false,created:now,updated:now,telegram:false,order:o});}
 async function listMenu(n){const l=listNames(),i=l.indexOf(n),cnt=items.filter(it=>it.list===n&&!it.archived).length;
