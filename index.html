@@ -480,7 +480,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.37',APP_DATE='20.12.2026';
+const APP_VERSION='3.38',APP_DATE='20.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -741,7 +741,9 @@ async function loadAll(){items=await dbAll('items');
   const s=await dbGet('meta','settings');if(s&&s.value)settings={...settings,...s.value};
   const b=await dbGet('meta','backup');if(b&&b.value)bkInfo={...bkInfo,...b.value};
   const f=await dbGet('meta','format');if(!f)await dbPut('meta',{key:'format',version:FORMAT});
-  await loadSync();await migrateTelegram();}
+  await loadSync();await migrateTelegram();
+  if(!listMeta()&&Array.isArray(settings.lists))syncListMeta();   // первый запуск 3.38: свой набор списков становится общим
+  else{const m=listMeta();if(m&&Array.isArray(m.names))settings.lists=[...m.names];}}
 // Дела из версий до 2.4 галочки «Напоминать в Telegram» не имели — им один раз ставится telegram: true.
 // Снятая галочка хранится как telegram: false, поэтому её это не касается. Время изменения не меняется,
 // чтобы два устройства не получили конфликт; второе устройство проставит то же самое у себя.
@@ -749,7 +751,15 @@ async function migrateTelegram(){const m=await dbGet('meta','tgMigrated').catch(
   const list=items.filter(it=>it.telegram===undefined);
   await tx(['items','meta'],'readwrite',t=>{const st=t.objectStore('items');for(const it of list){it.telegram=true;st.put(it);}t.objectStore('meta').put({key:'tgMigrated',at:Date.now()});});}
 const tgDefault=()=>settings.tgDefault!==false;
-const saveSettings=()=>dbPut('meta',{key:'settings',value:settings}).catch(()=>toast('Ошибка сохранения'));
+const saveSettings=()=>{syncListMeta();return dbPut('meta',{key:'settings',value:settings}).catch(()=>toast('Ошибка сохранения'));};
+// 3.38: названия, порядок и значки списков — общие для всех устройств: запись kind 'lmeta' (id 'lists-meta') синхронизируется как дела.
+// Раньше список списков жил только в настройках устройства → на ПК оставались стандартные списки, а переименованные на телефоне добавлялись снизу (дубли).
+const LMETA_ID='lists-meta';
+const listMeta=()=>items.find(x=>x.id===LMETA_ID&&!x.archived);
+function syncListMeta(){if(!Array.isArray(settings.lists))return;const m=listMeta(),names=[...settings.lists];
+  if(m&&JSON.stringify(m.names)===JSON.stringify(names))return;const now=Date.now();
+  const rec=m||{id:LMETA_ID,kind:'lmeta',text:'Списки',note:'',category:null,schedule:{type:'none'},remindBefore:0,remindTime:null,done:{},archived:false,created:now,telegram:false};
+  rec.names=names;rec.updated=now;saveItem(rec);}
 const saveBk=()=>dbPut('meta',{key:'backup',value:bkInfo}).catch(()=>{});
 const weekOrder=()=>settings.weekStart===7?[7,1,2,3,4,5,6]:[1,2,3,4,5,6,7];
 async function saveItem(it){stamp(it);const i=items.findIndex(x=>x.id===it.id);if(i<0)items.push(it);else items[i]=it;tgLocal=true;syncDirty=true;tgSoon();
@@ -1173,7 +1183,7 @@ function decoratePlan(root){const el=[...root.children];let head=null,rows=[];
   flush();if(lastW)lastW.classList.add('wlast');}
 /* ---------- «Списки»: направления без дат (как «контроль» в Keep) ---------- */
 const LISTS_DEF=['Сделать','Не забыть','Купить','Выбрать','Поискать','Посмотреть'];
-function listNames(){const base=Array.isArray(settings.lists)?[...settings.lists]:[...LISTS_DEF];
+function listNames(){const m=listMeta();const base=m&&Array.isArray(m.names)?[...m.names]:Array.isArray(settings.lists)?[...settings.lists]:[...LISTS_DEF];
   for(const it of items)if(it.list&&!it.archived&&!base.includes(it.list))base.push(it.list);return base;}
 let listDoneOpen={},listAdding=null;
 let listClosed=(()=>{try{return JSON.parse(lsGet('planner.listClosed')||'{}')||{};}catch(e){return {};}})();   // свёрнутые списки
