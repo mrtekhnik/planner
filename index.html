@@ -132,7 +132,7 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .sec.droptgt{outline:2px dashed var(--accent);outline-offset:3px;border-radius:12px;background:var(--accSoft);min-height:52px}
 .sec-empty{margin:2px 4px 8px}
 .it.dr{padding-left:0}
-.lrm{color:var(--accent)}.pdt{color:var(--muted)}#allList .snew{margin:0 0 8px;color:var(--accent);font-weight:600}.lbell{font-size:14px;margin-left:4px}
+.lrm{color:var(--accent)}.pdt{color:var(--muted)}#allList .snew{margin:0 0 8px}.lbell{font-size:14px;margin-left:4px}
 #mbox .vtext{white-space:pre-wrap;overflow-wrap:anywhere;font-size:var(--fs);line-height:1.45;max-height:60vh;overflow:auto;margin:4px 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--field)}
 #allList .pday{flex:none;width:36px;height:36px;border:0;background:none;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;border-radius:10px;cursor:pointer}#allList .pday svg{width:22px;height:22px;transform:scaleX(-1)}#allList .dayh.none .pday{opacity:.7}   /* ⇤ — «взять дела сюда» (зеркально ⇥ «перенести») */
 .it.paused,.dnr.paused{opacity:.55}b.pz{color:var(--muted);font-weight:600}
@@ -480,7 +480,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.39',APP_DATE='20.12.2026';
+const APP_VERSION='3.40',APP_DATE='20.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1110,7 +1110,8 @@ function renderAll(){const today=todayStr(),q=searchQ.trim().toLowerCase();
   let h='';
   if(q||catQ){h=planFlat(list,today);
     // 3.39: среди текущих дел ничего не нашлось — кнопка «+ Новое дело «…»» сразу под поиском (окно дела с этим текстом)
-    if(q&&!list.length)h=`<button class="btn block snew">+ Новое дело «${esc(searchQ.trim())}»</button>`+h;
+    // 3.40: как в «Спланировать» — предлагаем всегда, если нет дела с точно таким текстом (без учёта регистра и пробелов по краям)
+    if(q&&!list.some(it=>it.text.trim().toLowerCase()===q))h=`<button class="pnew-add snew">+ Новое дело «<b>${esc(searchQ.trim())}</b>»</button>`+h;
     // поиск по прошедшим: выполненные, пропущенные и из архива — блоком «Прошедшие» (по дате, свежие сверху);
     // в том числе убранные из «Без даты»; открыть, «Дублировать», вернуть в работу
     if(q){const past=items.filter(it=>isPlanTask(it)&&(it.archived||isOneOff(it)&&isClosed(it))&&(it.text+' '+(it.note||'')+' '+(it.category||'')).toLowerCase().includes(q)
