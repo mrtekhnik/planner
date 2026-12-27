@@ -480,7 +480,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.41',APP_DATE='20.12.2026';
+const APP_VERSION='3.42',APP_DATE='20.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1693,7 +1693,7 @@ async function moveTo(it,where,date){const today=todayStr(),sc=it.schedule||{typ
   else if(where==='week'||where==='nextweek')ns={type:'week',week:where==='week'?ws:addDays(ws,7)};
   else ns={type:'none'};
   if(time&&ns.type!=='none')ns.time=time;
-  it.schedule=ns;it.done={};delete it.closedOn;delete it.snoozedUntil;if(ns.type==='none'||ns.type==='week')it.remindBefore=0;if(ns.type!=='none')delete it.list;return it;}
+  it.schedule=ns;it.done={};delete it.closedOn;delete it.snoozedUntil;if(ns.type==='none'||ns.type==='week')it.remindBefore=0;if(ns.type!=='none'&&it.list){delete it.list;it.telegram=tgDefault();}return it;}   // 3.42: из «Списков» в дела — Telegram по настройке (у пунктов списков он выключен)
 function weekOpts(){const ws=weekStartOf(todayStr()),n=addDays(ws,7);return [{k:'week',l:`На эту неделю (${dm(ws)}–${dm(addDays(ws,6))})`},{k:'nextweek',l:`На следующую неделю (${dm(n)}–${dm(addDays(n,6))})`}];}
 const WHERE_TXT={today:'на сегодня',tomorrow:'на завтра',week:'на эту неделю',nextweek:'на следующую неделю',none:'без даты'};
 async function doMove(it){const today=todayStr(),rep=isRepeat(it),sec=sectionOf(it,today);
@@ -1703,7 +1703,7 @@ async function doMove(it){const today=todayStr(),rep=isRepeat(it),sec=sectionOf(
   let date=null;if(k==='date'){date=await askDate('Перенести на',rep?addDays(today,1):today,addDays(today,1));if(!date)return;}
   // пункт списка в дела: убрать из списка или оставить в списке (тогда в дела идёт копия)
   if(it.list&&!rep&&k!=='none'&&!isClosed(it)){const m=await choose('Пункт списка',`«${it.text}» → ${k==='date'?fmtDay(date,today):WHERE_TXT[k]}`,[{k:'move',l:'Убрать из списка',cls:'pri'},{k:'copy',l:'Оставить в списке'}]);if(!m)return;
-    if(m==='copy'){const c=clone(it),now=Date.now();Object.assign(c,{id:uid(),created:now,updated:now});delete c.list;delete c.order;delete c.star;await moveTo(c,k,date);await saveItem(c);render();
+    if(m==='copy'){const c=clone(it),now=Date.now();Object.assign(c,{id:uid(),created:now,updated:now,telegram:tgDefault()});delete c.list;delete c.order;delete c.star;await moveTo(c,k,date);await saveItem(c);render();
       return showUndo(`Добавлено в дела ${k==='date'?'на '+fmtDay(date,today):WHERE_TXT[k]}, в списке осталось`,()=>removeItem(c.id).then(render));}}
   const before=clone(it);await moveTo(it,k,date);it.moves=(it.moves|0)+1;await saveItem(it);render();
   showUndo(`Перенесено ${k==='date'?'на '+fmtDay(date,today):WHERE_TXT[k]}`,()=>putRaw(before));}
@@ -2372,7 +2372,7 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
     q('.f-date').addEventListener('change',()=>{if(q('.f-rep').value!=='custom')days=[wdOf(dOf())];upd();});
     qa('[name=mm]').forEach(r=>r.onchange=upd);
     q('.f-time').oninput=upd;q('.f-date').oninput=upd;q('.f-rb').oninput=upd;q('.f-rt').oninput=upd;
-    q('.f-tg').checked=isNew?tgDefault():src.telegram===true;q('.f-keep').checked=isNew||!it.rem?mode==='due':src.keep===true;   // новое напоминание или дело → напоминание «до срока»: перенос включёнq('.f-tg').onchange=upd;
+    q('.f-tg').checked=isNew||src.list?tgDefault():src.telegram===true;   /* пункт списка: Telegram по настройке — пригодится, если ему дадут срок */q('.f-keep').checked=isNew||!it.rem?mode==='due':src.keep===true;   // новое напоминание или дело → напоминание «до срока»: перенос включёнq('.f-tg').onchange=upd;
     q('.f-nob').checked=isNew||src.nobadge!==true;q('.f-nod').checked=isNew||src.noday!==true;q('.f-nod').addEventListener('change',upd);q('.ckl').addEventListener('input',upd);q('.ckl').addEventListener('click',()=>setTimeout(upd));for(const c of ['.f-nob','.f-cat','.f-grp'])q(c).addEventListener('change',upd);q('.f-note').addEventListener('change',upd);q('.f-grpn').addEventListener('change',upd);
     if((src.remindBefore|0)>0||rt!=='day')q('.r-rem').open=true;q('.c-time').onclick=()=>{q('.f-time').value='';upd();};
     wds.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=+b.dataset.d;days=days.includes(d)?days.filter(x=>x!==d):[...days,d];upd();};
@@ -2792,7 +2792,12 @@ function tgItems(){const today=todayStr(),out=[];
     const x={id:`planner:${it.id}:${t?due+'T'+t:due}`,source:'planner',title:'Задачи',text:it.text,due,remindFrom:from};if(t)x.time=t;
     // повтор без «Переносить, пока не отмечу» — срок сгорает: после due бот его не присылает и «просрочено» не пишет (FORMAT.md, expires)
     if(isRepeat(it)&&!isQuota(it)&&!it.keep)x.expires=true;
-    x.open=TG_OPEN;out.push(x);}
+    x.open=TG_OPEN;out.push(x);
+    // 3.42: сгорающий повтор (каждый день, неделю…) — наперёд на 7 дней, запись на каждый день (как напоминания по времени, FORMAT.md п.3):
+    // утренняя сводка бота покажет его, даже если «Задачи» в этот день ещё не открывали
+    if(x.expires){const end=addDays(today,6),rb=Math.max(0,it.remindBefore|0);let d=due;
+      for(let g=0;g<40;g++){d=nextOcc({...sc,start:sc.start||due},addDays(d,1));if(!d||d>end)break;if(it.done&&it.done[d]||isPaused(it,d))continue;
+        const y={id:`planner:${it.id}:${t?d+'T'+t:d}`,source:'planner',title:'Задачи',text:it.text,due:d,remindFrom:rb?addDays(d,-rb):d,expires:true,open:TG_OPEN};if(t)y.time=t;out.push(y);}}}
   // «Списки»: пункт с напоминанием — дело со временем (сгорает), список — «для сведения» с перечнем; на 7 дней вперёд
   for(const it of items){if(it.archived||!it.lr)continue;const lr=it.lr;for(let i=0;i<7;i++){const d=addDays(today,i);if(!lrOn(lr,d))continue;
     if(it.kind==='lrem'){const tx=listRemText(it.lname,lr.full!==false);if(tx)out.push({id:`planner:lrem-${it.id}:${d}T${lr.t}`,source:'planner',title:'Задачи',text:tx,due:d,remindFrom:d,time:lr.t,kind:'info',expires:true});}
