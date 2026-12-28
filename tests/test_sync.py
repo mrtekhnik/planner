@@ -337,6 +337,32 @@ with sync_playwright() as p:
     ok(api('GET','/git/ref/heads/main')['object']['sha']==h1,'без изменений — новых коммитов нет')
     # параллельная запись: файл задач от синхронизации не затёрт
     ok(remote()['items'] is not None,'данные синхронизации на месте')
+    # 3.43: «Готово» из Telegram (bot-outbox/done/planner.json) → отмечено в приложении
+    def outbox(obj):
+        r=urllib.request.Request(API+'/_outbox',data=json.dumps({'path':'done/planner.json','content':json.dumps(obj)}).encode(),method='POST',headers={'Content-Type':'application/json'});urllib.request.urlopen(r).read()
+    a.evaluate("""async()=>{const now=Date.now()-3600e3,t=todayStr(),b={note:'',category:null,remindBefore:0,remindTime:null,archived:false,created:now,updated:now,telegram:true,done:{}};
+      await saveItem({...b,id:'bo1',kind:'task',text:'Бот-разовое',schedule:{type:'once',date:t}});
+      await saveItem({...b,id:'bo2',kind:'task',text:'Бот-повтор',schedule:{type:'daily',start:addDays(t,-2)}});
+      await saveItem({...b,id:'bo3',kind:'task',text:'Бот-по-времени',rem:'time',times:['09:00','21:00'],schedule:{type:'daily',start:t}});
+      await saveItem({...b,id:'bo5',kind:'task',text:'Бот-перенесено',schedule:{type:'once',date:addDays(t,2)}});
+      await saveItem({...b,id:'bo6',kind:'task',text:'Бот-пункт',list:'Купить',schedule:{type:'none'},telegram:false,lr:{d:t,t:'10:00'}});render();}"""); a.wait_for_timeout(200)
+    a.wait_for_timeout(50); td=a.evaluate("todayStr()"); at=a.evaluate("new Date().toISOString()"); a.wait_for_timeout(50)
+    a.evaluate("async()=>{const now=Date.now();await saveItem({id:'bo4',kind:'task',text:'Бот-изменено',note:'',category:null,schedule:{type:'once',date:todayStr()},remindBefore:0,remindTime:null,archived:false,created:now,updated:now,telegram:true,done:{}});}")   # изменено в приложении после нажатия в боте
+    outbox({'version':1,'items':[{'id':f'planner:bo1:{td}','action':'done','at':at},{'id':f'planner:bo2:{td}','action':'done','at':at},{'id':f'planner:bo3:{td}T09:00','action':'done','at':at},
+      {'id':f'planner:bo4:{td}','action':'done','at':at},{'id':f'planner:bo5:{td}','action':'done','at':at},
+      {'id':f'planner:lr-bo6:{td}T10:00','action':'done','at':at},{'id':'planner:нет-такого:'+td,'action':'done','at':at},{'id':f'planner:bo1:{td}','action':'snooze','at':at}]})
+    n=a.evaluate("applyBotDone()")
+    st=a.evaluate("['bo1','bo2','bo4','bo5','bo6'].map(id=>isClosed(byId(id))||(byId(id).done||{})[todayStr()]==='done')")
+    ok(n==4 and st==[True,True,False,False,True] and a.evaluate("!!(byId('bo3').doneT||{})[todayStr()+'T09:00']&&!(byId('bo3').doneT||{})[todayStr()+'T21:00']"),
+       '«Готово» из бота: разовое, повтор за сегодня, время 09:00, пункт списка — отмечены; изменённое позже, с другой датой, чужой id, другое action — нет: '+str((n,st)))
+    ok(a.evaluate("applyBotDone()")==0,'повторное чтение того же файла — ничего не меняет')
+    ok(a.evaluate("!tgItems().some(i=>i.id===`planner:bo1:${todayStr()}`||i.id===`planner:bo3:${todayStr()}T09:00`)"),'отмеченное из бота ушло из файла напоминаний')
+    a.evaluate("async()=>{const now=Date.now();await saveItem({id:'bo7',kind:'task',text:'Бот-при-синхронизации',note:'',category:null,schedule:{type:'once',date:todayStr()},remindBefore:0,remindTime:null,archived:false,created:now,updated:now,telegram:true,done:{}});}")
+    a.wait_for_timeout(50); outbox({'version':1,'items':[{'id':f'planner:bo7:{td}','action':'done','at':a.evaluate("new Date().toISOString()")}]})
+    sync(a); a.wait_for_function("isClosed(byId('bo7'))",timeout=5000)
+    ok(a.evaluate("isClosed(byId('bo7'))"),'синхронизация сама подхватывает «Готово» из бота')
+    outbox({'version':1,'items':[]})
+    a.evaluate("async()=>{for(const x of items.filter(i=>/^Бот-/.test(i.text)))await removeItem(x.id);render();}")
     # 3.42: сгорающий повтор без времени — наперёд на 7 дней; пункт списка в дела — с Telegram
     a.evaluate("""async()=>{const now=Date.now(),t=todayStr(),y=addDays(t,-1);await saveItem({id:'rp7',kind:'task',text:'Повтор-7',note:'',category:null,schedule:{type:'daily',start:addDays(t,-3)},remindBefore:0,remindTime:null,done:{[y]:'done'},archived:false,created:now,updated:now,telegram:true});
       await addToList('Купить','Рюкзак-т');const it=items.find(i=>i.text==='Рюкзак-т');await moveTo(it,'today');await saveItem(it);render();}"""); a.wait_for_timeout(300)

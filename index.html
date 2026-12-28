@@ -480,7 +480,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.42',APP_DATE='20.12.2026';
+const APP_VERSION='3.43',APP_DATE='20.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2677,7 +2677,30 @@ async function syncNow(){
     if(res.conf)alertBox('Синхронизация завершена',(parts.length?'Синхронизировано: '+parts.join(', ')+'.\n\n':'')+`Конфликтов: ${res.conf}. Дело меняли на обоих устройствах: основной осталась более новая версия, другая сохранена копией с пометкой «(другая версия)». Ничего не потеряно — лишнюю копию можно убрать в архив.`);
     else toast(parts.length?'Синхронизировано: '+parts.join(', '):'Всё уже синхронизировано');syncDot(null);syncDirty=false;}
   catch(e){busy(false);syncDot(e);alertBox('Синхронизация не удалась',syncErrText(e)+'\n\nДанные на устройстве не изменены.');}
-  finally{syncing=false;quietDone=quietDone||!!syncState.lastSync;setTimeout(tgExport,0);}}
+  finally{syncing=false;quietDone=quietDone||!!syncState.lastSync;applyBotDone().finally(()=>setTimeout(tgExport,0));}}
+// 3.43: «Готово» из Telegram → приложение (FORMAT.md «Обратная связь»): бот пишет mrtekhnik/bot-outbox/done/planner.json,
+// приложение только читает (тем же токеном синхронизации) при открытии и синхронизации. Записи: {id,action:'done',at}.
+// id найден и не выполнено — отметить за день из id; уже выполнено / нет такого / дату сменили — пропустить; дело меняли после at — побеждает приложение
+const OUTBOX={repo:'mrtekhnik/bot-outbox',path:'done/planner.json'};let outboxBusy=false;
+async function applyBotDone(){const cfg=syncCfg();if(!cfg||outboxBusy||navigator.onLine===false)return 0;outboxBusy=true;let n=0;
+  try{const txt=await gh({...cfg,repo:OUTBOX.repo},'/contents/'+OUTBOX.path,{raw:true,allow404:true});if(!txt)return 0;
+    let d;try{d=JSON.parse(txt);}catch(e){return 0;}if(!d||d.version!==1||!Array.isArray(d.items))return 0;
+    const today=todayStr();
+    for(const x of d.items){if(!x||x.action!=='done'||typeof x.id!=='string'||!x.id.startsWith('planner:'))continue;
+      const at=Date.parse(x.at);if(!isFinite(at))continue;const rest=x.id.slice(8),i=rest.indexOf(':');if(i<1)continue;   // id дела без «:», дальше — дата и, возможно, время ЧЧ:ММ
+      let iid=rest.slice(0,i);const key=rest.slice(i+1),dd=key.slice(0,10);if(!isDate(dd))continue;
+      if(iid.startsWith('lrem-')||iid.startsWith('mk-'))continue;   // «для сведения» — без кнопок
+      const lr=iid.startsWith('lr-');if(lr)iid=iid.slice(3);
+      const it=byId(iid);if(!it||it.archived||!isTask(it)||(it.updated||0)>at)continue;
+      if(isTimeRem(it)){if(it.doneT&&it.doneT[key])continue;it.doneT={...(it.doneT||{}),[key]:at};}
+      else if(lr||isOneOff(it)){if(isClosed(it))continue;const sc=it.schedule||{};if(sc.type==='once'&&sc.date>dd)continue;closeTerm(it,'done',today);}
+      else if(isQuota(it)){if(dd!==today||it.done&&it.done[today]==='done')continue;closeTerm(it,'done',today);}
+      else{if(it.done&&it.done[dd]==='done')continue;const T=term(it);
+        if(T===dd)closeTerm(it,'done',today);else if(dd<today&&nextOcc(it.schedule,dd)===dd)it.done={...(it.done||{}),[dd]:'done'};else continue;}
+      await saveItem(it);n++;}
+    if(n){render();toast(`Отмечено в Telegram: ${n}`);}
+  }catch(e){/* нет доступа к bot-outbox или сети — тихо, попробуем при следующем открытии */}
+  finally{outboxBusy=false;}return n;}
 function badData(m){const e=new Error(m);e.code='bad';return e;}
 // запись из репозитория: та же проверка, что для резервной копии
 function checkRemote(id,e){if(!e||!isNum(e.m)||!e.r||e.r.id!==id)throw badData('дело '+id);
@@ -2825,7 +2848,9 @@ async function quietSync(cfg){if(syncing||navigator.onLine===false||window.__noQ
   quietLast=Date.now();syncing=true;quietSyncOn=true;
   const dirty0=syncDirty;syncDirty=false;
   try{let res;for(let a=0;a<6;a++){try{res=await syncOnce(cfg);break;}catch(e){if((e.status===422||e.status===409)&&a<5){await new Promise(r=>setTimeout(r,150+Math.random()*450*(a+1)));continue;}throw e;}}   // одновременная запись с другого устройства или файла для бота — повтор с паузой
-    quietDone=true;syncDot(null);if(res&&(res.down||res.del||res.conf||res.cChanged))render();return res;
+    quietDone=true;syncDot(null);if(res&&(res.down||res.del||res.conf||res.cChanged))render();
+    setTimeout(()=>applyBotDone().then(n=>{if(n)tgSoon();}),0);   // «Готово» из Telegram — после синхронизации (свежие данные), отмеченное уйдёт в файл бота
+    return res;
     if(res&&res.conf)toast(`Синхронизация: конфликтов ${res.conf} — создана «(другая версия)»`);}
   catch(e){syncDirty=syncDirty||dirty0;if(navigator.onLine!==false)syncDot(e);/* нет сети или GitHub недоступен — файл для бота пишем из данных устройства */}
   finally{syncing=false;quietSyncOn=false;}return null;}

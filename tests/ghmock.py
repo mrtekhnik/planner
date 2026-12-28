@@ -3,6 +3,7 @@ import json,hashlib,base64,re,sys,time
 DELAY=float(sys.argv[2]) if len(sys.argv)>2 else 0  # задержка ответа, с (имитация медленной сети)
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 blobs={};trees={};commits={};ref={'sha':None};TOKEN='test-token';stats={'blobs':0}
+outbox={}   # отдельный репозиторий mrtekhnik/bot-outbox (файлы бота, приложение только читает); задаётся тестом через POST /_outbox
 def h(b):return hashlib.sha1(b).hexdigest()
 def mkblob(b):s=h(b'blob'+b);blobs[s]=b;return s
 def mktree(m):s=h(json.dumps(m,sort_keys=True).encode()+b'tree');trees[s]=dict(m);return s
@@ -26,6 +27,10 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.auth():return
         m=re.match(r'^/repos/([^/]+/[^/]+)(.*)$',self.path.split('?')[0]);p=m.group(2)
+        if m.group(1)=='mrtekhnik/bot-outbox':
+            mm=re.match(r'^/contents/(.+)$',p);f=mm and outbox.get(mm.group(1))
+            stats['outboxGet']=stats.get('outboxGet',0)+1
+            return self.out(200,raw=f.encode()) if f is not None else self.out(404,{'message':'Not Found'})
         if p=='':return self.out(200,{'private':True,'full_name':m.group(1)})
         if p=='/_stats':return self.out(200,stats)
         if p.startswith('/_failput/'):stats['failPut']=int(p.split('/')[-1]);return self.out(200,{})
@@ -41,6 +46,7 @@ class H(BaseHTTPRequestHandler):
             return self.out(200,raw=blobs[t[path]])
         self.out(404,{'message':'Not Found'})
     def do_POST(self):
+        if self.path=='/_outbox':b=self.body();outbox[b['path']]=b['content'];return self.out(200,{})
         if not self.auth():return
         p=re.match(r'^/repos/[^/]+/[^/]+(.*)$',self.path).group(1);b=self.body()
         if p=='/git/blobs':stats['blobs']+=1;return self.out(201,{'sha':mkblob(base64.b64decode(b['content']))})
