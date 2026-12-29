@@ -337,6 +337,14 @@ with sync_playwright() as p:
     ok(api('GET','/git/ref/heads/main')['object']['sha']==h1,'без изменений — новых коммитов нет')
     # параллельная запись: файл задач от синхронизации не затёрт
     ok(remote()['items'] is not None,'данные синхронизации на месте')
+    # 3.44: дела «Плана» с telegram:false (пришли из «Списков» раньше) — один раз включаются и уходят боту; пункты списков — нет
+    a.evaluate("""async()=>{const now=Date.now(),t=todayStr(),b={note:'',category:null,remindBefore:0,remindTime:null,archived:false,created:now,updated:now,done:{}};
+      await saveItem({...b,id:'tm1',kind:'task',text:'Тг-из-списка',schedule:{type:'once',date:t},telegram:false});
+      await saveItem({...b,id:'tm2',kind:'task',text:'Тг-пункт',list:'Купить',schedule:{type:'none'},telegram:false});
+      await tx(['meta'],'readwrite',x=>x.objectStore('meta').delete('tgMigrated2'));}""")
+    a.reload(); a.wait_for_selector('body[data-ready="1"]'); a.wait_for_timeout(300)
+    ok(a.evaluate("byId('tm1').telegram===true&&byId('tm2').telegram===false&&tgItems().some(i=>i.text==='Тг-из-списка')"),'дело «Дня» с выключенным Telegram (из «Списков» раньше) — включено и уходит боту; пункт списка — без изменений')
+    a.evaluate("async()=>{for(const x of items.filter(i=>/^Тг-/.test(i.text)))await removeItem(x.id);render();}")
     # 3.43: «Готово» из Telegram (bot-outbox/done/planner.json) → отмечено в приложении
     def outbox(obj):
         r=urllib.request.Request(API+'/_outbox',data=json.dumps({'path':'done/planner.json','content':json.dumps(obj)}).encode(),method='POST',headers={'Content-Type':'application/json'});urllib.request.urlopen(r).read()
