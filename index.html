@@ -480,7 +480,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.45',APP_DATE='20.12.2026';
+const APP_VERSION='3.46',APP_DATE='20.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1009,6 +1009,8 @@ function render(){if(drag){renderLater=true;return;}renderLater=false;lastToday=
   updRemBadge();checkAlerts();if(!missedDone)setTimeout(checkMissed,900);}
 const isTask=it=>!it.kind||it.kind==='task';
 const overdueMode=()=>settings.overdueMode||'carry';
+// 3.46: у разового дела своя важность («Ещё → Не сделано в срок»): 'mark' — пометка «со вчера», 'red' — красным в «Просрочено»; нет — как в настройках
+const odMode=it=>it&&(it.overdue==='mark'||it.overdue==='red')&&!isRepeat(it)&&!it.rem?it.overdue:overdueMode();
 const dm=s=>{const d=parseD(s);return `${d.getDate()}.${pad(d.getMonth()+1)}`;};
 const WDF=['','понедельник','вторник','среда','четверг','пятница','суббота','воскресенье'];
 function weekLabel(ws,today){const cur=weekStartOf(today);if(ws===cur)return 'эта неделя';if(ws===addDays(cur,7))return 'след. неделя';if(ws<cur)return 'с прошлой недели';return `неделя ${dm(ws)}–${dm(addDays(ws,6))}`;}
@@ -1019,7 +1021,7 @@ function sectionOf0(it,today){if(it.archived||!isTask(it)||isClosed(it))return n
   const sc=it.schedule||{type:'none'};
   if(sc.type==='week')return sc.week<=weekStartOf(today)?'week':null;
   const c=calc(it,today);if(!c.E)return null;
-  if(c.E<today&&overdueMode()==='red'&&!isQuota(it))return 'od';
+  if(c.E<today&&odMode(it)==='red'&&!isQuota(it))return 'od';
   if(c.E<=today||(c.A&&c.A<=today))return 'day';
   return null;}
 function rowHTML(it,today,ctx){// ctx: day | week | od | plan | done
@@ -1032,12 +1034,12 @@ function rowHTML(it,today,ctx){// ctx: day | week | od | plan | done
       if(today>=sc.start&&today<=sc.end)parts.push(`<span class="tod">день ${diffDays(sc.start,today)+1} из ${all}</span>`);
       parts.push(`<span class="${sc.end<today?'od':''}">${dm(sc.start)}–${dm(sc.end)}</span>`);}
     else if(sc.type==='week'){if(ctx==='plang'){}else if(ctx!=='week')parts.push(`<span>${esc(weekLabel(sc.week,today))}</span>`);
-      else if(sc.week<weekStartOf(today)&&overdueMode()!=='carry')parts.push('<span class="od">с прошлой недели</span>');}
+      else if(sc.week<weekStartOf(today)&&odMode(it)!=='carry')parts.push('<span class="od">с прошлой недели</span>');}
     else if(c.E){const late=c.E<today&&!isQuota(it);
-      if(ctx==='day'||ctx==='od'){if(late){if(overdueMode()!=='carry')parts.push(`<span class="od">${esc(sinceText(c.E,today))}</span>`);}
+      if(ctx==='day'||ctx==='od'){if(late){if(odMode(it)!=='carry')parts.push(`<span class="od">${esc(sinceText(c.E,today))}</span>`);}
         else if(c.E>today){const n=diffDays(today,c.E);parts.push(`<span class="tod">срок ${esc(fmtDay(c.E,today))} — через ${n} ${plural(n,'день','дня','дней')}</span>`);}}
       else if(ctx==='rem'){const n=diffDays(today,c.E);if(isPaused(it,today))parts.push(`<b class="pz">${esc(pauseTxt(it))}</b>`);parts.push(late?`<span class="od">просрочено · срок был ${esc(fmtDay(c.E,today))}</span>`:n===0?'<span class="tod">срок сегодня</span>':`<span>срок ${esc(fmtDay(c.E,today))} · через ${plDays(n)}</span>`);}
-      else if(ctx==='plang'){if(late&&overdueMode()!=='carry')parts.push(`<span class="od">${esc(sinceText(c.E,today))}</span>`);}
+      else if(ctx==='plang'){if(late&&odMode(it)!=='carry')parts.push(`<span class="od">${esc(sinceText(c.E,today))}</span>`);}
       else parts.push(`<span class="${late?'od':c.E===today?'tod':''}">${esc(fmtDay(c.E,today))}</span>`);}
     if(it.snoozedUntil&&isRepeat(it))parts.push(`<span>перенесено на ${esc(fmtDay(it.snoozedUntil,today))}</span>`);
     if(ctx==='rem'&&(it.remindBefore|0)>0)parts.push(`<span>напомнить за ${plDays(it.remindBefore|0)}</span>`);
@@ -2280,6 +2282,7 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
     <details class="r-rem"><summary>Ещё: <b class="rsum"></b></summary>
     <div class="fld r-endk"><span>Окончание</span><div class="row"><select class="f-endk"><option value="never">Никогда</option><option value="date">До даты</option><option value="count">После … повторов</option></select><input type="date" class="f-until"><input type="number" class="f-cnt" min="1" max="999" inputmode="numeric"></div></div>
     <label class="tgl r-keep"><input type="checkbox" class="f-keep"><span>Переносить, пока не отмечу</span></label>
+    <label class="fld r-od"><span>Не сделано в срок</span><select class="f-od"><option value="">Как в настройках</option><option value="mark">Пометка «со вчера»</option><option value="red">Красным в «Просрочено»</option></select></label>
       <label class="fld r-rb"><span>Напомнить заранее, дней (0 — в сам день)</span><input type="number" class="f-rb" min="0" max="365" inputmode="numeric"></label>
       <div class="fld"><span>Во сколько напомнить</span><div class="seg s-rt"><button data-v="day">В этот день</button><button data-v="due">Во время дела</button><button data-v="own">В своё время</button></div>
       <input type="time" class="f-rt" style="margin-top:6px"></div>
@@ -2351,6 +2354,7 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
     const extraSum=()=>{const e=q('.r-endk');let r='';if(e&&!e.classList.contains('hidden')){const k=q('.f-endk').value;
         if(k==='date'&&isDate(q('.f-until').value))r+=', до '+dm(q('.f-until').value);if(k==='count'&&+q('.f-cnt').value)r+=', '+q('.f-cnt').value+' раз';}
       if(!q('.r-keep').classList.contains('hidden')){if(mode==='due'){if(!q('.f-keep').checked)r+=', пропущенное сгорает';}else if(q('.f-keep').checked)r+=', переносить';}   // у «до срока» перенос — по умолчанию, пишем только исключение
+      if(!q('.r-od').classList.contains('hidden')&&q('.f-od').value)r+=q('.f-od').value==='red'?', «Просрочено»':', «со вчера»';
       if(mode){const gv=q('.f-grp').value,g=gv==='+'?q('.f-grpn').value.trim():gv;if(g)r+=', группа «'+g+'»';if(!q('.f-nob').checked)r+=', без цифры на 🔔';if(mode==='due'&&!q('.f-nod').checked)r+=', не в «Дне»';}
       if(q('.f-cat').value)r+=', '+q('.f-cat').value;
       if(!q('.r-ck').classList.contains('hidden')){const n=[...qa('.ckl .ckt')].filter(x=>x.value.trim()).length;if(n)r+=', чек-лист ('+n+')';}return r;};
@@ -2365,7 +2369,7 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
       q('.r-q').classList.toggle('hidden',!qt);q('.f-qd').classList.toggle('hidden',q('.f-qper').value!=='days');
       const ek=q('.f-endk').value;q('.r-endk').classList.toggle('hidden',!rep||qt);q('.f-until').classList.toggle('hidden',ek!=='date');q('.f-cnt').classList.toggle('hidden',ek!=='count');
       q('.r-rb').classList.toggle('hidden',qt||t==='week');
-      q('.r-keep').classList.toggle('hidden',!rep||qt);
+      q('.r-keep').classList.toggle('hidden',!rep||qt);q('.r-od').classList.toggle('hidden',rep||qt||!!mode||t==='none');
       q('.r-time').classList.toggle('hidden',t==='none');q('.r-rem').classList.toggle('nodate',t==='none');   // без даты в «Ещё» — только категория и чек-лист
       wds.querySelectorAll('button').forEach(b=>b.classList.toggle('on',days.includes(+b.dataset.d)));
       const hasT=!!q('.f-time').value;if(rt==='due'&&!hasT)rt='day';
@@ -2389,7 +2393,7 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
     qa('[name=mm]').forEach(r=>r.onchange=upd);
     q('.f-time').oninput=upd;q('.f-date').oninput=upd;q('.f-rb').oninput=upd;q('.f-rt').oninput=upd;
     q('.f-tg').checked=isNew||src.list?tgDefault():src.telegram===true;   /* пункт списка: Telegram по настройке — пригодится, если ему дадут срок */q('.f-keep').checked=isNew||!it.rem?mode==='due':src.keep===true;   // новое напоминание или дело → напоминание «до срока»: перенос включёнq('.f-tg').onchange=upd;
-    q('.f-nob').checked=isNew||src.nobadge!==true;q('.f-nod').checked=isNew||src.noday!==true;q('.f-nod').addEventListener('change',upd);q('.ckl').addEventListener('input',upd);q('.ckl').addEventListener('click',()=>setTimeout(upd));for(const c of ['.f-nob','.f-cat','.f-grp'])q(c).addEventListener('change',upd);q('.f-note').addEventListener('change',upd);q('.f-grpn').addEventListener('change',upd);
+    q('.f-od').value=src.overdue==='mark'||src.overdue==='red'?src.overdue:'';q('.f-od').onchange=upd;q('.f-nob').checked=isNew||src.nobadge!==true;q('.f-nod').checked=isNew||src.noday!==true;q('.f-nod').addEventListener('change',upd);q('.ckl').addEventListener('input',upd);q('.ckl').addEventListener('click',()=>setTimeout(upd));for(const c of ['.f-nob','.f-cat','.f-grp'])q(c).addEventListener('change',upd);q('.f-note').addEventListener('change',upd);q('.f-grpn').addEventListener('change',upd);
     if((src.remindBefore|0)>0||rt!=='day')q('.r-rem').open=true;q('.c-time').onclick=()=>{q('.f-time').value='';upd();};
     wds.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=+b.dataset.d;days=days.includes(d)?days.filter(x=>x!==d):[...days,d];upd();};
     qa('.s-rt button').forEach(b=>b.onclick=()=>{rt=b.dataset.v;upd();});
@@ -2439,6 +2443,7 @@ function editItem(it,preset,opt){const isNew=!it;const today=todayStr();opt=opt|
       
       rec.remindBefore=t==='none'?0:rb;rec.remindTime=remindTime;
       if(REPEAT.includes(t)&&t!=='times'&&mode!=='time'&&q('.f-keep').checked)rec.keep=true;else delete rec.keep;
+      if(!q('.r-od').classList.contains('hidden')&&q('.f-od').value)rec.overdue=q('.f-od').value;else delete rec.overdue;
       if(mode){rec.rem=mode;const gv=q('.f-grp').value,gn=q('.f-grpn').value.trim(),g=gv==='+'?gn:gv;if(g)rec.rgroup=g;else delete rec.rgroup;if(!q('.f-nob').checked)rec.nobadge=true;else delete rec.nobadge;if(mode==='due'&&!q('.f-nod').checked)rec.noday=true;else delete rec.noday;}else{delete rec.rem;delete rec.rgroup;delete rec.nobadge;delete rec.noday;}
       if(mode==='time'){if(tms.length)rec.times=[...tms];else delete rec.times;delete rec.check;delete rec.checkOn;}else{delete rec.times;delete rec.doneT;}
       // telegram: true — лаунчер передаёт напоминание боту; снятая галочка — false (у дела без даты галочка скрыта, значение сохраняется)
@@ -2819,7 +2824,7 @@ function tgItems(){const today=todayStr(),out=[];
     // для «N раз за период» дают новый id — бот пришлёт снова (договор FORMAT.md: новый id = новое напоминание)
     // разовое дело, не сделанное в срок: при настройке «переносится без пометки» уходит боту как сегодняшнее
     // (без «просрочено»), как и в приложении; повторы с «Переносить, пока не отмечу» и «до срока» — с настоящим сроком (контроль)
-    const carry=c.E<today&&overdueMode()==='carry'&&!isRepeat(it)&&!it.rem;
+    const carry=c.E<today&&odMode(it)==='carry'&&!isRepeat(it)&&!it.rem;
     // перенесённое — целиком сегодняшнее: и срок, и «напоминать с» (иначе бот покажет его «в течение срока»)
     const due=carry?today:c.E,from=carry?today:c.A&&c.A<due?c.A:due;
     if(isPaused(it,due))continue;   // на паузе (до даты — сроки раньше её окончания не выгружаются)
@@ -2832,6 +2837,10 @@ function tgItems(){const today=todayStr(),out=[];
     // повтор без «Переносить, пока не отмечу» — срок сгорает: после due бот его не присылает и «просрочено» не пишет (FORMAT.md, expires)
     if(isRepeat(it)&&!isQuota(it)&&!it.keep)x.expires=true;
     x.open=TG_OPEN;out.push(x);
+    // 3.46: разовое дело на день без времени, которое тихо переносится (как в настройках / у дела) — наперёд на 7 дней, запись на каждый день, сгорает:
+    // не сделали — утром в сводке оно сегодняшнее, без «просрочено», даже если «Задачи» ещё не открывали; «Готово» из бота закрывает дело
+    if(!t&&sc.type==='once'&&due===today&&odMode(it)==='carry'&&!isRepeat(it)&&!it.rem){x.expires=true;
+      for(let i=1;i<7;i++){const d=addDays(today,i);if(isPaused(it,d))continue;out.push({id:`planner:${it.id}:${d}`,source:'planner',title:'Задачи',text:it.text,due:d,remindFrom:d,expires:true,open:TG_OPEN});}}
     // 3.42: сгорающий повтор (каждый день, неделю…) — наперёд на 7 дней, запись на каждый день (как напоминания по времени, FORMAT.md п.3):
     // утренняя сводка бота покажет его, даже если «Задачи» в этот день ещё не открывали
     if(x.expires){const end=addDays(today,6),rb=Math.max(0,it.remindBefore|0);let d=due;

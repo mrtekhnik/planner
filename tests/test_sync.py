@@ -271,18 +271,31 @@ with sync_playwright() as p:
     o=its.get('Оплатить'); ok(o and o['id']==f'planner:tg_Оплатить:{td}T14:30' and o['source']=='planner' and o['title']=='Задачи' and o['due']==td and o['remindFrom']==td and o['time']=='14:30' and o['open']=='https://mrtekhnik.github.io/apps/?open=planner','запись задачи: id, due, remindFrom, time, open: '+json.dumps(o,ensure_ascii=False))
     ok('Без даты ТГ' not in its and 'Не в ТГ' not in its,'без даты и без отметки «Напоминать в Telegram» — не попадают')
     ok(its.get('Курс',{}).get('time')=='09:00' and its['Курс']['due']<td,'повтор: свой срок и время напоминания; просроченный остаётся')
-    ok('time' not in its.get('Вчера',{'time':1}) and its['Вчера']['due']==td and its['Вчера']['id']==f'planner:tg_Вчера:{td}' and its['Вчера']['remindFrom']==td and 'expires' not in its['Вчера'],'без времени — поля time нет; разовое вчерашнее при «переносится без пометки» (по умолчанию) — как сегодняшнее, без expires')
+    ok('time' not in its.get('Вчера',{'time':1}) and its['Вчера']['due']==td and its['Вчера']['id']==f'planner:tg_Вчера:{td}' and its['Вчера']['remindFrom']==td and its['Вчера'].get('expires') is True,'без времени — поля time нет; разовое вчерашнее при «переносится без пометки» (по умолчанию) — как сегодняшнее, без expires')
     a.evaluate("async()=>{settings.overdueMode='mark';await saveSettings();tgSoon();}"); a.wait_for_timeout(2000)
     i2={x['text']:x for x in json.loads(raw('reminders/planner.json'))['items']}
     ok(i2['Вчера']['due']<td and i2['Курс']['due']<td,'настройка «с пометкой» — у бота настоящий срок, «просрочено»')
     a.evaluate("async()=>{settings.overdueMode='carry';await saveSettings();tgSoon();}"); a.wait_for_timeout(2000)
+    # 3.46: разовое без времени, тихо переносится — 7 дней наперёд (утренняя сводка без «просрочено», даже если приложение не открывали)
+    allr=json.loads(raw('reminders/planner.json'))['items']
+    vd=[x['due'] for x in allr if x['text']=='Вчера']; exp=[a.evaluate(f"addDays(todayStr(),{i})") for i in range(7)]
+    ok(vd==exp and all(x.get('expires') is True and x['remindFrom']==x['due'] and x['id']==f"planner:tg_Вчера:{x['due']}" for x in allr if x['text']=='Вчера'),'разовое «тихо переносится»: запись на каждый из 7 дней, сгорает: '+str(vd))
+    ok(len([x for x in allr if x['text']=='Оплатить'])==1,'разовое со временем — одна запись, как раньше')
+    # важность у дела: «со вчера» / «Просрочено» — у бота настоящий срок («просрочено»), одна запись
+    a.evaluate("async()=>{const it=items.find(i=>i.text==='Вчера');it.overdue='red';await saveItem(it);tgSoon();}"); a.wait_for_timeout(2000)
+    i3=[x for x in json.loads(raw('reminders/planner.json'))['items'] if x['text']=='Вчера']
+    ok(len(i3)==1 and i3[0]['due']<td and 'expires' not in i3[0],'важное дело («Просрочено») — у бота настоящий срок, «просрочено»')
+    ok(a.evaluate("sectionOf(items.find(i=>i.text==='Вчера'),todayStr())")=='od','важное дело — в красном «Просрочено» при общей настройке «без пометки»')
+    a.evaluate("async()=>{const it=items.find(i=>i.text==='Вчера');it.overdue='mark';await saveItem(it);render();}"); a.wait_for_timeout(300)
+    ok(a.evaluate("sectionOf(items.find(i=>i.text==='Вчера'),todayStr())")=='day' and a.evaluate("rowHTML(items.find(i=>i.text==='Вчера'),todayStr(),'day').includes('со вчера')"),'дело с пометкой «со вчера» — в «Дне» с пометкой')
+    a.evaluate("async()=>{const it=items.find(i=>i.text==='Вчера');delete it.overdue;await saveItem(it);tgSoon();}"); a.wait_for_timeout(2000)
     ok(its.get('Через 5 минут',{}).get('time')=='09:05','время дела без отдельного напоминания → time "09:05"')
     ok(its.get('Своё время',{}).get('time')=='07:30','своё время напоминания важнее времени дела → time "07:30"')
     ok(all(len(x.get('time','00:00'))==5 for x in d['items']),'time всегда ЧЧ:ММ')
     ok(its['Заранее']['remindFrom']<its['Заранее']['due'],'«напомнить заранее» → remindFrom раньше due')
     ok(raw('reminders/reminders.json')==LAUNCH,'файл лаунчера reminders.json не тронут')
     ok(its.get('Курс2',{}).get('due')==td and its['Курс2'].get('expires') is True,'повтор без «Переносить»: срок сегодня, expires: true')
-    ok('expires' not in its.get('Курс',{}) and all('expires' not in v for k,v in its.items() if k not in ('Курс2',)),'с «Переносить» и у разовых — без expires')
+    ok('expires' not in its.get('Курс',{}) and all('expires' not in v for k,v in its.items() if k not in ('Курс2',) and not ('time' not in v and v['due']==td and k!='Курс')) and its['Вчера'].get('expires') is True,'с «Переносить» и у разовых со временем / на будущее — без expires; разовое без времени на сегодня — сгорает (3.46)')
     kid=its['Курс']['id']
     a.evaluate("async()=>{const it=items.find(x=>x.text==='Курс');closeTerm(it,'done',todayStr());await saveItem(it);const o=items.find(x=>x.text==='Оплатить');closeTerm(o,'done',todayStr());await saveItem(o);const n=items.find(x=>x.text==='Вчера');n.telegram=false;await saveItem(n);render();}")
     a.wait_for_timeout(2000); its2={x['text']:x for x in json.loads(raw('reminders/planner.json'))['items']}
@@ -315,13 +328,13 @@ with sync_playwright() as p:
     ok(all(x['id'].endswith(':'+x['due']+('T'+x['time'] if x.get('time') else '')) for x in its4.values()),'у всех записей дата в id совпадает с due (со временем — <due>T<time>)')
     # дело было без времени (утром ушло в сводку), потом поставили время — новый id, бот пришлёт в это время
     a.evaluate("async()=>{const t=todayStr();await saveItem({id:'tm1',kind:'task',text:'Позвонить',note:'',category:null,schedule:{type:'once',date:t},remindBefore:0,remindTime:null,done:{},archived:false,created:Date.now(),updated:Date.now(),telegram:true});render();}")
-    a.wait_for_timeout(2000); i5={x['text']:x for x in json.loads(raw('reminders/planner.json'))['items']}
+    a.wait_for_timeout(2000); i5={x['text']:x for x in reversed(json.loads(raw('reminders/planner.json'))['items'])}
     ok(i5.get('Позвонить',{}).get('id')=='planner:tm1:'+td and 'time' not in i5['Позвонить'],'без времени — id без времени (как раньше)')
     a.evaluate("async()=>{const it=byId('tm1');it.schedule={...it.schedule,time:'16:40'};await saveItem(it);render();}")
-    a.wait_for_timeout(2000); i5={x['text']:x for x in json.loads(raw('reminders/planner.json'))['items']}
+    a.wait_for_timeout(2000); i5={x['text']:x for x in reversed(json.loads(raw('reminders/planner.json'))['items'])}
     ok(i5.get('Позвонить',{}).get('id')=='planner:tm1:'+td+'T16:40' and i5['Позвонить'].get('time')=='16:40','поставили время — новый id <дата>T16:40')
     a.evaluate("async()=>{const it=byId('tm1');it.schedule={...it.schedule,time:'18:00'};await saveItem(it);render();}")
-    a.wait_for_timeout(2000); i5={x['text']:x for x in json.loads(raw('reminders/planner.json'))['items']}
+    a.wait_for_timeout(2000); i5={x['text']:x for x in reversed(json.loads(raw('reminders/planner.json'))['items'])}
     ok(i5.get('Позвонить',{}).get('id')=='planner:tm1:'+td+'T18:00' and sum(1 for x in json.loads(raw('reminders/planner.json'))['items'] if x['id'].startswith('planner:tm1:'))==1,'сменили время — снова новый id, старая запись убрана')
     ok(its4['Квота']['due']==td and its4['Квота']['id']=='planner:idq:'+td,'«N раз за период»: due и id — сегодня (новый день — новое напоминание)')
     ok(its4['Повтор перенесён']['id']=='planner:idr:'+a.evaluate("addDays(todayStr(),1)")+'T20:00','повтор, перенесённый на завтра, — новый id с завтрашней датой')
