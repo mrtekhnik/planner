@@ -1566,6 +1566,16 @@ with sync_playwright() as p:
     page.click('#selBtn'); page.wait_for_timeout(150)
     page.locator('#todayList .it',has_text='АТБ').first.click(button='right'); ok('Перенести' in page.inner_text('#mbox'),'ПК: меню правой кнопкой'); page.keyboard.press('Escape'); page.click('#mbox button.ghost')
     page.locator('#todayList .it',has_text='АТБ').first.locator('.chk').click(); page.wait_for_timeout(150); ok(page.locator('#todayList .sec .it',has_text='АТБ').count()==0,'ПК: «Готово» мышью')
+    # 3.45: меню дела в «Спланировать» (правая кнопка / долгое нажатие), после действия — снова «Спланировать» с тем же поиском
+    page.evaluate("async()=>{const now=Date.now(),t=todayStr();await saveItem({id:'pm1',kind:'task',text:'меню в плане',note:'',category:null,schedule:{type:'once',date:addDays(t,-3)},remindBefore:0,remindTime:null,done:{[addDays(t,-3)]:'done'},closedOn:addDays(t,-3),archived:false,created:now,updated:now,telegram:true});render();planDay('today');}")
+    page.wait_for_selector('#mbox .pq'); page.fill('#mbox .pq','меню в'); page.wait_for_timeout(150)
+    page.locator('#mbox .pick[data-id=pm1]').click(button='right'); page.wait_for_timeout(300)
+    ok('Дублировать' in page.inner_text('#mbox') and 'Перенести' in page.inner_text('#mbox'),'«Спланировать»: правая кнопка — меню дела')
+    page.locator('#mbox [data-k=d]').click(); page.wait_for_selector('#mbox .f-text'); page.fill('#mbox .f-text','меню в плане копия'); page.locator('#mbox [data-a=ok]').click(); page.wait_for_timeout(1000)
+    ok(page.locator('#mbox .pq').count()==1 and page.input_value('#mbox .pq')=='меню в','после «Дублировать» — снова «Спланировать» с тем же поиском')
+    ok(page.evaluate("items.some(i=>i.text==='меню в плане копия')"),'копия сохранена')
+    page.locator('#mbox [data-a=c]').click(); page.wait_for_timeout(200); ok(page.locator('#ov').is_hidden(),'«Отмена» закрывает «Спланировать»')
+    page.evaluate("async()=>{for(const i of items.filter(i=>i.text.startsWith('меню в плане')))await removeItem(i.id);render();}")
     page.screenshot(path=f'{SH}/v2_pc.png'); ctx.close(); b.close()
 srv.terminate()
 errs=[e for e in errors if 'favicon' not in e]

@@ -132,7 +132,7 @@ main.noadd{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .sec.droptgt{outline:2px dashed var(--accent);outline-offset:3px;border-radius:12px;background:var(--accSoft);min-height:52px}
 .sec-empty{margin:2px 4px 8px}
 .it.dr{padding-left:0}
-.lrm{color:var(--accent)}.pdt{color:var(--muted)}.mhide{display:none!important}.mbadge{flex:none;background:var(--accent);color:#fff;border-radius:10px;padding:0 7px;font-size:12px;font-weight:600;margin-right:6px}#allList .snew{margin:0 0 8px}.lbell{font-size:14px;margin-left:4px}
+.lrm{color:var(--accent)}.pdt{color:var(--muted)}#mbox .mscroll .pick{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.mhide{display:none!important}.mbadge{flex:none;background:var(--accent);color:#fff;border-radius:10px;padding:0 7px;font-size:12px;font-weight:600;margin-right:6px}#allList .snew{margin:0 0 8px}.lbell{font-size:14px;margin-left:4px}
 #mbox .vtext{white-space:pre-wrap;overflow-wrap:anywhere;font-size:var(--fs);line-height:1.45;max-height:60vh;overflow:auto;margin:4px 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--field)}
 #allList .pday{flex:none;width:36px;height:36px;border:0;background:none;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;border-radius:10px;cursor:pointer}#allList .pday svg{width:22px;height:22px;transform:scaleX(-1)}#allList .dayh.none .pday{opacity:.7}   /* ⇤ — «взять дела сюда» (зеркально ⇥ «перенести») */
 .it.paused,.dnr.paused{opacity:.55}b.pz{color:var(--muted);font-weight:600}
@@ -480,7 +480,7 @@ html.kbopen main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscrol
 <script>
 'use strict';
 /* ВАЖНО: при каждой публикации увеличивать APP_VERSION вместе с VERSION в sw.js */
-const APP_VERSION='3.44',APP_DATE='20.12.2026';
+const APP_VERSION='3.45',APP_DATE='20.12.2026';
 const APP_ID='planner',FORMAT=1,DB_NAME='planner_db';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1786,7 +1786,7 @@ const sameDone=it=>{const n=normText(it.text);return items.filter(x=>isDoneSugg(
 async function copyDone(it,target,date){const now=Date.now(),n={id:uid(),kind:'task',text:it.text,note:it.note||'',category:it.category||null,schedule:{type:'none'},remindBefore:0,remindTime:null,done:{},archived:false,created:now,updated:now,telegram:tgDefault()};
   if(Array.isArray(it.check)&&it.check.length)n.check=it.check.map(x=>({t:x.t,d:false}));
   if(target&&target!=='none')await moveTo(n,target,date);await saveItem(n);return n;}
-async function planDay(target,dt){target=target==='date'&&isDate(dt)?'date':PLAN_T[target]?target:'today';planDate=target==='date'?dt:null;const today=todayStr(),picked=new Set(),fresh=[];   // fresh — новые дела, набранные прямо здесь
+async function planDay(target,dt,st){target=target==='date'&&isDate(dt)?'date':PLAN_T[target]?target:'today';planDate=target==='date'?dt:null;const today=todayStr(),picked=new Set(st&&st.picked||[]),fresh=[...(st&&st.fresh||[])];let menuId=null,menuQ='';   // st — состояние окна после меню дела (3.45)   // fresh — новые дела, набранные прямо здесь
   const ok=await modal((box,close)=>{box.classList.add('edit');
     box.innerHTML=`<h3 class="pttl">Спланировать<button class="ibtn pfold"></button></h3><div class="seg s-tgt" style="flex:none;margin:0 0 8px">${Object.keys(PLAN_T).map(k=>`<button data-v="${k}">${PLAN_T[k][0]}</button>`).join('')}<label data-v="date" class="pdt" title="Другая дата"><span class="pdtl">${ic('cal')}</span><input type="date" class="pdti" aria-label="Другая дата"></label></div>
       <div class="pqrow"><input type="search" class="pq" placeholder="Найти или новое дело" enterkeyhint="done"><button class="pqadd" aria-label="Новое дело" title="Новое дело">+</button></div><div class="mscroll"></div>
@@ -1840,9 +1840,20 @@ async function planDay(target,dt){target=target==='date'&&isDate(dt)?'date':PLAN
     const pre=()=>{di.value=planDate||'';};   // открывается на выбранной дате; если её нет — поле пустое (система откроет текущий месяц, а любой выбор — это изменение)di.addEventListener('pointerdown',pre);di.addEventListener('focus',pre);
     di.addEventListener('click',()=>{if(isPC())try{di.showPicker();}catch(e){}});di.addEventListener('change',setD);di.addEventListener('input',setD);
     box.querySelectorAll('.s-tgt button').forEach(b=>b.onclick=()=>{if(b.dataset.v!==target){target=b.dataset.v;draw();}});
-    box.querySelector('.pq').oninput=()=>{filt();lab();};draw();
+    box.querySelector('.pq').oninput=()=>{filt();lab();};if(st&&st.q)box.querySelector('.pq').value=st.q;draw(!!st);
+    // 3.45: долгое нажатие (ПК — правая кнопка) на деле — меню дела, как в «Плане»; после него окно «Спланировать» открывается снова с тем же выбором и поиском
+    {const m=box.querySelector('.mscroll');let lp=0,lpX=0,lpY=0,fired=false;const go=id=>{fired=true;menuId=id;menuQ=box.querySelector('.pq').value;close('menu');};
+      m.addEventListener('pointerdown',e=>{const b=e.target.closest('.pick[data-id]');if(!b)return;fired=false;lpX=e.clientX;lpY=e.clientY;clearTimeout(lp);lp=setTimeout(()=>go(b.dataset.id),550);});
+      m.addEventListener('pointermove',e=>{if(lp&&Math.hypot(e.clientX-lpX,e.clientY-lpY)>10){clearTimeout(lp);lp=0;}});
+      ['pointerup','pointercancel','scroll'].forEach(t=>m.addEventListener(t,()=>{clearTimeout(lp);lp=0;},true));
+      m.addEventListener('click',e=>{if(fired){e.stopPropagation();e.preventDefault();fired=false;}},true);
+      m.addEventListener('contextmenu',e=>{const b=e.target.closest('.pick[data-id]');if(!b)return;e.preventDefault();clearTimeout(lp);go(b.dataset.id);});}
     box.querySelector('.pq').addEventListener('keydown',e=>{if(isEnter(e)){e.preventDefault();addFresh();}});
     box.querySelector('[data-a=c]').onclick=()=>close(false);okb.onclick=()=>{if(pend())addFresh(true);close(true);};});
+  if(ok==='menu'){const it=byId(menuId),keep={q:menuQ,picked:[...picked],fresh:[...fresh]},tg=target,pdt=planDate;if(it)await itemMenu(it);
+    // ждём, пока закроются окна, открытые из меню («Изменить», «Перенести…»), и возвращаемся в «Спланировать»
+    for(let i=0;i<2400;i++){await new Promise(r=>setTimeout(r,120));if($('#ov').classList.contains('hidden')){await new Promise(r=>setTimeout(r,150));if($('#ov').classList.contains('hidden'))break;}}
+    keep.picked=keep.picked.filter(id=>byId(id));return planDay(tg,pdt,keep);}
   if(!ok||!(picked.size+fresh.length))return;const befores=[],made=[],pd=target==='date'?planDate:null;
   for(const t of fresh){const now=Date.now(),n={id:uid(),kind:'task',text:t,note:'',category:null,schedule:{type:'none'},remindBefore:0,remindTime:null,done:{},archived:false,created:now,updated:now,telegram:tgDefault()};
     await moveTo(n,target,pd);await saveItem(n);made.push(n.id);}
